@@ -15,6 +15,13 @@
     textarea { min-height: 64px; resize: vertical; }
     .component { border-top: 1px solid #8883; margin-top: 8px; }
     .component input[type=text] { margin-top: 4px; }
+    .lora { display: grid; grid-template-columns: 1fr 72px 72px; gap: 4px 8px; align-items: end;
+            border-top: 1px solid #8883; margin-top: 8px; padding-top: 4px; }
+    .lora .source { grid-column: 1 / -1; }
+    #inputPreview { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+    #inputPreview[hidden] { display: none; }
+    #inputThumb { max-width: 96px; max-height: 96px; border-radius: 4px; }
+    #inputPreview button { width: auto; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .buttons { display: flex; gap: 8px; margin-top: 12px; }
     button { padding: 8px; cursor: pointer; }
@@ -97,16 +104,38 @@
                     <option>dpm++2s_a</option><option>lcm</option>
                 </select></label>
             </div>
+            <label>Input image (optional)<input id="inputImage" type="file" accept="image/*"></label>
+            <div id="inputPreview" hidden>
+                <img id="inputThumb" alt="input image">
+                <button id="clearInput" type="button">Remove</button>
+            </div>
+            <div class="row">
+                <label title="img2img starts from the picture and keeps its layout. Edit models (FLUX.2 Klein) take it as a reference and follow an instruction such as 'make it night'.">
+                    Use the image as<select id="inputMode">
+                    <option value="init">img2img start</option>
+                    <option value="ref">edit reference</option>
+                </select></label>
+                <label title="img2img only: how much to change the picture, from 0 (keep it) to 1 (ignore it).">
+                    Strength<input id="strength" type="number" value="0.75" step="0.05" min="0" max="1"></label>
+            </div>
             <div class="buttons">
                 <button id="generate" disabled>Generate</button>
                 <button id="cancel" disabled>Cancel</button>
             </div>
+        </fieldset>
+        <fieldset>
+            <legend>LoRA</legend>
+            <p style="font-size:13px;margin:0">A LoRA must match the model family (for example an SDXL LoRA
+                for an SDXL model). Files are cached like model files.</p>
+            <div id="loras"></div>
+            <div class="buttons"><button id="addLora" type="button">Add LoRA</button></div>
         </fieldset>
     </section>
     <section>
         <progress id="progress" value="0" max="1"></progress>
         <p id="status">Pick a model file to start.</p>
         <canvas id="canvas" width="512" height="512"></canvas>
+        <div class="buttons"><button id="useOutput" type="button" disabled>Use the result as the input image</button></div>
         <h3>Log</h3>
         <div id="log"></div>
     </section>

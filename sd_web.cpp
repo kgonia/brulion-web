@@ -3,6 +3,7 @@
 #include <emscripten/val.h>
 
 #include <string>
+#include <vector>
 
 #include "stable-diffusion.h"
 
@@ -47,6 +48,16 @@ namespace {
 
     const char* c_str_or_null(const std::string& s) {
         return s.empty() ? nullptr : s.c_str();
+    }
+
+    // A JS image is {width, height, channel, data: Uint8Array}; the vector owns the pixels.
+    sd_image_t to_sd_image(const val& image, std::vector<uint8_t>& storage) {
+        if (image.isUndefined() || image.isNull()) {
+            return {0, 0, 0, nullptr};
+        }
+        storage = emscripten::convertJSArrayToNumberVector<uint8_t>(image["data"]);
+        return {image["width"].as<uint32_t>(), image["height"].as<uint32_t>(), image["channel"].as<uint32_t>(),
+                storage.data()};
     }
 
     void free_context() {
@@ -143,6 +154,34 @@ namespace {
             params.vae_tiling_params.tile_size_w = vae_tile_size;
             params.vae_tiling_params.tile_size_h = vae_tile_size;
         }
+
+        std::vector<uint8_t> init_pixels;
+        params.init_image = to_sd_image(opts["initImage"], init_pixels);
+        params.strength   = get_number<float>(opts, "strength", params.strength);
+
+        const std::vector<val> ref_values = opts["refImages"].isArray()
+                                                ? emscripten::vecFromJSArray<val>(opts["refImages"])
+                                                : std::vector<val>();
+        std::vector<std::vector<uint8_t>> ref_pixels(ref_values.size());
+        std::vector<sd_image_t> ref_images;
+        for (size_t i = 0; i < ref_values.size(); i++) {
+            ref_images.push_back(to_sd_image(ref_values[i], ref_pixels[i]));
+        }
+        params.ref_images       = ref_images.data();
+        params.ref_images_count = static_cast<int>(ref_images.size());
+
+        const std::vector<val> lora_values = opts["loras"].isArray()
+                                                 ? emscripten::vecFromJSArray<val>(opts["loras"])
+                                                 : std::vector<val>();
+        std::vector<std::string> lora_paths;
+        lora_paths.reserve(lora_values.size());
+        std::vector<sd_lora_t> loras;
+        for (const val& lora : lora_values) {
+            lora_paths.push_back(get_string(lora, "path"));
+            loras.push_back({false, get_number<float>(lora, "multiplier", 1.f), lora_paths.back().c_str()});
+        }
+        params.loras      = loras.data();
+        params.lora_count = static_cast<uint32_t>(loras.size());
 
         sd_image_t* images = nullptr;
         int num_images     = 0;

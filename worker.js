@@ -1,9 +1,9 @@
 import createSdModule from "./sd-web.js";
 
 const MODEL_DIR = "/models";
+const LORA_DIR = "/loras";
 
 let modulePromise = null;
-let mounted = false;
 let busy = false;
 
 function getModule() {
@@ -16,8 +16,6 @@ function getModule() {
     });
     return modulePromise;
 }
-
-let syncHandles = [];
 
 function log(text) {
     postMessage({ type: "log", level: 2, text });
@@ -91,24 +89,30 @@ async function cacheInOpfs(dir, name, source) {
     return fileHandle;
 }
 
-// Sources are File objects from a file picker or URL strings.
-async function mountSources(Module, sources) {
+const mounts = new Map();
+
+// Sources are File objects from a file picker or URL strings. Each mount point
+// is replaced as a whole, so changing LoRAs leaves the model files mounted.
+async function mountSources(Module, mountPoint, sources) {
     const { FS } = Module;
-    if (mounted) {
-        FS.unmount(MODEL_DIR);
-    } else {
-        FS.mkdir(MODEL_DIR);
+    if (mounts.size === 0) {
         installOpfsReads(FS);
     }
-    mounted = false;
-    for (const handle of syncHandles) {
-        handle.close();
+    const previous = mounts.get(mountPoint);
+    if (previous) {
+        FS.unmount(mountPoint);
+        for (const handle of previous) {
+            handle.close();
+        }
+    } else {
+        FS.mkdir(mountPoint);
     }
-    syncHandles = [];
+    mounts.delete(mountPoint);
 
     const root = await navigator.storage.getDirectory();
     const dir = await root.getDirectoryHandle("models", { create: true });
     const blobs = [];
+    const handles = [];
     const paths = {};
     for (const [key, source] of Object.entries(sources)) {
         const name = typeof source === "string"
@@ -116,13 +120,13 @@ async function mountSources(Module, sources) {
             : source.name;
         const fileHandle = await cacheInOpfs(dir, name, source);
         const syncHandle = await fileHandle.createSyncAccessHandle();
-        syncHandles.push(syncHandle);
+        handles.push(syncHandle);
         blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
-        paths[key] = `${MODEL_DIR}/${name}`;
+        paths[key] = `${mountPoint}/${name}`;
     }
 
-    FS.mount(FS.filesystems.WORKERFS, { blobs }, MODEL_DIR);
-    mounted = true;
+    FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
+    mounts.set(mountPoint, handles);
     return paths;
 }
 
@@ -130,14 +134,17 @@ async function handle(msg) {
     const Module = await getModule();
     switch (msg.type) {
         case "load": {
-            const paths = await mountSources(Module, msg.sources);
+            const paths = await mountSources(Module, MODEL_DIR, msg.sources);
             const t0 = performance.now();
             const ok = await Module.load({ ...msg.options, ...paths });
             return { ok, seconds: (performance.now() - t0) / 1000 };
         }
         case "generate": {
+            const { loras = [], ...options } = msg.options;
+            const paths = await mountSources(Module, LORA_DIR, loras.map(({ source }) => source));
+            options.loras = loras.map(({ multiplier }, i) => ({ path: paths[i], multiplier }));
             const t0 = performance.now();
-            const image = await Module.generate(msg.options);
+            const image = await Module.generate(options);
             return { image, seconds: (performance.now() - t0) / 1000 };
         }
         default:
