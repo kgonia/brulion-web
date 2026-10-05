@@ -61,6 +61,20 @@ const PRESETS = {
         gen: { prompt: "masterpiece, best quality, 1girl, silver hair, blue eyes, school uniform, cherry blossoms, smiling, outdoors",
                width: 768, height: 768, steps: 10, cfg: 1, sampleMethod: "euler", vaeTileSize: 384, inputMode: "init" },
     },
+    "sdxl-lightning": {
+        label: "SDXL + Lightning LoRA (3.4 GB download, about 40 s per 1024x1024 image)",
+        note: "SDXL base with the SDXL-Lightning 4-step LoRA; works with other SDXL LoRAs too. OpenRAIL++ license.",
+        urls: {
+            model: `${HF}/kostakoff/stable-diffusion-xl-base-1.0-GGUF/resolve/main/sd_xl_base_1.0_0_Q4_K.gguf`,
+            // SDXL's own VAE overflows in F16; this one is fine-tuned not to.
+            vae: `${HF}/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors`,
+        },
+        loras: [{ url: `${HF}/ByteDance/SDXL-Lightning/resolve/main/sdxl_lightning_4step_lora.safetensors`, multiplier: 1 }],
+        load: { prediction: "", flashAttn: true },
+        // Untiled, the 1024x1024 decode needs multi-GB im2col buffers and falls back to the CPU.
+        gen: { prompt: "a photo of an astronaut riding a horse on the beach at sunset", width: 1024, height: 1024, steps: 4,
+               cfg: 1, sampleMethod: "euler", scheduler: "sgm_uniform", vaeTileSize: 512, inputMode: "init" },
+    },
     "sd-turbo": {
         label: "SD-Turbo (1.9 GB download, about 2 s per image)",
         note: "Stable Diffusion Turbo: one step, no guidance. The first load downloads the model once.",
