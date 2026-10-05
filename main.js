@@ -101,8 +101,13 @@ function applyPreset(name) {
         $(key).value = "";
         $(`${key}Url`).value = preset.urls[key] ?? "";
     }
+    $("scheduler").value = "";
     for (const [id, value] of Object.entries({ ...preset.load, ...preset.gen })) {
         $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
+    }
+    $("loras").replaceChildren();
+    for (const { url, multiplier } of preset.loras ?? []) {
+        addLora(url, multiplier);
     }
     $("presetNote").textContent = preset.note;
 }
@@ -373,6 +378,7 @@ $("generate").onclick = async () => {
         cfg: Number($("cfg").value),
         seed: Number($("seed").value),
         sampleMethod: $("sampleMethod").value,
+        scheduler: $("scheduler").value,
         vaeTileSize: Number($("vaeTileSize").value),
         strength: Number($("strength").value),
         loras: loraSources(),
