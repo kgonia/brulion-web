@@ -88,6 +88,7 @@ namespace {
 
         const std::string model_path           = get_string(opts, "model");
         const std::string diffusion_model_path = get_string(opts, "diffusionModel");
+        const std::string uncond_model_path    = get_string(opts, "uncondDiffusionModel");
         const std::string clip_l_path          = get_string(opts, "clipL");
         const std::string llm_path             = get_string(opts, "llm");
         const std::string vae_path             = get_string(opts, "vae");
@@ -100,6 +101,7 @@ namespace {
         sd_ctx_params_init(&params);
         params.model_path           = c_str_or_null(model_path);
         params.diffusion_model_path = c_str_or_null(diffusion_model_path);
+        params.uncond_diffusion_model_path = c_str_or_null(uncond_model_path);
         params.clip_l_path          = c_str_or_null(clip_l_path);
         params.llm_path             = c_str_or_null(llm_path);
         params.vae_path             = c_str_or_null(vae_path);
@@ -130,6 +132,7 @@ namespace {
         const std::string negative_prompt = get_string(opts, "negativePrompt");
         const std::string sample_method   = get_string(opts, "sampleMethod");
         const std::string scheduler       = get_string(opts, "scheduler");
+        const std::string extra_args      = get_string(opts, "extraSampleArgs");
 
         sd_img_gen_params_t params;
         sd_img_gen_params_init(&params);
@@ -145,6 +148,9 @@ namespace {
         }
         if (!scheduler.empty()) {
             params.sample_params.scheduler = str_to_scheduler(scheduler.c_str());
+        }
+        if (!extra_args.empty()) {
+            params.sample_params.extra_sample_args = extra_args.c_str();
         }
         // ggml-webgpu dispatches row norms with one workgroup per row in 1D, so a
         // decode with more than 65535 pixels per tile fails in Qwen/Wan-style VAEs.
