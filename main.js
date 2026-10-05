@@ -7,6 +7,7 @@ const LOG_CLASSES = ["debug", "verbose", "info", "warn", "error"];
 const COMPONENTS = [
     { key: "model", label: "Checkpoint (single file)", placeholder: "models/sd_turbo-f16-q8_0.gguf" },
     { key: "diffusionModel", label: "Diffusion model", placeholder: "models/qwen_image_2.1-Q4_K.gguf" },
+    { key: "uncondDiffusionModel", label: "Unconditional diffusion model (Ideogram 4 only)", placeholder: "" },
     { key: "llm", label: "Text encoder (LLM)", placeholder: "models/Qwen3VL-8B-Instruct-Q4_K_M.gguf" },
     { key: "vae", label: "VAE", placeholder: "models/qwen_image_2.1_vae_bf16.safetensors" },
     { key: "taesd", label: "TAESD (optional, faster decode)", placeholder: "" },
@@ -73,6 +74,22 @@ const PRESETS = {
         // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
         gen: { prompt: "a ceramic teapot on a linen tablecloth, soft window light, product photo", width: 1024, height: 1024,
                steps: 8, cfg: 1, sampleMethod: "", vaeTileSize: 512, inputMode: "init" },
+    },
+    "ideogram4": {
+        label: "Ideogram 4 (16 GB download, best text in images, needs about 16 GB of GPU memory)",
+        note: "Plain prompts are turned into Ideogram's JSON prompt format, and \"quoted\" phrases become text in the image; you can also paste a JSON prompt. Without it the model often returns an \"Image blocked by safety filter\" picture. Ideogram 4 non-commercial license.",
+        urls: {
+            diffusionModel: `${HF}/leejet/ideogram-4-GGUF/resolve/main/ideogram4-Q4_0.gguf`,
+            uncondDiffusionModel: `${HF}/leejet/ideogram-4-GGUF/resolve/main/ideogram4_uncond-Q4_0.gguf`,
+            llm: `${HF}/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf`,
+            vae: `${HF}/black-forest-labs/FLUX.2-klein-4B/resolve/main/vae/diffusion_pytorch_model.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        jsonPrompt: true,
+        // Ideogram's V4_TURBO_12 preset: 11 steps at CFG 7, a last polish step at CFG 3.
+        extraSampleArgs: "mu=0.5,std=1.75,guidance_schedule=3x1",
+        gen: { prompt: "A cozy bakery storefront at dawn with a wooden sign that reads \"FRESH BREAD\"", width: 512,
+               height: 512, steps: 12, cfg: 7, sampleMethod: "", vaeTileSize: 0, inputMode: "init" },
     },
     "sdxl-lightning": {
         label: "SDXL + Lightning LoRA (3.4 GB download, about 25 s per 1024x1024 image after the first)",
@@ -148,6 +165,30 @@ applyPreset("sd-turbo");
 function choosePreset(name) {
     $("preset").value = name;
     applyPreset(name);
+}
+
+// Ideogram 4 is trained on JSON captions and answers most plain prompts with an "Image blocked by
+// safety filter" picture. A schema-valid caption with a generic style section avoids that.
+function ideogramPrompt(text) {
+    const trimmed = text.trim();
+    if (trimmed.startsWith("{")) {
+        return trimmed;
+    }
+    const elements = [{ type: "obj", desc: trimmed }];
+    for (const m of trimmed.matchAll(/"([^"]+)"/g)) {
+        elements.push({ type: "text", text: m[1], desc: `The text ${m[1]}, clearly legible.` });
+    }
+    return JSON.stringify({
+        high_level_description: trimmed,
+        style_description: {
+            aesthetics: "high quality, detailed, visually appealing",
+            lighting: "natural, balanced lighting",
+            photo: "high-resolution photography, sharp focus",
+            medium: "photography",
+            color_palette: ["#F2E8DC", "#8C6A4F", "#2E3B4E"],
+        },
+        compositional_deconstruction: { background: trimmed, elements },
+    });
 }
 
 let inputImage = null;
@@ -408,8 +449,12 @@ $("generate").onclick = async () => {
         scheduler: $("scheduler").value,
         vaeTileSize: Number($("vaeTileSize").value),
         strength: Number($("strength").value),
+        extraSampleArgs: PRESETS[$("preset").value].extraSampleArgs ?? "",
         loras: loraSources(),
     };
+    if (PRESETS[$("preset").value].jsonPrompt) {
+        options.prompt = ideogramPrompt(options.prompt);
+    }
     const inputMode = inputImage ? $("inputMode").value : "";
     if (inputMode === "init") {
         options.initImage = imagePixels(inputImage, options.width, options.height, true);
@@ -419,7 +464,7 @@ $("generate").onclick = async () => {
     setRunning(true);
     $("progress").value = 0;
     setStatus("Generating...");
-    setPrompts([options.prompt, options.negativePrompt]);
+    setPrompts([$("prompt").value, options.prompt, options.negativePrompt]);
     previewStats = null;
     const { prompt, negativePrompt, initImage, refImages, loras, ...params } = options;
     track("generate_start", { ...params, promptLength: prompt.length, negativePromptLength: negativePrompt.length,
