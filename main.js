@@ -36,6 +36,18 @@ const PRESETS = {
         gen: { prompt: "a photo of a red fox in a snowy forest, golden hour", width: 512, height: 512, steps: 8, cfg: 1,
                sampleMethod: "", vaeTileSize: 0, inputMode: "init" },
     },
+    "flux2-klein-4b": {
+        label: "FLUX.2 Klein 4B (4.9 GB download, about 40 s per image, edits pictures)",
+        note: "Generates in 4 steps, and edits an input image from an instruction such as \"make it night\". Apache-2.0 license.",
+        urls: {
+            diffusionModel: `${HF}/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf`,
+            llm: `${HF}/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf`,
+            vae: `${HF}/black-forest-labs/FLUX.2-klein-4B/resolve/main/vae/diffusion_pytorch_model.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "a lighthouse on a rocky coast at sunset", width: 512, height: 512, steps: 4, cfg: 1,
+               sampleMethod: "euler", vaeTileSize: 0, inputMode: "ref" },
+    },
     "sd-turbo": {
         label: "SD-Turbo (1.9 GB download, about 2 s per image)",
         note: "Stable Diffusion Turbo: one step, no guidance. The first load downloads the model once.",
