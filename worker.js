@@ -89,6 +89,17 @@ async function cacheInOpfs(dir, name, source) {
     return fileHandle;
 }
 
+// Files are cached by name, so generic diffusers names (vae/diffusion_pytorch_model.safetensors)
+// get the Hugging Face repo prepended to keep different models apart.
+function cacheName(url) {
+    const parts = new URL(url, self.location.href).pathname.split("/").filter(Boolean);
+    const name = parts.at(-1);
+    if (!/^(diffusion_pytorch_model|model)\./.test(name) || parts.length < 2) {
+        return name;
+    }
+    return `${parts[0]}_${parts[1]}_${name}`;
+}
+
 const mounts = new Map();
 
 // Sources are File objects from a file picker or URL strings. Each mount point
@@ -115,9 +126,7 @@ async function mountSources(Module, mountPoint, sources) {
     const handles = [];
     const paths = {};
     for (const [key, source] of Object.entries(sources)) {
-        const name = typeof source === "string"
-            ? new URL(source, self.location.href).pathname.split("/").pop()
-            : source.name;
+        const name = typeof source === "string" ? cacheName(source) : source.name;
         const fileHandle = await cacheInOpfs(dir, name, source);
         const syncHandle = await fileHandle.createSyncAccessHandle();
         handles.push(syncHandle);
