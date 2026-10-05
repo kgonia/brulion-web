@@ -24,14 +24,25 @@ const HF = "https://huggingface.co";
 
 // Hugging Face serves model files with CORS headers, so the page can download them directly.
 const PRESETS = {
+    "z-image-turbo": {
+        label: "Z-Image Turbo (6.4 GB download, about 30 s per image)",
+        note: "Photorealistic images and readable text in 8 steps. Apache-2.0 license. Needs a GPU with about 8 GB of free memory.",
+        urls: {
+            diffusionModel: `${HF}/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf`,
+            llm: `${HF}/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf`,
+            vae: `${HF}/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "a photo of a red fox in a snowy forest, golden hour", width: 512, height: 512, steps: 8, cfg: 1,
+               sampleMethod: "", vaeTileSize: 0, inputMode: "init" },
+    },
     "sd-turbo": {
         label: "SD-Turbo (1.9 GB download, about 2 s per image)",
         note: "Stable Diffusion Turbo: one step, no guidance. The first load downloads the model once.",
         urls: { model: `${HF}/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf` },
         load: { prediction: "eps", flashAttn: false },
-        // Untiled WebGPU VAE decode at 512x512 comes out white; 256-pixel tiles decode correctly.
         gen: { prompt: "a photo of a red fox in a snowy forest", width: 512, height: 512, steps: 1, cfg: 1,
-               sampleMethod: "", vaeTileSize: 256 },
+               sampleMethod: "", vaeTileSize: 0 },
     },
     "sd-turbo-mobile": {
         label: "SD-Turbo for phones (1.9 GB download, tiny decoder)",
@@ -46,7 +57,7 @@ const PRESETS = {
     },
     "qwen-image-2.1": {
         label: "Qwen-Image-2.1 (9.2 GB download, about 2 minutes per image)",
-        note: "Needs a GPU with about 12 GB of free memory. Renders text in images well.",
+        note: "Needs a GPU with about 12 GB of free memory. Renders text in images well. Research-only license: not for commercial use.",
         urls: {
             diffusionModel: `${HF}/leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf`,
             llm: `${HF}/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf`,
