@@ -48,6 +48,19 @@ const PRESETS = {
         gen: { prompt: "a lighthouse on a rocky coast at sunset", width: 512, height: 512, steps: 4, cfg: 1,
                sampleMethod: "euler", vaeTileSize: 0, inputMode: "ref" },
     },
+    "anima-turbo": {
+        label: "Anima Turbo (2.3 GB download, about 90 s per 768x768 image, anime)",
+        note: "Anime-style model; takes Danbooru tags or plain sentences. CircleStone non-commercial license.",
+        urls: {
+            diffusionModel: `${HF}/vanes430/Anima-Turbo-V1.1-GGUF/resolve/main/anima-turbo-v1.1-Q4_K_M.gguf`,
+            llm: `${HF}/mradermacher/Qwen3-0.6B-Base-GGUF/resolve/main/Qwen3-0.6B-Base.Q8_0.gguf`,
+            vae: `${HF}/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
+        gen: { prompt: "masterpiece, best quality, 1girl, silver hair, blue eyes, school uniform, cherry blossoms, smiling, outdoors",
+               width: 768, height: 768, steps: 10, cfg: 1, sampleMethod: "euler", vaeTileSize: 384, inputMode: "init" },
+    },
     "sd-turbo": {
         label: "SD-Turbo (1.9 GB download, about 2 s per image)",
         note: "Stable Diffusion Turbo: one step, no guidance. The first load downloads the model once.",
