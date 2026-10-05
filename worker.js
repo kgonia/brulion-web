@@ -1,0 +1,167 @@
+import createSdModule from "./sd-web.js";
+
+const MODEL_DIR = "/models";
+
+let modulePromise = null;
+let mounted = false;
+let busy = false;
+
+function getModule() {
+    modulePromise ??= createSdModule({
+        print: (text) => postMessage({ type: "log", level: 2, text }),
+        printErr: (text) => postMessage({ type: "log", level: 4, text }),
+        onLog: (level, text) => postMessage({ type: "log", level, text }),
+        onProgress: (step, steps, time) => postMessage({ type: "progress", step, steps, time }),
+        onPreview: (width, height, channel, data) => postMessage({ type: "preview", width, height, channel, data }, [data.buffer]),
+    });
+    return modulePromise;
+}
+
+let syncHandles = [];
+
+function log(text) {
+    postMessage({ type: "log", level: 2, text });
+}
+
+// WORKERFS reads Blobs through FileReaderSync, which costs tens of
+// milliseconds per tensor. Nodes backed by an OPFS sync access handle read
+// with a positioned native file read instead.
+function installOpfsReads(FS) {
+    const ops = FS.filesystems.WORKERFS.stream_ops;
+    const blobRead = ops.read;
+    ops.read = (stream, buffer, offset, length, position) => {
+        const handle = stream.node.contents.syncHandle;
+        if (!handle) {
+            return blobRead(stream, buffer, offset, length, position);
+        }
+        return handle.read(buffer.subarray(offset, offset + length), { at: position });
+    };
+}
+
+async function cachedSize(dir, name) {
+    try {
+        return (await (await dir.getFileHandle(name)).getFile()).size;
+    } catch {
+        return -1;
+    }
+}
+
+function countingStream(name, total) {
+    let done = 0;
+    let nextReport = 0;
+    return new TransformStream({
+        transform(chunk, controller) {
+            done += chunk.byteLength;
+            if (done >= nextReport) {
+                log(`caching ${name}: ${(done / 2 ** 20).toFixed(0)} / ${(total / 2 ** 20).toFixed(0)} MB`);
+                nextReport += 256 * 2 ** 20;
+            }
+            controller.enqueue(chunk);
+        },
+    });
+}
+
+// Copies a File or URL into OPFS once, keyed by name and size, so later
+// visits skip the download and reads never go through Blobs.
+async function cacheInOpfs(dir, name, source) {
+    let size, body;
+    if (typeof source === "string") {
+        const controller = new AbortController();
+        const response = await fetch(source, { signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(`failed to fetch ${source}: ${response.status}`);
+        }
+        size = Number(response.headers.get("content-length") ?? -1);
+        if (size >= 0 && (await cachedSize(dir, name)) === size) {
+            controller.abort();
+            log(`using cached ${name}`);
+            return dir.getFileHandle(name);
+        }
+        body = response.body;
+    } else {
+        size = source.size;
+        if ((await cachedSize(dir, name)) === size) {
+            log(`using cached ${name}`);
+            return dir.getFileHandle(name);
+        }
+        body = source.stream();
+    }
+    const fileHandle = await dir.getFileHandle(name, { create: true });
+    await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable());
+    return fileHandle;
+}
+
+// Sources are File objects from a file picker or URL strings.
+async function mountSources(Module, sources) {
+    const { FS } = Module;
+    if (mounted) {
+        FS.unmount(MODEL_DIR);
+    } else {
+        FS.mkdir(MODEL_DIR);
+        installOpfsReads(FS);
+    }
+    mounted = false;
+    for (const handle of syncHandles) {
+        handle.close();
+    }
+    syncHandles = [];
+
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle("models", { create: true });
+    const blobs = [];
+    const paths = {};
+    for (const [key, source] of Object.entries(sources)) {
+        const name = typeof source === "string"
+            ? new URL(source, self.location.href).pathname.split("/").pop()
+            : source.name;
+        const fileHandle = await cacheInOpfs(dir, name, source);
+        const syncHandle = await fileHandle.createSyncAccessHandle();
+        syncHandles.push(syncHandle);
+        blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
+        paths[key] = `${MODEL_DIR}/${name}`;
+    }
+
+    FS.mount(FS.filesystems.WORKERFS, { blobs }, MODEL_DIR);
+    mounted = true;
+    return paths;
+}
+
+async function handle(msg) {
+    const Module = await getModule();
+    switch (msg.type) {
+        case "load": {
+            const paths = await mountSources(Module, msg.sources);
+            const t0 = performance.now();
+            const ok = await Module.load({ ...msg.options, ...paths });
+            return { ok, seconds: (performance.now() - t0) / 1000 };
+        }
+        case "generate": {
+            const t0 = performance.now();
+            const image = await Module.generate(msg.options);
+            return { image, seconds: (performance.now() - t0) / 1000 };
+        }
+        default:
+            throw new Error(`unknown message type: ${msg.type}`);
+    }
+}
+
+self.onmessage = async ({ data: msg }) => {
+    if (msg.type === "cancel") {
+        (await getModule()).cancel();
+        return;
+    }
+    if (busy) {
+        postMessage({ type: "result", id: msg.id, error: "worker is busy" });
+        return;
+    }
+    busy = true;
+    try {
+        const result = await handle(msg);
+        const transfer = result.image ? [result.image.data.buffer] : [];
+        postMessage({ type: "result", id: msg.id, result }, transfer);
+    } catch (e) {
+        postMessage({ type: "result", id: msg.id, error: String(e?.stack ?? e) });
+    } finally {
+        busy = false;
+    }
+};

@@ -1,0 +1,309 @@
+import { deviceInfo, initTelemetry, redactError, setPrompts, track, trackLog } from "./telemetry.js";
+
+const $ = (id) => document.getElementById(id);
+
+const LOG_CLASSES = ["debug", "verbose", "info", "warn", "error"];
+
+const COMPONENTS = [
+    { key: "model", label: "Checkpoint (single file)", placeholder: "models/sd_turbo-f16-q8_0.gguf" },
+    { key: "diffusionModel", label: "Diffusion model", placeholder: "models/qwen_image_2.1-Q4_K.gguf" },
+    { key: "llm", label: "Text encoder (LLM)", placeholder: "models/Qwen3VL-8B-Instruct-Q4_K_M.gguf" },
+    { key: "vae", label: "VAE", placeholder: "models/qwen_image_2.1_vae_bf16.safetensors" },
+    { key: "taesd", label: "TAESD (optional, faster decode)", placeholder: "" },
+];
+
+for (const { key, label, placeholder } of COMPONENTS) {
+    const row = document.createElement("div");
+    row.className = "component";
+    row.innerHTML = `<label>${label}<input id="${key}" type="file"></label>` +
+        `<input id="${key}Url" type="text" placeholder="${placeholder ? `or URL, e.g. ${placeholder}` : "or URL"}">`;
+    $("components").append(row);
+}
+
+const HF = "https://huggingface.co";
+
+// Hugging Face serves model files with CORS headers, so the page can download them directly.
+const PRESETS = {
+    "sd-turbo": {
+        label: "SD-Turbo (1.9 GB download, about 2 s per image)",
+        note: "Stable Diffusion Turbo: one step, no guidance. The first load downloads the model once.",
+        urls: { model: `${HF}/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf` },
+        load: { prediction: "eps", flashAttn: false },
+        // Untiled WebGPU VAE decode at 512x512 comes out white; 256-pixel tiles decode correctly.
+        gen: { prompt: "a photo of a red fox in a snowy forest", width: 512, height: 512, steps: 1, cfg: 1,
+               sampleMethod: "", vaeTileSize: 256 },
+    },
+    "sd-turbo-mobile": {
+        label: "SD-Turbo for phones (1.9 GB download, tiny decoder)",
+        note: "SD-Turbo with the TAESD decoder and flash attention. On Adreno phones the full VAE and plain attention crash or hang the GPU.",
+        urls: {
+            model: `${HF}/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf`,
+            taesd: `${HF}/madebyollin/taesd/resolve/main/diffusion_pytorch_model.safetensors`,
+        },
+        load: { prediction: "eps", flashAttn: true },
+        gen: { prompt: "a photo of a red fox in a snowy forest", width: 512, height: 512, steps: 1, cfg: 1,
+               sampleMethod: "", vaeTileSize: 0 },
+    },
+    "qwen-image-2.1": {
+        label: "Qwen-Image-2.1 (9.2 GB download, about 2 minutes per image)",
+        note: "Needs a GPU with about 12 GB of free memory. Renders text in images well.",
+        urls: {
+            diffusionModel: `${HF}/leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf`,
+            llm: `${HF}/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf`,
+            vae: `${HF}/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "a lovely cat holding a sign says 'sd.cpp web'", width: 512, height: 512, steps: 8, cfg: 6,
+               sampleMethod: "euler", vaeTileSize: 192 },
+    },
+    custom: { label: "Custom (pick files or URLs below)", note: "", urls: {}, load: {}, gen: {} },
+};
+
+function applyPreset(name) {
+    const preset = PRESETS[name];
+    for (const { key } of COMPONENTS) {
+        $(key).value = "";
+        $(`${key}Url`).value = preset.urls[key] ?? "";
+    }
+    for (const [id, value] of Object.entries({ ...preset.load, ...preset.gen })) {
+        $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
+    }
+    $("presetNote").textContent = preset.note;
+}
+
+for (const [name, { label }] of Object.entries(PRESETS)) {
+    $("preset").append(new Option(label, name));
+}
+$("preset").onchange = () => applyPreset($("preset").value);
+applyPreset("sd-turbo");
+
+function choosePreset(name) {
+    $("preset").value = name;
+    applyPreset(name);
+}
+
+const worker = new Worker("./worker.js", { type: "module" });
+const pending = new Map();
+let nextId = 0;
+let modelLoaded = false;
+let running = false;
+let deviceLost = false;
+let previewStats = null;
+
+worker.onmessage = ({ data: msg }) => {
+    switch (msg.type) {
+        case "log":
+            appendLog(msg.level, msg.text);
+            break;
+        case "preview":
+            previewStats = imageStats(msg);
+            break;
+        case "progress":
+            $("progress").max = msg.steps;
+            $("progress").value = msg.step;
+            break;
+        case "result": {
+            const { resolve, reject } = pending.get(msg.id);
+            pending.delete(msg.id);
+            msg.error ? reject(new Error(msg.error)) : resolve(msg.result);
+            break;
+        }
+    }
+};
+
+worker.onerror = (e) => {
+    setStatus(`Worker error: ${e.message}`);
+    appendLog(4, e.message);
+    track("error", { message: redactError(`worker: ${e.message}`) });
+};
+
+function call(type, payload) {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        worker.postMessage({ type, id, ...payload });
+    });
+}
+
+function appendLog(level, text) {
+    const log = $("log");
+    const line = document.createElement("div");
+    line.className = LOG_CLASSES[level] ?? "";
+    line.textContent = text.replace(/\n$/, "");
+    log.append(line);
+    log.scrollTop = log.scrollHeight;
+    trackLog(level, line.textContent);
+    if (/Device lost|\[Device\] is lost/.test(text)) {
+        deviceLost = true;
+    }
+}
+
+function setStatus(text) {
+    $("status").textContent = text;
+}
+
+function setRunning(value) {
+    running = value;
+    $("load").disabled = value || deviceLost;
+    $("generate").disabled = value || !modelLoaded || deviceLost;
+    $("cancel").disabled = !value;
+}
+
+// Luminance mean and spread, plus the mean difference between horizontal neighbours:
+// natural images score well under 20, per-pixel noise scores far higher.
+function imageStats({ width, height, channel, data }) {
+    let sum = 0;
+    let sumSq = 0;
+    let diff = 0;
+    let prev = 0;
+    for (let i = 0, j = 0; i < width * height; i++, j += channel) {
+        const v = (data[j] + data[j + 1] + data[j + 2]) / 3;
+        sum += v;
+        sumSq += v * v;
+        if (i % width !== 0) {
+            diff += Math.abs(v - prev);
+        }
+        prev = v;
+    }
+    const n = width * height;
+    const mean = sum / n;
+    return {
+        width,
+        height,
+        mean: +mean.toFixed(1),
+        std: +Math.sqrt(Math.max(0, sumSq / n - mean * mean)).toFixed(1),
+        noise: +(diff / (n - height)).toFixed(1),
+    };
+}
+
+function drawImage({ width, height, channel, data }) {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0, j = 0; i < width * height; i++, j += channel) {
+        rgba[i * 4] = data[j];
+        rgba[i * 4 + 1] = data[j + 1];
+        rgba[i * 4 + 2] = data[j + 2];
+        rgba[i * 4 + 3] = channel === 4 ? data[j + 3] : 255;
+    }
+    const canvas = $("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").putImageData(new ImageData(rgba, width, height), 0, 0);
+
+    return imageStats({ width, height, channel, data });
+}
+
+async function checkSupport() {
+    const problems = [];
+    let adapter = null;
+    if (!navigator.gpu) {
+        problems.push("WebGPU is not available in this browser.");
+    } else {
+        adapter = await navigator.gpu.requestAdapter();
+        if (!adapter) {
+            problems.push("No WebGPU adapter was found.");
+        } else if (!adapter.features.has("shader-f16")) {
+            problems.push("This GPU does not support shader-f16, which the ggml WebGPU backend requires.");
+        } else {
+            const { vendor, architecture } = adapter.info;
+            $("adapter").textContent = `Chrome gave this page the GPU: ${vendor || "unknown"} / ${architecture || "unknown"}. ` +
+                "On a laptop with a discrete GPU this should name that GPU (for example nvidia); if not, see the setup below.";
+            // Phones report small binding limits (128 MiB on Adreno); desktops report 1-4 GiB.
+            if (adapter.limits.maxStorageBufferBindingSize < 2 ** 30 || navigator.userAgentData?.mobile) {
+                choosePreset("sd-turbo-mobile");
+            }
+            const gib = (n) => (n / 2 ** 30).toFixed(2);
+            appendLog(2, `WebGPU adapter: maxBufferSize ${gib(adapter.limits.maxBufferSize)} GiB, ` +
+                `maxStorageBufferBindingSize ${gib(adapter.limits.maxStorageBufferBindingSize)} GiB`);
+        }
+    }
+    if (!("Suspending" in WebAssembly)) {
+        problems.push("WebAssembly JSPI is not available; use Chrome/Edge 137 or newer.");
+    }
+    $("support").textContent = problems.join(" ");
+    $("support").className = problems.length ? "error" : "";
+    track("session", { ...(await deviceInfo(adapter)), problems });
+}
+
+$("load").onclick = async () => {
+    const sources = {};
+    for (const { key } of COMPONENTS) {
+        const source = $(key).files[0] ?? $(`${key}Url`).value.trim();
+        if (source) sources[key] = source;
+    }
+    const main = sources.model ?? sources.diffusionModel;
+    if (!main) {
+        setStatus("Pick a checkpoint or a diffusion model first (file or URL).");
+        return;
+    }
+    setRunning(true);
+    setStatus(`Loading ${main.name ?? main}...`);
+    const options = { backend: "WebGPU", flashAttn: $("flashAttn").checked, autoFit: $("autoFit").checked };
+    if ($("maxVram").value.trim()) options.maxVram = $("maxVram").value.trim();
+    if ($("prediction").value) options.prediction = $("prediction").value;
+    const sourceNames = Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, v.name ?? v]));
+    track("load_start", { preset: $("preset").value, sources: sourceNames, options });
+    try {
+        const { ok, seconds } = await call("load", { sources, options });
+        modelLoaded = ok;
+        setStatus(ok ? `Model loaded in ${seconds.toFixed(1)} s.` : "Model failed to load; see the log.");
+        track("load_end", { ok, seconds });
+    } catch (e) {
+        modelLoaded = false;
+        setStatus(`Load failed: ${e.message}`);
+        track("load_end", { ok: false, error: redactError(e.message) });
+    } finally {
+        if (deviceLost) {
+            modelLoaded = false;
+            setStatus("The GPU was reset (device lost). Reload the page to try again.");
+        }
+        setRunning(false);
+    }
+};
+
+$("generate").onclick = async () => {
+    const options = {
+        prompt: $("prompt").value,
+        negativePrompt: $("negativePrompt").value,
+        width: Number($("width").value),
+        height: Number($("height").value),
+        steps: Number($("steps").value),
+        cfg: Number($("cfg").value),
+        seed: Number($("seed").value),
+        sampleMethod: $("sampleMethod").value,
+        vaeTileSize: Number($("vaeTileSize").value),
+    };
+    setRunning(true);
+    $("progress").value = 0;
+    setStatus("Generating...");
+    setPrompts([options.prompt, options.negativePrompt]);
+    previewStats = null;
+    const { prompt, negativePrompt, ...params } = options;
+    track("generate_start", { ...params, promptLength: prompt.length, negativePromptLength: negativePrompt.length });
+    try {
+        const { image, seconds } = await call("generate", { options });
+        if (image) {
+            const brightness = drawImage(image);
+            setStatus(`Done in ${seconds.toFixed(1)} s.`);
+            track("generate_end", { ok: true, seconds, width: image.width, height: image.height, brightness, preview: previewStats });
+        } else {
+            setStatus("Generation failed; see the log.");
+            track("generate_end", { ok: false, seconds });
+        }
+    } catch (e) {
+        setStatus(`Generation failed: ${e.message}`);
+        track("generate_end", { ok: false, error: redactError(e.message) });
+    } finally {
+        if (deviceLost) {
+            modelLoaded = false;
+            setStatus("The GPU was reset (device lost). Reload the page to try again.");
+        }
+        setRunning(false);
+    }
+};
+
+$("cancel").onclick = () => {
+    if (running) worker.postMessage({ type: "cancel" });
+};
+
+initTelemetry($("telemetry"));
+checkSupport();
