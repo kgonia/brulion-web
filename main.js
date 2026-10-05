@@ -61,6 +61,19 @@ const PRESETS = {
         gen: { prompt: "safe, masterpiece, best quality, 1girl, silver hair, blue eyes, school uniform, cherry blossoms, smiling, outdoors",
                width: 768, height: 768, steps: 10, cfg: 1, sampleMethod: "euler", vaeTileSize: 384, inputMode: "init" },
     },
+    "krea2-turbo": {
+        label: "Krea 2 Turbo (9.5 GB download, about 100 s per 1024x1024 image after the first, highest quality)",
+        note: "12B photographic model in 8 steps. Needs a GPU with about 12 GB of free memory. Krea 2 Community License (free under $1M a year in revenue).",
+        urls: {
+            diffusionModel: `${HF}/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf`,
+            llm: `${HF}/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf`,
+            vae: `${HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
+        gen: { prompt: "a ceramic teapot on a linen tablecloth, soft window light, product photo", width: 1024, height: 1024,
+               steps: 8, cfg: 1, sampleMethod: "", vaeTileSize: 512, inputMode: "init" },
+    },
     "sdxl-lightning": {
         label: "SDXL + Lightning LoRA (3.4 GB download, about 25 s per 1024x1024 image after the first)",
         note: "SDXL base with the SDXL-Lightning 4-step LoRA; works with other SDXL LoRAs too. OpenRAIL++ license.",
