@@ -103,6 +103,11 @@
                     <option>euler_a</option><option>euler</option><option>dpm++2m</option>
                     <option>dpm++2s_a</option><option>lcm</option>
                 </select></label>
+                <label title="Timestep schedule; distilled models such as SDXL-Lightning need the one they were trained with.">Scheduler<select id="scheduler">
+                    <option value="">default</option>
+                    <option>discrete</option><option>karras</option><option>exponential</option>
+                    <option>sgm_uniform</option><option>simple</option>
+                </select></label>
             </div>
             <label>Input image (optional)<input id="inputImage" type="file" accept="image/*"></label>
             <div id="inputPreview" hidden>
