@@ -25,7 +25,7 @@ const HF = "https://huggingface.co";
 // Hugging Face serves model files with CORS headers, so the page can download them directly.
 const PRESETS = {
     "z-image-turbo": {
-        label: "Z-Image Turbo (6.4 GB download, about 30 s per image)",
+        label: "Z-Image Turbo (6.4 GB download, about 8 s per image after the first)",
         note: "Photorealistic images and readable text in 8 steps. Apache-2.0 license. Needs a GPU with about 8 GB of free memory.",
         urls: {
             diffusionModel: `${HF}/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf`,
@@ -37,7 +37,7 @@ const PRESETS = {
                sampleMethod: "", vaeTileSize: 0, inputMode: "init" },
     },
     "flux2-klein-4b": {
-        label: "FLUX.2 Klein 4B (4.9 GB download, about 40 s per image, edits pictures)",
+        label: "FLUX.2 Klein 4B (4.9 GB download, about 6 s per image after the first, edits pictures)",
         note: "Generates in 4 steps, and edits an input image from an instruction such as \"make it night\". Apache-2.0 license.",
         urls: {
             diffusionModel: `${HF}/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf`,
@@ -49,7 +49,7 @@ const PRESETS = {
                sampleMethod: "euler", vaeTileSize: 0, inputMode: "ref" },
     },
     "anima-turbo": {
-        label: "Anima Turbo (2.3 GB download, about 90 s per 768x768 image, anime)",
+        label: "Anima Turbo (2.3 GB download, about 18 s per 768x768 image after the first, anime)",
         note: "Anime-style model; takes Danbooru tags or plain sentences. It can produce explicit images unless the prompt includes the \"safe\" rating tag. CircleStone non-commercial license.",
         urls: {
             diffusionModel: `${HF}/vanes430/Anima-Turbo-V1.1-GGUF/resolve/main/anima-turbo-v1.1-Q4_K_M.gguf`,
@@ -62,7 +62,7 @@ const PRESETS = {
                width: 768, height: 768, steps: 10, cfg: 1, sampleMethod: "euler", vaeTileSize: 384, inputMode: "init" },
     },
     "sdxl-lightning": {
-        label: "SDXL + Lightning LoRA (3.4 GB download, about 40 s per 1024x1024 image)",
+        label: "SDXL + Lightning LoRA (3.4 GB download, about 25 s per 1024x1024 image after the first)",
         note: "SDXL base with the SDXL-Lightning 4-step LoRA; works with other SDXL LoRAs too. OpenRAIL++ license.",
         urls: {
             model: `${HF}/kostakoff/stable-diffusion-xl-base-1.0-GGUF/resolve/main/sd_xl_base_1.0_0_Q4_K.gguf`,
