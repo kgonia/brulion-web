@@ -82,6 +82,73 @@ function choosePreset(name) {
     applyPreset(name);
 }
 
+let inputImage = null;
+
+async function setInputImage(blob) {
+    inputImage?.close();
+    inputImage = blob ? await createImageBitmap(blob) : null;
+    $("inputPreview").hidden = !inputImage;
+    if (inputImage) {
+        $("inputThumb").src = URL.createObjectURL(blob);
+    } else {
+        $("inputImage").value = "";
+    }
+}
+
+$("inputImage").onchange = () => setInputImage($("inputImage").files[0] ?? null);
+$("clearInput").onclick = () => setInputImage(null);
+$("useOutput").onclick = () => $("canvas").toBlob(setInputImage);
+
+// img2img needs the generation size, so the picture is center-cropped to that aspect ratio.
+// A reference image keeps its own aspect ratio, scaled to at most the generation's pixel count.
+function imagePixels(bitmap, width, height, crop) {
+    let sx = 0, sy = 0, sw = bitmap.width, sh = bitmap.height;
+    if (crop) {
+        const scale = Math.min(bitmap.width / width, bitmap.height / height);
+        sw = Math.round(width * scale);
+        sh = Math.round(height * scale);
+        sx = (bitmap.width - sw) >> 1;
+        sy = (bitmap.height - sh) >> 1;
+    } else {
+        const scale = Math.min(1, Math.sqrt((width * height) / (sw * sh)));
+        width = Math.max(16, Math.round((sw * scale) / 16) * 16);
+        height = Math.max(16, Math.round((sh * scale) / 16) * 16);
+    }
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d");
+    context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, width, height);
+    const rgba = context.getImageData(0, 0, width, height).data;
+    const rgb = new Uint8Array(width * height * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+        rgb[j] = rgba[i];
+        rgb[j + 1] = rgba[i + 1];
+        rgb[j + 2] = rgba[i + 2];
+    }
+    return { width, height, channel: 3, data: rgb };
+}
+
+function addLora(url = "", multiplier = 1) {
+    const row = document.createElement("div");
+    row.className = "lora";
+    row.innerHTML = `<label class="source">File<input type="file"></label>` +
+        `<input class="url" type="text" placeholder="or URL">` +
+        `<input class="multiplier" type="number" step="0.1" title="Weight">` +
+        `<button type="button">Remove</button>`;
+    row.querySelector(".url").value = url;
+    row.querySelector(".multiplier").value = multiplier;
+    row.querySelector("button").onclick = () => row.remove();
+    $("loras").append(row);
+}
+
+function loraSources() {
+    return [...$("loras").children].flatMap((row) => {
+        const source = row.querySelector("input[type=file]").files[0] ?? row.querySelector(".url").value.trim();
+        return source ? [{ source, multiplier: Number(row.querySelector(".multiplier").value) }] : [];
+    });
+}
+
+$("addLora").onclick = () => addLora();
+
 const worker = new Worker("./worker.js", { type: "module" });
 const pending = new Map();
 let nextId = 0;
@@ -271,18 +338,28 @@ $("generate").onclick = async () => {
         seed: Number($("seed").value),
         sampleMethod: $("sampleMethod").value,
         vaeTileSize: Number($("vaeTileSize").value),
+        strength: Number($("strength").value),
+        loras: loraSources(),
     };
+    const inputMode = inputImage ? $("inputMode").value : "";
+    if (inputMode === "init") {
+        options.initImage = imagePixels(inputImage, options.width, options.height, true);
+    } else if (inputMode === "ref") {
+        options.refImages = [imagePixels(inputImage, options.width, options.height, false)];
+    }
     setRunning(true);
     $("progress").value = 0;
     setStatus("Generating...");
     setPrompts([options.prompt, options.negativePrompt]);
     previewStats = null;
-    const { prompt, negativePrompt, ...params } = options;
-    track("generate_start", { ...params, promptLength: prompt.length, negativePromptLength: negativePrompt.length });
+    const { prompt, negativePrompt, initImage, refImages, loras, ...params } = options;
+    track("generate_start", { ...params, promptLength: prompt.length, negativePromptLength: negativePrompt.length,
+                              inputMode, loraCount: loras.length });
     try {
         const { image, seconds } = await call("generate", { options });
         if (image) {
             const brightness = drawImage(image);
+            $("useOutput").disabled = false;
             setStatus(`Done in ${seconds.toFixed(1)} s.`);
             track("generate_end", { ok: true, seconds, width: image.width, height: image.height, brightness, preview: previewStats });
         } else {
