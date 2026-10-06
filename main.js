@@ -1,4 +1,4 @@
-import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, telemetryChoiceMade, track, trackLog } from "./telemetry.js";
+import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
@@ -453,7 +453,7 @@ worker.onmessage = ({ data: msg }) => {
 worker.onerror = (e) => {
     setStatus("status.worker", { msg: e.message });
     appendLog(4, e.message);
-    track("error", { message: redactError(`worker: ${e.message}`) });
+    trackFailure("error", { message: redactError(`worker: ${e.message}`) });
 };
 
 function call(type, payload) {
@@ -713,10 +713,10 @@ async function ensureLoaded() {
         loadedKey = ok ? key : "";
         loadedName = $("preset").value === "custom" ? (main.name ?? cacheName(main)) : presetName($("preset").value);
         setStatus(ok ? "status.loaded" : "status.loadFailed", { s: seconds.toFixed(1) });
-        track("load_end", { ok, seconds });
+        (ok ? track : trackFailure)("load_end", { ok, seconds, phases: takePhases() });
     } catch (e) {
         setStatus("status.loadFailedMsg", { msg: e.message });
-        track("load_end", { ok: false, error: redactError(e.message) });
+        trackFailure("load_end", { ok: false, error: redactError(e.message) });
     } finally {
         phase = "";
         if (deviceLost) {
@@ -793,6 +793,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
     setPrompts([params.prompt, options.prompt, options.negativePrompt]);
     previewStats = null;
     const { prompt, negativePrompt, initImage, refImages, loras, ...rest } = options;
+    takePhases();
     if (telemetry) {
         track("generate_start", { ...rest, promptLength: prompt.length, negativePromptLength: negativePrompt.length,
                                   inputMode: params.inputMode, loraCount: loras.length });
@@ -801,17 +802,22 @@ async function runGeneration(params, { telemetry = true } = {}) {
         const { image, seconds } = await call("generate", { options });
         if (!image) {
             setStatus(cancelRequested ? "status.cancelled" : "status.genFailed");
-            if (telemetry) track("generate_end", { ok: false, seconds });
+            if (telemetry) {
+                (cancelRequested ? track : trackFailure)("generate_end", { ok: false, cancelled: cancelRequested, seconds });
+            }
             return null;
         }
         const brightness = drawImage(image);
         if (telemetry) {
-            track("generate_end", { ok: true, seconds, width: image.width, height: image.height, brightness, preview: previewStats });
+            // A flat image (all black, white or grey) usually means NaNs on this GPU, so keep its log.
+            const flat = brightness.std < 2;
+            (flat ? trackFailure : track)("generate_end", { ok: true, flat, seconds, phases: takePhases(), width: image.width,
+                                                           height: image.height, brightness, preview: previewStats });
         }
         return { image, seconds };
     } catch (e) {
         setStatus("status.genFailedMsg", { msg: e.message });
-        if (telemetry) track("generate_end", { ok: false, error: redactError(e.message) });
+        if (telemetry) trackFailure("generate_end", { ok: false, error: redactError(e.message) });
         return null;
     } finally {
         phase = "";
