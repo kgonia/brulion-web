@@ -113,6 +113,7 @@ namespace {
         params.flash_attn           = get_bool(opts, "flashAttn", false);
         params.diffusion_flash_attn = params.flash_attn;
         params.auto_fit             = get_bool(opts, "autoFit", params.auto_fit);
+        params.eager_load           = get_bool(opts, "eagerLoad", true);
         // An explicit prediction type skips SD2's detection pass, which runs
         // the whole UNet once at load time.
         if (!prediction.empty()) {
