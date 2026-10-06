@@ -1,15 +1,16 @@
 import { t } from "./i18n.js";
 
-// Warm seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra), from
-// the measurements in the commit history and issues/. null = not measured yet.
+// Warm seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra). The web
+// column is the median of three images after a warm-up, in Chrome with the GPU at a 70 W limit
+// (2026-10-06); desktop and Android come from the commit history and issues/. null = not measured.
 export const BENCH_ROWS = [
-    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 2, desktop: null, android: 4 },
-    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 5.6, desktop: null, android: null },
-    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 7.7, desktop: null, android: null },
-    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 18, desktop: null, android: null },
-    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 25, desktop: 15, android: null },
-    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 100, desktop: 80, android: null },
-    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 8, web: 120, desktop: null, android: null },
+    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 1.07, desktop: null, android: 4 },
+    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 4.54, desktop: null, android: null },
+    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 9.36, desktop: null, android: null },
+    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 15.5, desktop: null, android: null },
+    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 16.2, desktop: 15, android: null },
+    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 86, desktop: 80, android: null },
+    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 8, web: 22.3, desktop: null, android: null },
 ];
 
 export const BENCH_PRESET = "sd-turbo";
