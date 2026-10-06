@@ -11,7 +11,7 @@ export const BENCH_ROWS = [
     { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 11.1, desktop: null, android: null },
     { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, desktop: 15, android: null },
     { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, desktop: 80, android: null },
-    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 8, web: 20.7, desktop: null, android: null },
+    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 16, web: 38, desktop: null, android: null },
 ];
 
 export const BENCH_PRESET = "sd-turbo";
