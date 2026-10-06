@@ -5,6 +5,10 @@ const MAX_BATCH_EVENTS = 300;
 // sd.cpp echoes the prompt and its tokens in these lines; exact-match redaction would still
 // leak single words through the token list, so the whole line is dropped.
 const PROMPT_LINE = /split prompt|parse '|prompt: /;
+// Log lines stay in memory and are only sent with a failure; successful runs send stage timings.
+const LOG_TAIL_LINES = 300;
+const LOG_TAIL_CHARS = 48000;
+const PHASE_LINE = /(\w+) completed,? (?:taking|in) ([\d.]+) ?s/;
 
 const session = crypto.randomUUID();
 let endpoint = "api/log";
@@ -12,6 +16,8 @@ let enabled = true;
 let held = false;
 let queue = [];
 let prompts = [];
+let logTail = [];
+let phases = {};
 
 function redact(text) {
     if (PROMPT_LINE.test(text)) {
@@ -58,8 +64,8 @@ export function initTelemetry(checkbox, defaultOn = true) {
     };
     setInterval(flush, FLUSH_INTERVAL_MS);
     addEventListener("pagehide", () => flush(true));
-    addEventListener("error", (e) => track("error", { message: redact(`${e.message} (${e.filename}:${e.lineno})`) }));
-    addEventListener("unhandledrejection", (e) => track("error", { message: redact(String(e.reason?.stack ?? e.reason)) }));
+    addEventListener("error", (e) => trackFailure("error", { message: redact(`${e.message} (${e.filename}:${e.lineno})`) }));
+    addEventListener("unhandledrejection", (e) => trackFailure("error", { message: redact(String(e.reason?.stack ?? e.reason)) }));
 }
 
 // Events queue up but are not sent until the visitor has seen the diagnostics notice.
@@ -88,13 +94,40 @@ export function track(type, data = {}) {
     }
 }
 
-export function trackLog(level, text) {
-    if (enabled && endpoint) {
-        queue.push({ ts: Date.now(), type: "log", data: { level, text: redact(text) } });
-        if (queue.length >= 100) {
-            flush();
-        }
+// Sends the event together with the most recent log lines.
+export function trackFailure(type, data = {}) {
+    track(type, data);
+    if (!enabled || !endpoint || logTail.length === 0) {
+        return;
     }
+    const lines = [];
+    let size = 0;
+    for (let i = logTail.length - 1; i >= 0 && size + logTail[i].length <= LOG_TAIL_CHARS; i--) {
+        lines.unshift(logTail[i]);
+        size += logTail[i].length;
+    }
+    logTail = [];
+    queue.push({ ts: Date.now(), type: "log_tail", data: { reason: type, lines } });
+    flush();
+}
+
+export function trackLog(level, text) {
+    const line = redact(text);
+    const phase = PHASE_LINE.exec(line);
+    if (phase) {
+        phases[phase[1]] = +((phases[phase[1]] ?? 0) + Number(phase[2])).toFixed(2);
+    }
+    logTail.push(`${level} ${line}`);
+    if (logTail.length > LOG_TAIL_LINES) {
+        logTail.shift();
+    }
+}
+
+// Seconds per engine stage ("sampling", "decode_first_stage", ...) logged since the last call.
+export function takePhases() {
+    const taken = phases;
+    phases = {};
+    return taken;
 }
 
 export function redactError(message) {

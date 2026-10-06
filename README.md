@@ -80,8 +80,10 @@ third-party scripts; empty slots show a promo for the apps or the coffee link.
 ## Diagnostics
 
 `telemetry.js` posts diagnostics to `api/log` next to the page: browser and GPU details,
-WebGPU limits, load and generate timings, output image statistics, errors, and the sd.cpp
-log. Prompts are removed before sending. On the first visit a dialog explains what is and
+WebGPU limits, load and generate timings with seconds per engine stage, output image
+statistics and errors. The sd.cpp log stays in memory and is sent (its last 300 lines, as a
+`log_tail` event) only with a failure: a failed load or generation, a script error, or a flat
+image, which usually means NaNs. Prompts are removed before sending. On the first visit a dialog explains what is and
 isn't sent; nothing goes out until the visitor answers it. Visitors whose time zone is in
 Europe (or unknown) start with diagnostics off and see "Turn on diagnostics" / "No thanks";
 elsewhere they start on (`diagnosticsOptIn` in `main.js`). The "Send diagnostics" checkbox
