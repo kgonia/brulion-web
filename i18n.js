@@ -279,6 +279,8 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "diag.thanks": "Thanks for helping!",
         "diag.off": "Turn off",
         "diag.on": "Keep diagnostics on",
+        "diag.turnOn": "Turn on diagnostics",
+        "diag.noThanks": "No thanks",
     },
     pl: {
         "nav.create": "Twórz",
@@ -558,6 +560,8 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
         "diag.thanks": "Dzięki za pomoc!",
         "diag.off": "Wyłącz",
         "diag.on": "Zostaw włączoną",
+        "diag.turnOn": "Włącz diagnostykę",
+        "diag.noThanks": "Nie, dziękuję",
     },
 };
 

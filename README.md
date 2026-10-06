@@ -77,7 +77,9 @@ third-party scripts; empty slots show a promo for the apps or the coffee link.
 `telemetry.js` posts diagnostics to `api/log` next to the page: browser and GPU details,
 WebGPU limits, load and generate timings, output image statistics, errors, and the sd.cpp
 log. Prompts are removed before sending. On the first visit a dialog explains what is and
-isn't sent; nothing goes out until the visitor answers it. The "Send diagnostics" checkbox
+isn't sent; nothing goes out until the visitor answers it. Visitors whose time zone is in
+Europe (or unknown) start with diagnostics off and see "Turn on diagnostics" / "No thanks";
+elsewhere they start on (`diagnosticsOptIn` in `main.js`). The "Send diagnostics" checkbox
 under the Generate button changes the choice later. When
 nothing answers at `api/log`, as with a plain static server, the first failed request
 switches sending off.

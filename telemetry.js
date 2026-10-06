@@ -37,9 +37,14 @@ function flush(useBeacon = false) {
         .catch(() => { endpoint = null; });
 }
 
-export function initTelemetry(checkbox) {
+// defaultOn applies until the visitor makes a choice.
+export function initTelemetry(checkbox, defaultOn = true) {
+    enabled = defaultOn;
     try {
-        enabled = localStorage.getItem("sd-web.telemetry") !== "off";
+        const stored = localStorage.getItem("sd-web.telemetry");
+        if (stored !== null) {
+            enabled = stored !== "off";
+        }
     } catch {}
     checkbox.checked = enabled;
     checkbox.onchange = () => {
