@@ -2,18 +2,19 @@ import { t } from "./i18n.js";
 
 // Warm seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra). The web
 // columns come from repeated warm images in Chrome (2026-10-06): `web` with the laptop GPU at about
-// 90 W, `web170` in its 170 W mode (168 W median draw), each model in a fresh tab. Desktop comes from
-// the commit history. Android is the native app on the S23 Ultra (2026-10-06), new prompt each
-// image: `androidGpu` on Vulkan (Adreno 740), `androidNpu` on the Hexagon NPU through ggml-hexagon.
+// 90 W, `web170` in its 170 W mode (168 W median draw), each model in a fresh tab. `desktop` is
+// sd-desktop (native WebGPU through Dawn on Vulkan) in the 170 W mode, one launch per model
+// (2026-10-06). Android is the native app on the S23 Ultra (2026-10-06), new prompt each image:
+// `androidGpu` on Vulkan (Adreno 740), `androidNpu` on the Hexagon NPU through ggml-hexagon.
 // null = not measured.
 export const BENCH_ROWS = [
-    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 0.77, web170: 1.0, desktop: null, androidGpu: 8, androidNpu: 1.5 },
-    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 3.76, web170: 2.6, desktop: null, androidGpu: null, androidNpu: null },
-    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 8.1, web170: 5.2, desktop: null, androidGpu: null, androidNpu: null },
-    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 11.1, web170: 7.4, desktop: null, androidGpu: null, androidNpu: null },
-    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, web170: 7.8, desktop: 15, androidGpu: null, androidNpu: null },
-    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, web170: 47.6, desktop: 80, androidGpu: null, androidNpu: null },
-    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 16, web: 38, web170: 26.8, desktop: null, androidGpu: null, androidNpu: null },
+    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 0.77, web170: 1.0, desktop: 0.6, androidGpu: 8, androidNpu: 1.5 },
+    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 3.76, web170: 2.6, desktop: 1.87, androidGpu: null, androidNpu: null },
+    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 8.1, web170: 5.2, desktop: 4.47, androidGpu: null, androidNpu: null },
+    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 11.1, web170: 7.4, desktop: 5.75, androidGpu: null, androidNpu: null },
+    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, web170: 7.8, desktop: 4.64, androidGpu: null, androidNpu: null },
+    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, web170: 47.6, desktop: 38.7, androidGpu: null, androidNpu: null },
+    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 16, web: 38, web170: 26.8, desktop: 22.1, androidGpu: null, androidNpu: null },
 ];
 
 export const BENCH_PRESET = "sd-turbo";
