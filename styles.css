@@ -352,6 +352,11 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
          padding: 10px 16px; border-radius: 8px; font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
 
 /* ---------- responsive ---------- */
+/* Wide enough for an empty margin beside the 1560 px page: the note sits in it, under the coffee button. */
+@media (min-width: 1900px) {
+    .coffee-note { position: absolute; top: 116px; right: 16px; width: 176px; }
+    .coffee-arrow { right: 64px; top: -54px; height: 48px; }
+}
 @media (max-width: 1280px) {
     .coffee-arrow { display: none; }
     .create-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
