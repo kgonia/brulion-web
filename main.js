@@ -181,7 +181,7 @@ const PRESETS = {
             vae: `${HF}/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors`,
         },
         load: { prediction: "", flashAttn: true },
-        gen: { prompt: "a lovely cat holding a sign that says 'Brulion'", width: 512, height: 512, steps: 8, cfg: 6,
+        gen: { prompt: "a lovely cat holding a sign that says 'Brulion'", width: 512, height: 512, steps: 16, cfg: 6,
                sampleMethod: "euler", vaeTileSize: 192 },
     },
     custom: {
