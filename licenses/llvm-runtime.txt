@@ -1,0 +1,3 @@
+libc++, libc++abi and compiler-rt are distributed under the Apache License v2.0 with LLVM
+Exceptions. The LLVM exception waives the attribution requirements for code compiled into a
+binary. Full text: https://llvm.org/LICENSE.txt

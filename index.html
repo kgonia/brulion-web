@@ -3,19 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>sd.cpp web</title>
+<title>Brulion</title>
 <meta name="description" content="Generate images with Stable Diffusion, FLUX, Z-Image and more on your own GPU, in the browser. Prompts and images stay on your computer.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
-    <a class="brand" href="#create"><span class="brand-mark" aria-hidden="true">✦</span> sd.cpp <span class="brand-sub">web</span></a>
+    <a class="brand" href="#create"><span class="brand-mark" aria-hidden="true">✦</span> <span class="brand-name">Brulion</span></a>
     <nav class="tabs" aria-label="Sections">
         <a href="#create" data-view="create" data-i18n="nav.create">Create</a>
         <a href="#gallery" data-view="gallery"><span data-i18n="nav.gallery">Gallery</span> <span id="galleryCount" class="count"></span></a>
         <a href="#benchmarks" data-view="benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
         <a href="#apps" data-view="apps" data-i18n="nav.apps">Desktop &amp; Android</a>
         <a href="#help" data-view="help" data-i18n="nav.help">Help</a>
+        <a href="#about" data-view="about" data-i18n="nav.about">About</a>
     </nav>
     <div class="top-actions">
         <span id="gpuChip" class="chip" hidden></span>
@@ -371,11 +372,38 @@
         </section>
     </div>
 </section>
+<!-- ================= About ================= -->
+<section id="view-about" class="view" data-view="about" hidden>
+    <div class="view-head">
+        <div>
+            <h1 class="brand-name">Brulion</h1>
+            <p class="lead" data-i18n="about.lead">Image generation on your own graphics card, in the browser.</p>
+        </div>
+    </div>
+    <div class="help-grid">
+        <section class="card prose">
+            <h2 class="card-title" data-i18n="about.poweredTitle">Powered by stable-diffusion.cpp + ggml</h2>
+            <p data-i18n-html="about.powered"></p>
+            <p id="copyright" class="copyright"></p>
+            <h3 data-i18n="about.modelsTitle">Models</h3>
+            <p data-i18n="about.models">Model files are downloaded from Hugging Face and come under their own licenses, named in each preset's description. Some of them don't allow commercial use.</p>
+        </section>
+        <section class="card">
+            <h2 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h2>
+            <p class="help" data-i18n="about.licensesHelp">This app includes the following open-source software. Their copyright notices and license terms:</p>
+            <div id="licenses" class="licenses"></div>
+            <p class="help"><a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener" data-i18n="about.licensesFile">All notices as a text file</a></p>
+        </section>
+    </div>
+</section>
 </main>
 
 <footer class="footer">
-    <span data-i18n="footer.text">Powered by stable-diffusion.cpp and WebGPU.</span>
-    <a href="https://github.com/leejet/stable-diffusion.cpp" target="_blank" rel="noopener">GitHub</a>
+    <span class="brand-name">Brulion</span>
+    <span aria-hidden="true">·</span>
+    <span data-i18n-html="footer.powered"></span>
+    <span aria-hidden="true">·</span>
+    <a href="#about" data-i18n="footer.licenses">About and licenses</a>
 </footer>
 
 <dialog id="viewer" class="viewer">
