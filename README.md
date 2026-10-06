@@ -1,6 +1,6 @@
-# sd-web
+# Brulion (sd-web)
 
-Runs stable-diffusion.cpp entirely in the browser: WebAssembly for the library and
+Brulion runs stable-diffusion.cpp entirely in the browser: WebAssembly for the library and
 the browser's WebGPU for compute. Nothing leaves the machine; the page only needs a static
 file server.
 
@@ -60,7 +60,12 @@ from there later, so the second visit skips the download.
 - **Help**: setup steps, storage use, and the downloaded model files with a delete button.
 - English and Polish (`i18n.js`): the browser language picks one; the header toggles it.
 
-`config.js` holds the deployment's coffee link and optional sponsor slots. The page loads no
+The build writes `THIRD_PARTY_LICENSES.txt` next to the page with the notices of everything
+compiled into `sd-web.wasm` (stable-diffusion.cpp, ggml, the bundled `thirdparty/` code,
+Emscripten's runtime and libc, and Dawn's WebGPU bindings). The About page shows it; keep the
+file in every deployment. Texts that aren't in this repository are in `licenses/`.
+
+`config.js` holds the app name, the copyright line, the deployment's coffee link and optional sponsor slots. The page loads no
 third-party scripts; empty slots show a promo for the apps or the coffee link.
 
 ## Browser-specific behavior
