@@ -30,6 +30,23 @@
 <main>
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
+    <details id="setupPanel" class="setup-panel card">
+        <summary>
+            <span class="setup-title" data-i18n="setup.title">Before you start: browser and graphics card setup</span>
+            <span id="setupGpu" class="chip" hidden></span>
+            <span class="setup-toggle" aria-hidden="true" data-i18n-attr="data-show:setup.show;data-hide:setup.hide" data-show="Show" data-hide="Hide"></span>
+        </summary>
+        <div class="setup-body">
+            <div class="prose">
+                <p id="setupAdapter" class="setup-adapter"></p>
+                <ol data-i18n-html="help.setup"></ol>
+            </div>
+            <div class="note red tilt-r setup-note">
+                <span class="mark m-yellow" data-i18n="notes.setup">Important to set up!</span>
+                <span class="sub" data-i18n="notes.setupSub">Otherwise Chrome may use the weaker, integrated graphics.</span>
+            </div>
+        </div>
+    </details>
     <div class="create-grid">
         <div class="controls">
             <section class="card">
@@ -68,6 +85,10 @@
                         <span>×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count">
                     </label>
                     <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
+                </div>
+                <div class="diag-row">
+                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
+                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
                 </div>
             </section>
 
@@ -149,7 +170,6 @@
                 </div>
                 <label class="check-field"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
                 <label class="check-field" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
-                <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="adv.telemetry">Send diagnostics to help fix failures: browser and GPU details, timings, and logs, with prompts removed</span></label>
             </details>
         </div>
 
@@ -347,7 +367,7 @@
             <h3 data-i18n="help.cachedModels">Downloaded models</h3>
             <div id="cachedModels"></div>
             <h3 data-i18n="help.privacyTitle">Privacy</h3>
-            <p class="help" data-i18n="help.privacy">Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If "Send diagnostics" is on (Advanced settings), the page sends browser and GPU details, timings and logs with prompts removed, to help fix failures.</p>
+            <p class="help" data-i18n="help.privacy">Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If "Send diagnostics" is on (under the Generate button), the page sends browser and GPU details, timings and logs with prompts removed, to help fix failures.</p>
         </section>
     </div>
 </section>
@@ -386,6 +406,33 @@
         <div class="buttons">
             <button value="cancel" class="secondary" data-i18n="common.cancel">Cancel</button>
             <button value="ok" class="primary danger-bg" data-i18n="common.ok">OK</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="diagDialog" class="diag">
+    <form method="dialog">
+        <h2 data-i18n="diag.title">Help make it work on every graphics card</h2>
+        <p data-i18n="diag.text">Running AI models in a browser is new, and every GPU, driver and browser version behaves a bit differently. When something breaks on your computer, diagnostics are often the only way I can find out what went wrong and fix it.</p>
+        <div class="diag-lists">
+            <div>
+                <h3 data-i18n="diag.sentTitle">What is sent</h3>
+                <ul data-i18n-html="diag.sent"></ul>
+            </div>
+            <div>
+                <h3 data-i18n="diag.neverTitle">Never sent</h3>
+                <ul data-i18n-html="diag.never"></ul>
+            </div>
+        </div>
+        <p class="help" data-i18n="diag.change">You can change this any time with the checkbox under the Generate button.</p>
+        <div class="diag-foot">
+            <div class="note blue tilt-l">
+                <span class="mark m-green" data-i18n="diag.thanks">Thanks for helping!</span>
+            </div>
+            <div class="buttons">
+                <button value="off" class="secondary" data-i18n="diag.off">Turn off</button>
+                <button value="on" class="primary" data-i18n="diag.on">Keep diagnostics on</button>
+            </div>
         </div>
     </form>
 </dialog>

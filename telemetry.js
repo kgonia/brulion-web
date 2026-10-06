@@ -9,6 +9,7 @@ const PROMPT_LINE = /split prompt|parse '|prompt: /;
 const session = crypto.randomUUID();
 let endpoint = "api/log";
 let enabled = true;
+let held = false;
 let queue = [];
 let prompts = [];
 
@@ -23,7 +24,7 @@ function redact(text) {
 }
 
 function flush(useBeacon = false) {
-    if (!endpoint || !enabled || queue.length === 0) {
+    if (!endpoint || !enabled || held || queue.length === 0) {
         return;
     }
     const body = JSON.stringify({ session, events: queue.splice(0, MAX_BATCH_EVENTS) });
@@ -43,7 +44,9 @@ export function initTelemetry(checkbox) {
     checkbox.checked = enabled;
     checkbox.onchange = () => {
         enabled = checkbox.checked;
-        queue = [];
+        if (!enabled) {
+            queue = [];
+        }
         try {
             localStorage.setItem("sd-web.telemetry", enabled ? "on" : "off");
         } catch {}
@@ -52,6 +55,20 @@ export function initTelemetry(checkbox) {
     addEventListener("pagehide", () => flush(true));
     addEventListener("error", (e) => track("error", { message: redact(`${e.message} (${e.filename}:${e.lineno})`) }));
     addEventListener("unhandledrejection", (e) => track("error", { message: redact(String(e.reason?.stack ?? e.reason)) }));
+}
+
+// Events queue up but are not sent until the visitor has seen the diagnostics notice.
+export function holdTelemetry(value) {
+    held = value;
+    flush();
+}
+
+export function telemetryChoiceMade() {
+    try {
+        return localStorage.getItem("sd-web.telemetry") !== null;
+    } catch {
+        return true;
+    }
 }
 
 // Callers must not put prompt text into event data; log lines and errors are redacted here.
