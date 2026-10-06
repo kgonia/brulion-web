@@ -580,10 +580,28 @@ async function checkSupport() {
     }
     supportProblems = problems;
     renderSupport();
-    track("session", { ...(await deviceInfo(adapter)), problems });
+    sessionEvent = { ...(await deviceInfo(adapter)), problems };
+    track("session", sessionEvent);
 }
 
 let supportProblems = [];
+let sessionEvent = null;
+
+// Visitors whose time zone is in Europe (EU, EEA, UK, Switzerland and EU regions elsewhere) start
+// with diagnostics off and opt in; an unknown time zone counts as Europe. The time zone never
+// leaves the browser for this check.
+const OPT_IN_ZONES = /^(Europe\/|Atlantic\/(Canary|Madeira|Azores|Reykjavik)|Africa\/Ceuta|Asia\/(Nicosia|Famagusta)|Arctic\/|Indian\/(Reunion|Mayotte)|America\/(Guadeloupe|Martinique|Cayenne|Marigot))/;
+
+function diagnosticsOptIn() {
+    try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return !zone || OPT_IN_ZONES.test(zone);
+    } catch {
+        return true;
+    }
+}
+
+const optIn = diagnosticsOptIn();
 
 function renderSupport() {
     const problems = supportProblems.map((key) => t(key)).join(" ");
@@ -616,6 +634,12 @@ $("setupPanel").addEventListener("toggle", () => {
 });
 
 function showDiagnostics() {
+    // Opt-in visitors get two equal buttons; elsewhere keeping diagnostics on is the main one.
+    const on = $("diagDialog").querySelector("button[value=on]");
+    const off = $("diagDialog").querySelector("button[value=off]");
+    on.textContent = t(optIn ? "diag.turnOn" : "diag.on");
+    off.textContent = t(optIn ? "diag.noThanks" : "diag.off");
+    on.className = optIn ? "secondary" : "primary";
     $("diagDialog").returnValue = "";
     $("diagDialog").showModal();
 }
@@ -625,8 +649,13 @@ $("diagDialog").addEventListener("close", () => {
     const choice = $("diagDialog").returnValue;
     if (choice === "on" || choice === "off") {
         const checkbox = $("telemetry");
+        const wasOn = checkbox.checked;
         checkbox.checked = choice === "on";
         checkbox.dispatchEvent(new Event("change"));
+        // Events from before an opt-in were dropped, so the device details go out now.
+        if (!wasOn && checkbox.checked && sessionEvent) {
+            track("session", sessionEvent);
+        }
     }
     holdTelemetry(!telemetryChoiceMade());
 });
@@ -1546,7 +1575,7 @@ applyPreset("sd-turbo");
 translateAll();
 setupCoffee();
 showView(location.hash.slice(1));
-initTelemetry($("telemetry"));
+initTelemetry($("telemetry"), !optIn);
 if (!telemetryChoiceMade()) {
     holdTelemetry(true);
     showDiagnostics();
