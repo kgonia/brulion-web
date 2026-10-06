@@ -110,6 +110,8 @@ const STRINGS = {
         "stage.log": "Log",
         "stage.folderOn": "Also saving to folder \"{name}\"",
 
+        "notes.noAds": "No ads, so nobody tracks you",
+        "notes.noAdsSub": "Please buy me a coffee ☕",
         "notes.local": "Everything happens locally",
         "notes.localSub": "Your prompts and images never leave your computer.",
         "notes.howTitle": "How does it work?",
@@ -406,6 +408,8 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "stage.log": "Log",
         "stage.folderOn": "Zapisuję też do folderu „{name}”",
 
+        "notes.noAds": "Zero reklam, żeby nikt Cię nie śledził",
+        "notes.noAdsSub": "Proszę, postaw mi kawkę ☕",
         "notes.local": "Wszystko dzieje się lokalnie",
         "notes.localSub": "Twoje prompty i obrazy nie opuszczają komputera.",
         "notes.howTitle": "Jak to działa?",

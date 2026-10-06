@@ -1380,7 +1380,7 @@ for (const button of document.querySelectorAll(".interest")) {
 }
 
 function setupCoffee() {
-    for (const link of [$("coffeeTop"), $("coffeeLink")]) {
+    for (const link of [$("coffeeTop"), $("coffeeLink"), $("coffeeNote")]) {
         if (SITE.coffeeUrl) {
             link.href = SITE.coffeeUrl;
             link.target = "_blank";

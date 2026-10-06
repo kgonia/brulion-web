@@ -214,6 +214,10 @@ progress::-moz-progress-bar { background: var(--accent); }
 .note .sub { display: block; margin-top: 8px; font-weight: 400; font-size: 1.05rem; line-height: 1.3; color: var(--note-blue); }
 .note.blue .sub { color: var(--ink); }
 .tilt-l { --tilt: -3deg; } .tilt-r { --tilt: 2deg; }
+.coffee-note { position: relative; display: block; text-decoration: none; }
+.coffee-note:hover .mark { filter: brightness(.95); }
+/* Drawn in the page margin, pointing up at the coffee button in the top bar. */
+.coffee-arrow { position: absolute; right: -23px; top: -72px; }
 .mark { padding: 0 .22em; border-radius: .35em .7em .45em .6em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
         background: linear-gradient(100deg, transparent 1%, var(--h) 3%, var(--h) 97%, transparent 99%); }
 .m-yellow { --h: var(--h-yellow); } .m-pink { --h: var(--h-pink); } .m-green { --h: var(--h-green); } .m-blue { --h: var(--h-blue); }
@@ -349,6 +353,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1280px) {
+    .coffee-arrow { display: none; }
     .create-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
     .rail { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; gap: 24px; }
 }
