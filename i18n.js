@@ -264,6 +264,9 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
 
         "footer.powered": "Powered by <a href=\"https://github.com/leejet/stable-diffusion.cpp\" target=\"_blank\" rel=\"noopener\">stable-diffusion.cpp</a> + <a href=\"https://github.com/ggml-org/ggml\" target=\"_blank\" rel=\"noopener\">ggml</a>",
         "footer.licenses": "About and licenses",
+        "footer.changelog": "What's new",
+        "changelog.title": "What's new",
+        "changelog.lead": "Changes to Brulion, newest first.",
         "about.lead": "Image generation on your own graphics card, in the browser.",
         "about.poweredTitle": "Powered by stable-diffusion.cpp + ggml",
         "about.powered": "The image generation engine is <a href=\"https://github.com/leejet/stable-diffusion.cpp\" target=\"_blank\" rel=\"noopener\">stable-diffusion.cpp</a> by leejet and contributors, running on the <a href=\"https://github.com/ggml-org/ggml\" target=\"_blank\" rel=\"noopener\">ggml</a> tensor library and its WebGPU backend, both under the MIT license. This app is an independent project built on them.",
@@ -557,6 +560,9 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
 
         "footer.powered": "Napędzane przez <a href=\"https://github.com/leejet/stable-diffusion.cpp\" target=\"_blank\" rel=\"noopener\">stable-diffusion.cpp</a> + <a href=\"https://github.com/ggml-org/ggml\" target=\"_blank\" rel=\"noopener\">ggml</a>",
         "footer.licenses": "O aplikacji i licencje",
+        "footer.changelog": "Co nowego",
+        "changelog.title": "Co nowego",
+        "changelog.lead": "Zmiany w Brulionie, od najnowszych.",
         "about.lead": "Generowanie obrazów na Twojej karcie graficznej, w przeglądarce.",
         "about.poweredTitle": "Napędzane przez stable-diffusion.cpp + ggml",
         "about.powered": "Silnik generowania obrazów to <a href=\"https://github.com/leejet/stable-diffusion.cpp\" target=\"_blank\" rel=\"noopener\">stable-diffusion.cpp</a> autorstwa leejeta i współtwórców, działający na bibliotece tensorowej <a href=\"https://github.com/ggml-org/ggml\" target=\"_blank\" rel=\"noopener\">ggml</a> i jej backendzie WebGPU, oba na licencji MIT. Ta aplikacja to niezależny projekt zbudowany na ich podstawie.",

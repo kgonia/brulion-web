@@ -1,5 +1,6 @@
 import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, telemetryChoiceMade, track, trackLog } from "./telemetry.js";
 import { applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
+import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
@@ -1485,7 +1486,7 @@ function toast(text) {
 
 // ---------- views, theme and language ----------
 
-const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about"];
+const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog"];
 let currentView = "";
 
 function showView(name) {
@@ -1506,6 +1507,7 @@ function showView(name) {
     if (name === "help") renderStorage();
     if (name === "apps") renderVotes();
     if (name === "about") renderLicenses();
+    if (name === "changelog") renderChangelog();
 }
 
 // ---------- about ----------
@@ -1516,6 +1518,25 @@ function renderBranding() {
         el.textContent = SITE.name;
     }
     $("copyright").textContent = SITE.owner ? t("about.copyright", { year: SITE.copyrightYear, owner: SITE.owner }) : "";
+}
+
+function renderChangelog() {
+    const dateFormat = new Intl.DateTimeFormat(getLang(), { year: "numeric", month: "long", day: "numeric" });
+    $("changelog").replaceChildren(...CHANGELOG.map(({ date, items }) => {
+        const card = document.createElement("section");
+        card.className = "card prose";
+        const title = document.createElement("h2");
+        title.className = "card-title";
+        title.textContent = dateFormat.format(new Date(`${date}T12:00:00`));
+        const list = document.createElement("ul");
+        list.append(...items.map((item) => {
+            const li = document.createElement("li");
+            li.textContent = pick(item);
+            return li;
+        }));
+        card.append(title, list);
+        return card;
+    }));
 }
 
 let licenseSections = null;
@@ -1610,6 +1631,7 @@ function translateAll() {
     if (currentView === "gallery") renderGallery();
     if (currentView === "benchmarks") renderBench();
     if (currentView === "help") renderStorage();
+    if (currentView === "changelog") renderChangelog();
     renderBranding();
 }
 
