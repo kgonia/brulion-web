@@ -55,6 +55,8 @@ from there later, so the second visit skips the download.
   "Export all" builds an uncompressed zip in the page.
 - **Benchmarks**: a table of measured times and a button that times SD-Turbo on the visitor's GPU.
 - **Desktop & Android**: app cards with an "I want this" vote, counted through the diagnostics.
+- **Setup panel** at the top of Create: the detected GPU and the Chrome and Windows setup steps.
+  It starts open on desktops and remembers when it is closed.
 - **Help**: setup steps, storage use, and the downloaded model files with a delete button.
 - English and Polish (`i18n.js`): the browser language picks one; the header toggles it.
 
@@ -74,6 +76,8 @@ third-party scripts; empty slots show a promo for the apps or the coffee link.
 
 `telemetry.js` posts diagnostics to `api/log` next to the page: browser and GPU details,
 WebGPU limits, load and generate timings, output image statistics, errors, and the sd.cpp
-log. Prompts are removed before sending. Visitors can untick "Send diagnostics". When
+log. Prompts are removed before sending. On the first visit a dialog explains what is and
+isn't sent; nothing goes out until the visitor answers it. The "Send diagnostics" checkbox
+under the Generate button changes the choice later. When
 nothing answers at `api/log`, as with a plain static server, the first failed request
 switches sending off.

@@ -1,4 +1,4 @@
-import { deviceInfo, initTelemetry, redactError, setPrompts, track, trackLog } from "./telemetry.js";
+import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, telemetryChoiceMade, track, trackLog } from "./telemetry.js";
 import { applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
@@ -586,10 +586,50 @@ async function checkSupport() {
 let supportProblems = [];
 
 function renderSupport() {
-    $("support").textContent = supportProblems.map((key) => t(key)).join(" ");
+    const problems = supportProblems.map((key) => t(key)).join(" ");
+    $("support").textContent = problems;
     $("support").hidden = supportProblems.length === 0;
-    $("adapter").textContent = adapterName ? t("help.gpu", { gpu: adapterName }) : "";
+    const gpu = adapterName ? t("help.gpu", { gpu: adapterName }) : "";
+    $("adapter").textContent = gpu;
+    $("setupAdapter").textContent = problems || gpu;
+    $("setupAdapter").className = problems ? "setup-adapter error" : "setup-adapter";
+    $("setupGpu").hidden = !adapterName && !problems;
+    $("setupGpu").textContent = problems ? t("setup.problem") : t("setup.ok", { gpu: $("gpuChip").textContent });
+    $("setupGpu").className = problems ? "chip warn" : "chip ok";
+    if (problems) {
+        $("setupPanel").open = true;
+    }
 }
+
+// The setup panel starts open on desktops, where the dual-GPU steps matter, and remembers
+// whether the visitor closed it.
+const SETUP_KEY = "sd-web.setupClosed";
+let setupClosed = null;
+try {
+    setupClosed = localStorage.getItem(SETUP_KEY);
+} catch {}
+$("setupPanel").open = setupClosed === null ? !matchMedia("(max-width: 900px)").matches : setupClosed !== "1";
+$("setupPanel").addEventListener("toggle", () => {
+    try {
+        localStorage.setItem(SETUP_KEY, $("setupPanel").open ? "0" : "1");
+    } catch {}
+});
+
+function showDiagnostics() {
+    $("diagDialog").returnValue = "";
+    $("diagDialog").showModal();
+}
+
+$("diagWhy").onclick = showDiagnostics;
+$("diagDialog").addEventListener("close", () => {
+    const choice = $("diagDialog").returnValue;
+    if (choice === "on" || choice === "off") {
+        const checkbox = $("telemetry");
+        checkbox.checked = choice === "on";
+        checkbox.dispatchEvent(new Event("change"));
+    }
+    holdTelemetry(!telemetryChoiceMade());
+});
 
 // ---------- load and generate ----------
 
@@ -1507,6 +1547,10 @@ translateAll();
 setupCoffee();
 showView(location.hash.slice(1));
 initTelemetry($("telemetry"));
+if (!telemetryChoiceMade()) {
+    holdTelemetry(true);
+    showDiagnostics();
+}
 setRunning(false);
 checkSupport();
 refreshCached();
