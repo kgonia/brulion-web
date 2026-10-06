@@ -20,7 +20,7 @@ target_link_options(${TARGET} PRIVATE
     -sEXPORTED_RUNTIME_METHODS=FS
 )
 
-set(SD_WEB_ASSETS index.html main.js worker.js telemetry.js)
+set(SD_WEB_ASSETS index.html styles.css main.js worker.js telemetry.js storage.js gallery.js i18n.js benchmarks.js config.js)
 foreach(asset ${SD_WEB_ASSETS})
     configure_file(${asset} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${asset} COPYONLY)
 endforeach()

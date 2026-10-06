@@ -1,4 +1,5 @@
 import createSdModule from "./sd-web.js";
+import { cacheName, modelDir } from "./storage.js";
 
 const MODEL_DIR = "/models";
 const LORA_DIR = "/loras";
@@ -46,13 +47,18 @@ async function cachedSize(dir, name) {
 
 function countingStream(name, total) {
     let done = 0;
-    let nextReport = 0;
+    let nextLog = 0;
+    let nextPost = 0;
     return new TransformStream({
         transform(chunk, controller) {
             done += chunk.byteLength;
-            if (done >= nextReport) {
+            if (done >= nextLog) {
                 log(`caching ${name}: ${(done / 2 ** 20).toFixed(0)} / ${(total / 2 ** 20).toFixed(0)} MB`);
-                nextReport += 256 * 2 ** 20;
+                nextLog += 256 * 2 ** 20;
+            }
+            if (done >= nextPost || done === total) {
+                postMessage({ type: "download", name, done, total });
+                nextPost = done + 8 * 2 ** 20;
             }
             controller.enqueue(chunk);
         },
@@ -89,17 +95,6 @@ async function cacheInOpfs(dir, name, source) {
     return fileHandle;
 }
 
-// Files are cached by name, so generic diffusers names (vae/diffusion_pytorch_model.safetensors)
-// get the Hugging Face repo prepended to keep different models apart.
-function cacheName(url) {
-    const parts = new URL(url, self.location.href).pathname.split("/").filter(Boolean);
-    const name = parts.at(-1);
-    if (!/^(diffusion_pytorch_model|model)\./.test(name) || parts.length < 2) {
-        return name;
-    }
-    return `${parts[0]}_${parts[1]}_${name}`;
-}
-
 const mounts = new Map();
 
 // Sources are File objects from a file picker or URL strings. Each mount point
@@ -120,8 +115,7 @@ async function mountSources(Module, mountPoint, sources) {
     }
     mounts.delete(mountPoint);
 
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("models", { create: true });
+    const dir = await modelDir();
     const blobs = [];
     const handles = [];
     const paths = {};

@@ -44,6 +44,23 @@ Open `http://127.0.0.1:8765/`. For each model part, pick a local file or give a 
 to the page. Files are copied into the browser's Origin Private File System once and read
 from there later, so the second visit skips the download.
 
+## Page
+
+- **Create**: presets download and load on the first Generate; "× N" makes a batch, and "New seed
+  each time" picks a random seed per image.
+- **Gallery**: every image is stored in IndexedDB on this device with its settings, and the page
+  asks for persistent storage. Each PNG carries the settings in text chunks (`parameters` in the
+  A1111 format, `sd-web` as JSON), so a downloaded image dropped back on the page restores them.
+  Chrome and Edge can also write every new image to a folder on disk (File System Access API).
+  "Export all" builds an uncompressed zip in the page.
+- **Benchmarks**: a table of measured times and a button that times SD-Turbo on the visitor's GPU.
+- **Desktop & Android**: app cards with an "I want this" vote, counted through the diagnostics.
+- **Help**: setup steps, storage use, and the downloaded model files with a delete button.
+- English and Polish (`i18n.js`): the browser language picks one; the header toggles it.
+
+`config.js` holds the deployment's coffee link and optional sponsor slots. The page loads no
+third-party scripts; empty slots show a promo for the apps or the coffee link.
+
 ## Browser-specific behavior
 
 - Browsers report no VRAM, only `maxBufferSize` (often 2 GiB). Auto-fit therefore defaults to
