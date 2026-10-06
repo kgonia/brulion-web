@@ -2,16 +2,18 @@ import { t } from "./i18n.js";
 
 // Warm seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra). The web
 // columns come from repeated warm images in Chrome (2026-10-06): `web` with the laptop GPU at about
-// 90 W, `web170` in its 170 W mode (168 W median draw), each model in a fresh tab. Desktop and
-// Android come from the commit history and issues/. null = not measured.
+// 90 W, `web170` in its 170 W mode (168 W median draw), each model in a fresh tab. Desktop comes from
+// the commit history. Android is the native app on the S23 Ultra (2026-10-06), new prompt each
+// image: `androidGpu` on Vulkan (Adreno 740), `androidNpu` on the Hexagon NPU through ggml-hexagon.
+// null = not measured.
 export const BENCH_ROWS = [
-    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 0.77, web170: 1.0, desktop: null, android: 4 },
-    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 3.76, web170: 2.6, desktop: null, android: null },
-    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 8.1, web170: 5.2, desktop: null, android: null },
-    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 11.1, web170: 7.4, desktop: null, android: null },
-    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, web170: 7.8, desktop: 15, android: null },
-    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, web170: 47.6, desktop: 80, android: null },
-    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 16, web: 38, web170: 26.8, desktop: null, android: null },
+    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 0.77, web170: 1.0, desktop: null, androidGpu: 8, androidNpu: 1.5 },
+    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 3.76, web170: 2.6, desktop: null, androidGpu: null, androidNpu: null },
+    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 8.1, web170: 5.2, desktop: null, androidGpu: null, androidNpu: null },
+    { preset: "anima-turbo", name: "Anima Turbo", size: 768, steps: 10, web: 11.1, web170: 7.4, desktop: null, androidGpu: null, androidNpu: null },
+    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, web170: 7.8, desktop: 15, androidGpu: null, androidNpu: null },
+    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, web170: 47.6, desktop: 80, androidGpu: null, androidNpu: null },
+    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", size: 512, steps: 16, web: 38, web170: 26.8, desktop: null, androidGpu: null, androidNpu: null },
 ];
 
 export const BENCH_PRESET = "sd-turbo";
@@ -44,13 +46,13 @@ function seconds(value) {
 
 export function renderTable(table, yours) {
     const head = `<thead><tr><th>${t("bench.colModel")}</th><th>${t("bench.colImage")}</th><th>${t("bench.colWeb", { w: "~90" })}</th><th>${t("bench.colWeb", { w: 170 })}</th>` +
-        `<th>${t("bench.colDesktop")}</th><th>${t("bench.colAndroid")}</th>${yours ? `<th>${t("bench.you")}</th>` : ""}</tr></thead>`;
+        `<th>${t("bench.colDesktop")}</th><th>${t("bench.colAndroidGpu")}</th><th>${t("bench.colAndroidNpu")}</th>${yours ? `<th>${t("bench.you")}</th>` : ""}</tr></thead>`;
     const rows = BENCH_ROWS.map((row) => {
         const steps = row.steps === 1 ? t("bench.step") : t("bench.steps", { n: row.steps });
         const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${yours.toFixed(2)} s</b>` : `<span class="dim">—</span>`}</td>` : "";
         return `<tr${yours && row.preset === BENCH_PRESET ? ` class="you"` : ""}><td>${row.name}</td>` +
             `<td class="dim">${row.size}², ${steps}</td><td class="num">${seconds(row.web)}</td><td class="num">${seconds(row.web170)}</td>` +
-            `<td class="num">${seconds(row.desktop)}</td><td class="num">${seconds(row.android)}</td>${mine}</tr>`;
+            `<td class="num">${seconds(row.desktop)}</td><td class="num">${seconds(row.androidGpu)}</td><td class="num">${seconds(row.androidNpu)}</td>${mine}</tr>`;
     });
     table.innerHTML = `${head}<tbody>${rows.join("")}</tbody>`;
 }
