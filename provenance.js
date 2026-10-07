@@ -162,11 +162,15 @@ export async function detectWatermark(image) {
     return { brulion, trustmark: brulion || packet.valid, errors, schema: packet.schema };
 }
 
+const DIGITAL_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+const EDITED_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia";
+
 const escapeXml = (text) => String(text).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // XMP packet for the PNG "XML:com.adobe.xmp" chunk. IPTC's digital source type
-// "trainedAlgorithmicMedia" is the standard flag for images made by a generative model.
-export function aiXmp({ model, created }) {
+// "trainedAlgorithmicMedia" is the standard flag for images made by a generative model, and
+// "compositeWithTrainedAlgorithmicMedia" for an input image edited by one.
+export function aiXmp({ model, created, edited = false }) {
     const when = new Date(created).toISOString();
     return `<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
@@ -175,11 +179,11 @@ export function aiXmp({ model, created }) {
     xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
     xmlns:dc="http://purl.org/dc/elements/1.1/"
     xmlns:xmp="http://ns.adobe.com/xap/1.0/"
-    Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"
+    Iptc4xmpExt:DigitalSourceType="${edited ? EDITED_SOURCE_TYPE : DIGITAL_SOURCE_TYPE}"
     Iptc4xmpExt:AISystemUsed="${escapeXml(model)}"
     xmp:CreatorTool="Brulion (brulion.si)"
     xmp:CreateDate="${when}">
-   <dc:description><rdf:Alt><rdf:li xml:lang="x-default">AI-generated image</rdf:li></rdf:Alt></dc:description>
+   <dc:description><rdf:Alt><rdf:li xml:lang="x-default">${edited ? "Image edited with AI" : "AI-generated image"}</rdf:li></rdf:Alt></dc:description>
   </rdf:Description>
  </rdf:RDF>
 </x:xmpmeta>
@@ -195,7 +199,6 @@ export function aiXmp({ model, created }) {
 // the device. c2pa-web hands the claim to signClaim() and embeds the COSE_Sign1 it returns, which
 // must fill exactly the reserved size because the asset hash already excludes that space.
 
-const DIGITAL_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
 const RESERVE = 10240;
 const RESERVE_WITH_TSA = 24576;
 const utf8 = new TextEncoder();
@@ -461,8 +464,16 @@ const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(asy
     c2pa: await module.createC2pa({ wasmSrc: new URL("./vendor/c2pa/c2pa_bg.wasm", import.meta.url).href }),
 })));
 
-export async function signContentCredentials(png, { model, tsaUrl = "", warn = () => {} }) {
+// An img2img or reference-edit result is "c2pa.edited" from the input image. C2PA requires the
+// first action to be "c2pa.created" or "c2pa.opened", so the input is the parentOf ingredient that
+// "c2pa.opened" names; without its file (images saved before this existed) only its role is kept.
+export async function signContentCredentials(png, { model, edited = false, input = null, tsaUrl = "", warn = () => {} }) {
     const { module, c2pa } = await loadC2pa();
+    const softwareAgent = { name: "Brulion (brulion.si)" };
+    const inception = edited
+        ? [{ action: "c2pa.opened", parameters: { ingredientIds: ["input"] } },
+           { action: "c2pa.edited", digitalSourceType: EDITED_SOURCE_TYPE, softwareAgent, description: `Edited with AI (${model})` }]
+        : [{ action: "c2pa.created", digitalSourceType: DIGITAL_SOURCE_TYPE, softwareAgent, description: `AI-generated with ${model}` }];
     const definition = {
         claim_generator_info: [{ name: "Brulion", version: "web" }],
         title: "Brulion image",
@@ -470,12 +481,7 @@ export async function signContentCredentials(png, { model, tsaUrl = "", warn = (
         assertions: [{
             label: "c2pa.actions.v2",
             data: {
-                actions: [{
-                    action: "c2pa.created",
-                    digitalSourceType: DIGITAL_SOURCE_TYPE,
-                    softwareAgent: { name: "Brulion (brulion.si)" },
-                    description: `AI-generated with ${model}`,
-                },
+                actions: [...inception,
                 // Not "c2pa.watermarked.bound": every web image carries the same packet, so the
                 // soft binding below identifies Brulion's web app, not this one manifest.
                 { action: "c2pa.watermarked", softwareAgent: { name: "TrustMark Q" } }],
@@ -489,6 +495,21 @@ export async function signContentCredentials(png, { model, tsaUrl = "", warn = (
     };
     const builder = await module.Builder.fromDefinition(c2pa, definition, new module.Context({ verify: { verifyAfterSign: false } }));
     try {
+        if (edited) {
+            const ingredient = { title: "Input image", relationship: "parentOf", label: "input" };
+            let added = false;
+            if (input) {
+                try {
+                    await builder.addIngredientFromBlob({ ...ingredient, format: input.type }, input.type, input);
+                    added = true;
+                } catch (e) {
+                    warn(`input image not recorded as an ingredient file: ${e.message}`);
+                }
+            }
+            if (!added) {
+                await builder.addIngredient({ ...ingredient, format: input?.type || "image/png" });
+            }
+        }
         const reserve = tsaUrl ? RESERVE_WITH_TSA : RESERVE;
         const signer = { alg: "es256", reserveSize: async () => reserve, sign: (claim) => signClaim(claim, reserve, tsaUrl, warn) };
         const signed = await builder.sign(signer, "image/png", png);

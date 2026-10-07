@@ -771,6 +771,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
         extraSampleArgs: preset.extraSampleArgs ?? "",
         loras: loraSources(),
     };
+    const input = params.inputMode ? inputBlob : null;
     if (params.inputMode === "init") {
         options.initImage = imagePixels(inputImage, options.width, options.height, true);
     } else if (params.inputMode === "ref") {
@@ -808,7 +809,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
             (flat ? trackFailure : track)("generate_end", { ok: true, flat, seconds, phases: takePhases(), width: image.width,
                                                            height: image.height, brightness, preview: previewStats });
         }
-        return { image, seconds };
+        return { image, seconds, input };
     } catch (e) {
         setStatus("status.genFailedMsg", { msg: e.message });
         if (telemetry) trackFailure("generate_end", { ok: false, error: redactError(e.message) });
@@ -828,22 +829,58 @@ let folderHandle = null;
 
 // Watermark, AI metadata and signed Content Credentials, or an error: an image that can't be
 // fully marked is never saved, shown or offered for download.
-async function markedPng(image, params) {
+async function markedPng(image, params, { input = null, created = Date.now() } = {}) {
     const canvas = new OffscreenCanvas(image.width, image.height);
     canvas.getContext("2d").putImageData(await watermark(toImageData(image)), 0, 0);
+    const edited = params.inputMode === "init" || params.inputMode === "ref";
     const png = await gallery.withPngText(await canvas.convertToBlob({ type: "image/png" }), {
         parameters: gallery.a1111Parameters(params),
         "sd-web": JSON.stringify(params),
-        "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
+        "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created, edited }),
     });
-    return signContentCredentials(png, { model: params.presetName, tsaUrl: SITE.tsaUrl,
+    return signContentCredentials(png, { model: params.presetName, edited, input, tsaUrl: SITE.tsaUrl,
                                          warn: (message) => appendLog(3, message) });
 }
 
-async function saveToGallery(params, image) {
+// Images this page saved before it marked them carry its "sd-web" settings chunk but no C2PA
+// ("caBX") chunk. They are marked the first time they are opened or leave the gallery; files
+// imported from other tools are left as they are.
+async function markedRecord(record) {
+    if (record.marked || record.type !== "image/png") {
+        return record;
+    }
+    const chunks = await gallery.pngChunkTypes(record.blob);
+    if (chunks.has("caBX") || !(await gallery.readPngText(record.blob))["sd-web"]) {
+        return record;
+    }
+    const bitmap = await createImageBitmap(record.blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    const png = await markedPng({ width: canvas.width, height: canvas.height, channel: 4, data }, record.params ?? {},
+                                { created: record.created });
+    const updated = await gallery.replaceImage(record, png, { marked: true });
+    URL.revokeObjectURL(thumbUrls.get(record.id));
+    thumbUrls.delete(record.id);
+    return updated;
+}
+
+// The record, marked if it needs to be, or null if it can't be offered.
+async function exportableRecord(record) {
+    try {
+        return await markedRecord(record);
+    } catch (e) {
+        appendLog(4, `could not mark ${gallery.fileName(record, record.type)} as AI-generated: ${e.message}`);
+        trackFailure("mark_failed", { legacy: true, error: redactError(e.message) });
+        return null;
+    }
+}
+
+async function saveToGallery(params, image, input) {
     let png;
     try {
-        png = await markedPng(image, params);
+        png = await markedPng(image, params, { input });
     } catch (e) {
         appendLog(4, `could not mark the image as AI-generated: ${e.message}`);
         setStatus("status.markFailed", { msg: e.message.slice(0, 160) });
@@ -906,7 +943,7 @@ $("generate").onclick = async () => {
                 break;
             }
             const saved = await saveToGallery({ ...params, width: result.image.width, height: result.image.height,
-                                                seconds: +result.seconds.toFixed(2) }, result.image);
+                                                seconds: +result.seconds.toFixed(2) }, result.image, result.input);
             if (!saved) {
                 break;
             }
@@ -944,10 +981,20 @@ function downloadBlob(blob, name) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+async function downloadRecord(stored) {
+    const record = stored && (await exportableRecord(stored));
+    if (record) {
+        downloadBlob(record.blob, gallery.fileName(record, record.type));
+    } else if (stored) {
+        toast(t("toast.markFailed"));
+    }
+    return record;
+}
+
 $("download").onclick = async () => {
-    if (!currentRecord) return;
-    const record = await gallery.getImage(currentRecord.id);
-    if (record) downloadBlob(record.blob, gallery.fileName(record, record.type));
+    if (currentRecord) {
+        await downloadRecord(await gallery.getImage(currentRecord.id));
+    }
 };
 
 // ---------- settings stored in images ----------
@@ -1124,14 +1171,22 @@ $("pickFolder").onclick = async () => {
 $("exportZip").onclick = async () => {
     toast(t("toast.exporting"));
     const files = [];
+    let skipped = 0;
     for (const item of galleryItems) {
-        const record = await gallery.getImage(item.id);
+        const stored = await gallery.getImage(item.id);
+        const record = stored && (await exportableRecord(stored));
         if (record) {
             files.push({ name: gallery.fileName(record, record.type), blob: record.blob, date: new Date(record.created) });
+        } else if (stored) {
+            skipped++;
         }
     }
     const today = new Date().toISOString().slice(0, 10);
     downloadBlob(await gallery.zipBlob(files), `sd-web-gallery-${today}.zip`);
+    if (skipped) {
+        toast(t("toast.exportSkipped", { n: skipped }));
+    }
+    await refreshGallery();
 };
 
 async function importFiles(files) {
@@ -1180,8 +1235,12 @@ async function openViewer(id, list) {
 async function showViewerItem() {
     const item = viewerList[viewerIndex];
     if (!item) return;
-    viewerRecord = await gallery.getImage(item.id);
-    if (!viewerRecord) return;
+    const stored = await gallery.getImage(item.id);
+    if (!stored) return;
+    viewerRecord = (await exportableRecord(stored)) ?? stored;
+    if (viewerRecord !== stored) {
+        refreshGallery();
+    }
     const img = $("viewerImg");
     if (img.src) URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(viewerRecord.blob);
@@ -1240,7 +1299,9 @@ $("viewerInput").onclick = async () => {
     $("viewer").close();
     await useAsInput(viewerRecord.id);
 };
-$("viewerDownload").onclick = () => downloadBlob(viewerRecord.blob, gallery.fileName(viewerRecord, viewerRecord.type));
+$("viewerDownload").onclick = async () => {
+    viewerRecord = (await downloadRecord(viewerRecord)) ?? viewerRecord;
+};
 $("viewerCopy").onclick = async () => {
     try {
         await navigator.clipboard.writeText(viewerRecord.params?.prompt ?? "");
@@ -1564,14 +1625,15 @@ async function checkImage(file) {
     const lines = [];
     const store = credentials.status === "fulfilled" ? credentials.value : null;
     const manifest = store?.manifests?.[store.active_manifest];
-    const created = manifest?.assertions?.find((a) => a.label.startsWith("c2pa.actions"))?.data?.actions
-        ?.find((a) => a.action === "c2pa.created");
-    const aiCredentials = /trainedAlgorithmicMedia/.test(created?.digitalSourceType ?? "");
+    // c2pa.created with trainedAlgorithmicMedia, or c2pa.edited with compositeWithTrainedAlgorithmicMedia.
+    const aiAction = manifest?.assertions?.find((a) => a.label.startsWith("c2pa.actions"))?.data?.actions
+        ?.find((a) => /trainedAlgorithmicMedia/i.test(a.digitalSourceType ?? ""));
+    const aiCredentials = !!aiAction;
+    const intact = !!manifest && store.validation_state !== "Invalid";
+    const signer = manifest?.signature_info?.common_name ?? "?";
     if (manifest) {
-        const intact = store.validation_state !== "Invalid";
-        const signer = manifest.signature_info?.common_name ?? "?";
         lines.push(line(aiCredentials && intact, t(intact ? "verify.c2pa" : "verify.c2paBroken", {
-            what: created?.description ?? created?.action ?? "",
+            what: aiAction?.description ?? aiAction?.action ?? "",
             signer,
         })));
         if (intact && /Brulion/.test(signer)) {
@@ -1587,11 +1649,14 @@ async function checkImage(file) {
         lines.push(line(false, t("verify.markFailed", { msg: mark.reason?.message ?? String(mark.reason) })));
     }
     const xmp = text.status === "fulfilled" ? text.value["XML:com.adobe.xmp"] ?? "" : "";
-    const aiXmpFound = /trainedAlgorithmicMedia/.test(xmp);
-    lines.push(line(aiXmpFound, t(aiXmpFound ? "verify.xmp" : "verify.noXmp")));
+    const xmpType = xmp.match(/DigitalSourceType="[^"]*\/(\w*trainedAlgorithmicMedia)"/i)?.[1];
+    const aiXmpFound = !!xmpType;
+    lines.push(line(aiXmpFound, t(aiXmpFound ? "verify.xmp" : "verify.noXmp", { type: xmpType })));
+    // A broken manifest still says "AI", but not who made the image.
+    const ours = (intact && aiCredentials && /Brulion/.test(signer)) || mark.value?.brulion;
     const any = aiCredentials || mark.value?.brulion || aiXmpFound;
     const verdict = Object.assign(document.createElement("h3"), {
-        textContent: t(any ? "verify.yes" : mark.value?.trustmark ? "verify.otherOnly" : "verify.no"),
+        textContent: t(ours ? "verify.yesBrulion" : any ? "verify.yes" : mark.value?.trustmark ? "verify.otherOnly" : "verify.no"),
     });
     $("verifyResult").replaceChildren(verdict, ...lines);
 }
