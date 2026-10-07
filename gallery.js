@@ -64,6 +64,13 @@ export async function addImage(blob, params, created = Date.now(), extra = {}) {
     return record;
 }
 
+export async function replaceImage(record, blob, extra = {}) {
+    const { thumb } = await thumbnail(blob);
+    const updated = { ...record, ...extra, blob, thumb, bytes: blob.size, type: blob.type };
+    await run(IMAGES, "readwrite", (s) => s.put(updated));
+    return updated;
+}
+
 // Asks the browser not to evict the gallery and cached models under storage pressure.
 export async function persistStorage() {
     try {
@@ -148,6 +155,16 @@ export async function readPngText(blob) {
         pos += 12 + length;
     }
     return result;
+}
+
+export async function pngChunkTypes(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    const types = new Set();
+    for (let pos = 8; pos + 12 <= bytes.length; pos += 12 + view.getUint32(pos)) {
+        types.add(decoder.decode(bytes.subarray(pos + 4, pos + 8)));
+    }
+    return types;
 }
 
 export function a1111Parameters(p) {
