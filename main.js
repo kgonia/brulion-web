@@ -4,7 +4,7 @@ import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
-import { aiXmp, watermark } from "./provenance.js";
+import { aiXmp, signContentCredentials, watermark } from "./provenance.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -789,11 +789,16 @@ async function saveToGallery(params) {
     } catch (e) {
         appendLog(3, `could not add the invisible watermark: ${e.message}`);
     }
-    const png = await gallery.withPngText(await canvasBlob(), {
+    let png = await gallery.withPngText(await canvasBlob(), {
         parameters: gallery.a1111Parameters(params),
         "sd-web": JSON.stringify(params),
         "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
     });
+    try {
+        png = await signContentCredentials(png, { model: params.presetName });
+    } catch (e) {
+        appendLog(3, `could not sign the Content Credentials: ${e.message}`);
+    }
     const record = await gallery.addImage(png, params);
     currentRecord = record;
     $("download").disabled = false;

@@ -141,3 +141,243 @@ export function aiXmp({ model, created }) {
 </x:xmpmeta>
 <?xpacket end="w"?>`;
 }
+
+// ---------- signed Content Credentials (C2PA), signed on the device ----------
+//
+// Each browser gets its own P-256 signing key from WebCrypto, stored non-extractable in IndexedDB,
+// and a two-certificate chain: a local root, whose private key is discarded after it issues the
+// signing certificate, and that certificate. C2PA rejects self-signed signing certificates, hence
+// the root. Verifiers show the signature as valid but the signer as unknown, and nothing leaves
+// the device. c2pa-web hands the claim to signClaim() and embeds the COSE_Sign1 it returns, which
+// must fill exactly RESERVE bytes because the asset hash already excludes that space.
+
+const DIGITAL_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
+const RESERVE = 10240;
+const utf8 = new TextEncoder();
+
+function concat(parts) {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+        out.set(p, at);
+        at += p.length;
+    }
+    return out;
+}
+
+// DER for the two certificates.
+function derLength(n) {
+    if (n < 128) {
+        return Uint8Array.of(n);
+    }
+    const bytes = [];
+    for (; n; n = Math.floor(n / 256)) {
+        bytes.unshift(n % 256);
+    }
+    return Uint8Array.of(0x80 | bytes.length, ...bytes);
+}
+const der = (tag, ...parts) => {
+    const body = concat(parts);
+    return concat([Uint8Array.of(tag), derLength(body.length), body]);
+};
+const seq = (...parts) => der(0x30, ...parts);
+const set = (...parts) => der(0x31, ...parts);
+const unsigned = (bytes) => {
+    let i = 0;
+    while (i < bytes.length - 1 && bytes[i] === 0) {
+        i++;
+    }
+    bytes = bytes.subarray(i);
+    return der(0x02, bytes[0] & 0x80 ? concat([Uint8Array.of(0), bytes]) : bytes);
+};
+const octets = (bytes) => der(0x04, bytes);
+const bool = (value) => der(0x01, Uint8Array.of(value ? 0xff : 0));
+const explicit = (n, inner) => der(0xa0 + n, inner);
+function oid(text) {
+    const [a, b, ...rest] = text.split(".").map(Number);
+    const out = [40 * a + b];
+    for (let v of rest) {
+        const chunk = [v & 0x7f];
+        for (v = Math.floor(v / 128); v; v = Math.floor(v / 128)) {
+            chunk.unshift((v & 0x7f) | 0x80);
+        }
+        out.push(...chunk);
+    }
+    return der(0x06, Uint8Array.from(out));
+}
+// KeyUsage-style bit strings drop trailing zero bits.
+const flags = (byte) => der(0x03, Uint8Array.of(Math.log2(byte & -byte), byte));
+const bitString = (bytes) => der(0x03, Uint8Array.of(0), bytes);
+const time = (date) => {
+    const text = date.toISOString().replace(/[-:T]/g, "").slice(0, 14) + "Z";
+    return date.getUTCFullYear() < 2050 ? der(0x17, utf8.encode(text.slice(2))) : der(0x18, utf8.encode(text));
+};
+const name = (cn) => seq(set(seq(oid("2.5.4.10"), der(0x0c, utf8.encode("Brulion")))),
+                         set(seq(oid("2.5.4.3"), der(0x0c, utf8.encode(cn)))));
+const extension = (id, critical, value) => seq(oid(id), ...(critical ? [bool(true)] : []), octets(value));
+const ECDSA_SHA256 = seq(oid("1.2.840.10045.4.3.2"));
+const SIGN = { name: "ECDSA", hash: "SHA-256" };
+
+async function keyId(spki) {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", spki)).slice(0, 20);
+}
+
+async function certificate({ issuer, subject, spki, years, extensions, issuerKey }) {
+    const serial = crypto.getRandomValues(new Uint8Array(16));
+    serial[0] = (serial[0] & 0x7f) | 0x01;
+    const notBefore = new Date(Date.now() - 86400e3);
+    const notAfter = new Date(notBefore);
+    notAfter.setUTCFullYear(notAfter.getUTCFullYear() + years);
+    const tbs = seq(explicit(0, der(0x02, Uint8Array.of(2))), unsigned(serial), ECDSA_SHA256, issuer,
+                    seq(time(notBefore), time(notAfter)), subject, spki, explicit(3, seq(...extensions)));
+    const p1363 = new Uint8Array(await crypto.subtle.sign(SIGN, issuerKey, tbs));
+    const signature = seq(unsigned(p1363.slice(0, 32)), unsigned(p1363.slice(32)));
+    return seq(tbs, ECDSA_SHA256, bitString(signature));
+}
+
+async function newDeviceCredentials() {
+    const P256 = { name: "ECDSA", namedCurve: "P-256" };
+    const root = await crypto.subtle.generateKey(P256, false, ["sign"]);
+    const device = await crypto.subtle.generateKey(P256, false, ["sign"]);
+    const rootSpki = new Uint8Array(await crypto.subtle.exportKey("spki", root.publicKey));
+    const deviceSpki = new Uint8Array(await crypto.subtle.exportKey("spki", device.publicKey));
+    const rootId = await keyId(rootSpki);
+    const id = Array.from(rootId.subarray(0, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+    const rootName = name(`Brulion device root ${id}`);
+    const rootCert = await certificate({
+        issuer: rootName, subject: rootName, spki: rootSpki, years: 20, issuerKey: root.privateKey,
+        extensions: [
+            extension("2.5.29.19", true, seq(bool(true))),           // basicConstraints: CA
+            extension("2.5.29.15", true, flags(0x06)),               // keyUsage: keyCertSign, cRLSign
+            extension("2.5.29.14", false, octets(rootId)),           // subjectKeyIdentifier
+        ],
+    });
+    const deviceCert = await certificate({
+        issuer: rootName, subject: name(`Brulion in-browser signer ${id}`), spki: deviceSpki, years: 10,
+        issuerKey: root.privateKey,
+        extensions: [
+            extension("2.5.29.19", true, seq()),                     // basicConstraints: not a CA
+            extension("2.5.29.15", true, flags(0x80)),               // keyUsage: digitalSignature
+            // EKU: C2PA claim signing, plus emailProtection, the one every c2pa-rs trust policy accepts
+            extension("2.5.29.37", false, seq(oid("1.3.6.1.4.1.62558.2.1"), oid("1.3.6.1.5.5.7.3.4"))),
+            extension("2.5.29.14", false, octets(await keyId(deviceSpki))),
+            extension("2.5.29.35", false, seq(der(0x80, rootId))),   // authorityKeyIdentifier
+        ],
+    });
+    return { key: device.privateKey, chain: [deviceCert, rootCert] };
+}
+
+function keyStore(mode, action) {
+    return new Promise((resolve, reject) => {
+        const open = indexedDB.open("brulion-provenance", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("keys");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+            const request = action(open.result.transaction("keys", mode).objectStore("keys"));
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        };
+    });
+}
+
+let credentials;
+function deviceCredentials() {
+    credentials ??= (async () => {
+        let stored = await keyStore("readonly", (s) => s.get("device"));
+        if (!stored) {
+            stored = await newDeviceCredentials();
+            await keyStore("readwrite", (s) => s.put(stored, "device"));
+        }
+        return stored;
+    })().catch((e) => {
+        credentials = undefined;
+        throw e;
+    });
+    return credentials;
+}
+
+// Minimal CBOR: definite lengths only; Map for maps, { tag, value } for tags.
+function head(major, n) {
+    const m = major << 5;
+    if (n < 24) return Uint8Array.of(m | n);
+    if (n < 256) return Uint8Array.of(m | 24, n);
+    if (n < 65536) return Uint8Array.of(m | 25, n >> 8, n & 255);
+    return Uint8Array.of(m | 26, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+function cbor(value) {
+    if (value === null) return Uint8Array.of(0xf6);
+    if (typeof value === "number") return value >= 0 ? head(0, value) : head(1, -1 - value);
+    if (typeof value === "string") {
+        const bytes = utf8.encode(value);
+        return concat([head(3, bytes.length), bytes]);
+    }
+    if (value instanceof Uint8Array) return concat([head(2, value.length), value]);
+    if (Array.isArray(value)) return concat([head(4, value.length), ...value.map(cbor)]);
+    if (value instanceof Map) return concat([head(5, value.size), ...[...value].flatMap(([k, v]) => [cbor(k), cbor(v)])]);
+    return concat([head(6, value.tag), cbor(value.value)]);
+}
+
+// COSE_Sign1 as c2pa-rs builds it: ES256 and the certificate chain (x5chain, label 33) in the
+// protected header, a "pad" in the unprotected header, and the claim as detached payload.
+async function signClaim(claim) {
+    const { key, chain } = await deviceCredentials();
+    const protectedHeader = cbor(new Map([[1, -7], [33, chain]]));
+    const toBeSigned = cbor(["Signature1", protectedHeader, new Uint8Array(0), new Uint8Array(claim)]);
+    const signature = new Uint8Array(await crypto.subtle.sign(SIGN, key, toBeSigned));
+    const build = (pad) => cbor({ tag: 18, value: [protectedHeader, new Map([["pad", new Uint8Array(pad)]]), null, signature] });
+    let pad = RESERVE - build(0).length;
+    while (pad > 0 && build(pad).length > RESERVE) {
+        pad--;
+    }
+    const cose = build(pad);
+    if (cose.length !== RESERVE) {
+        throw new Error(`COSE signature is ${cose.length} bytes, reserved ${RESERVE}`);
+    }
+    return cose;
+}
+
+let c2paModule;
+const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(async (module) => ({
+    module,
+    c2pa: await module.createC2pa({ wasmSrc: new URL("./vendor/c2pa/c2pa_bg.wasm", import.meta.url).href }),
+})));
+
+export async function signContentCredentials(png, { model }) {
+    const { module, c2pa } = await loadC2pa();
+    const definition = {
+        claim_generator_info: [{ name: "Brulion", version: "web" }],
+        title: "Brulion image",
+        format: "image/png",
+        assertions: [{
+            label: "c2pa.actions.v2",
+            data: {
+                actions: [{
+                    action: "c2pa.created",
+                    digitalSourceType: DIGITAL_SOURCE_TYPE,
+                    softwareAgent: { name: "Brulion (brulion.si)" },
+                    description: `AI-generated with ${model}`,
+                }],
+            },
+        }],
+    };
+    const builder = await module.Builder.fromDefinition(c2pa, definition, new module.Context({ verify: { verifyAfterSign: false } }));
+    try {
+        const signed = await builder.sign({ alg: "es256", reserveSize: async () => RESERVE, sign: signClaim }, "image/png", png);
+        return new Blob([signed], { type: "image/png" });
+    } finally {
+        await builder.free();
+    }
+}
+
+export async function readContentCredentials(blob) {
+    const { module, c2pa } = await loadC2pa();
+    const reader = await module.Reader.fromBlob(c2pa, blob.type || "image/png", blob);
+    if (!reader) {
+        return null;
+    }
+    try {
+        return await reader.manifestStore();
+    } finally {
+        await reader.free();
+    }
+}
