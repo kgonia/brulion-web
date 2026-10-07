@@ -1,5 +1,5 @@
 import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
+import { allLanguages, applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
@@ -619,17 +619,26 @@ function renderModelState() {
     $("modelState").textContent = modelLoaded ? t("model.loaded", { name: loadedName }) : t("model.notLoaded");
 }
 
-// Loads the model described by the form unless it is already loaded. Callers own setRunning.
 // The model licenses (CreativeML Open RAIL++-M, Stability AI Community License) require their
 // use restrictions to be an enforceable part of the user's agreement, so the terms are accepted
-// explicitly once per browser. Bump TERMS_VERSION when the terms change.
+// explicitly once per browser and the acceptance is kept with its time. The version is a hash of
+// the terms in every language, so any change to them asks for acceptance again.
 const TERMS_KEY = "sd-web.termsAccepted";
-const TERMS_VERSION = "2026-10-07.2";
+
+function textHash(text) {
+    let h = 0x811c9dc5;
+    for (const c of text) {
+        h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+}
+
+const TERMS_VERSION = textHash(["about.terms", "terms.agree"].flatMap(allLanguages).join("\n"));
 let termsAccepted = false;
 
 async function ensureTermsAccepted() {
     try {
-        termsAccepted ||= localStorage.getItem(TERMS_KEY) === TERMS_VERSION;
+        termsAccepted ||= JSON.parse(localStorage.getItem(TERMS_KEY))?.version === TERMS_VERSION;
     } catch {}
     if (termsAccepted) {
         return true;
@@ -640,14 +649,17 @@ async function ensureTermsAccepted() {
     dialog.returnValue = "";
     dialog.showModal();
     // "submit" names the button at once; Chrome delays "close" for a hidden page until it renders.
+    const listening = new AbortController();
     const choice = await new Promise((resolve) => {
-        dialog.querySelector("form").addEventListener("submit", (e) => resolve(e.submitter?.value), { once: true });
-        dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+        dialog.querySelector("form").addEventListener("submit", (e) => resolve(e.submitter?.value), { signal: listening.signal });
+        dialog.addEventListener("close", () => resolve(dialog.returnValue), { signal: listening.signal });
     });
+    listening.abort();
     termsAccepted = choice === "agree";
     if (termsAccepted) {
         try {
-            localStorage.setItem(TERMS_KEY, TERMS_VERSION);
+            localStorage.setItem(TERMS_KEY, JSON.stringify({ version: TERMS_VERSION, acceptedAt: new Date().toISOString(),
+                                                              lang: getLang() }));
         } catch {}
     }
     return termsAccepted;
@@ -657,6 +669,7 @@ $("termsAgree").onchange = () => {
     $("termsAccept").disabled = !$("termsAgree").checked;
 };
 
+// Loads the model described by the form unless it is already loaded. Callers own setRunning.
 async function ensureLoaded() {
     if (!(await ensureTermsAccepted())) {
         setStatus("status.termsNeeded");
