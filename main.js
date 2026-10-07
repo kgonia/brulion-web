@@ -784,8 +784,10 @@ const canvasBlob = () => new Promise((resolve) => $("canvas").toBlob(resolve, "i
 
 async function saveToGallery(params) {
     const ctx = $("canvas").getContext("2d");
+    let watermarked = false;
     try {
         ctx.putImageData(await watermark(ctx.getImageData(0, 0, $("canvas").width, $("canvas").height)), 0, 0);
+        watermarked = true;
     } catch (e) {
         appendLog(3, `could not add the invisible watermark: ${e.message}`);
     }
@@ -795,7 +797,7 @@ async function saveToGallery(params) {
         "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
     });
     try {
-        png = await signContentCredentials(png, { model: params.presetName });
+        png = await signContentCredentials(png, { model: params.presetName, watermarked });
     } catch (e) {
         appendLog(3, `could not sign the Content Credentials: ${e.message}`);
     }
@@ -1521,15 +1523,18 @@ async function checkImage(file) {
         lines.push(line(false, t("verify.noC2pa")));
     }
     if (mark.status === "fulfilled") {
-        lines.push(line(mark.value.found, t(mark.value.found ? "verify.mark" : "verify.noMark")));
+        const { brulion, trustmark } = mark.value;
+        lines.push(line(trustmark, t(brulion ? "verify.mark" : trustmark ? "verify.markOther" : "verify.noMark")));
     } else {
         lines.push(line(false, t("verify.markFailed", { msg: mark.reason?.message ?? String(mark.reason) })));
     }
     const xmp = text.status === "fulfilled" ? text.value["XML:com.adobe.xmp"] ?? "" : "";
     const aiXmpFound = /trainedAlgorithmicMedia/.test(xmp);
     lines.push(line(aiXmpFound, t(aiXmpFound ? "verify.xmp" : "verify.noXmp")));
-    const any = aiCredentials || mark.value?.found || aiXmpFound;
-    const verdict = Object.assign(document.createElement("h3"), { textContent: t(any ? "verify.yes" : "verify.no") });
+    const any = aiCredentials || mark.value?.brulion || aiXmpFound;
+    const verdict = Object.assign(document.createElement("h3"), {
+        textContent: t(any ? "verify.yes" : mark.value?.trustmark ? "verify.otherOnly" : "verify.no"),
+    });
     $("verifyResult").replaceChildren(verdict, ...lines);
 }
 
