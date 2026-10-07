@@ -5,6 +5,7 @@ import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
+import { imageAllowed, promptAllowed } from "./safety.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -69,6 +70,25 @@ const PRESETS = {
         load: { prediction: "", flashAttn: true },
         gen: { prompt: "a lighthouse on a rocky coast at sunset", width: 512, height: 512, steps: 4, cfg: 1,
                sampleMethod: "euler", vaeTileSize: 0, inputMode: "ref" },
+    },
+    "krea2-turbo": {
+        name: "Krea 2 Turbo",
+        gb: 9.5,
+        note: {
+            en: "12B photographic model in 8 steps, the highest quality here. Needs a GPU with about 12 GB of free memory. Krea 2 Community License; as it requires, a content filter checks every prompt and image (the first image downloads the 87 MB filter once).",
+            pl: "Fotograficzny model 12B w 8 krokach, najwyższa jakość w tym zestawieniu. Potrzebuje karty z około 12 GB wolnej pamięci. Licencja Krea 2 Community; zgodnie z nią filtr treści sprawdza każdy prompt i obraz (pierwszy obraz jednorazowo pobiera 87 MB filtra).",
+        },
+        urls: {
+            diffusionModel: `${HF}/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf`,
+            llm: `${HF}/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf`,
+            vae: `${HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        // The Krea 2 Community License (section 4.2) requires content filtering; see safety.js.
+        contentFilter: true,
+        // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
+        gen: { prompt: "a ceramic teapot on a linen tablecloth, soft window light, product photo", width: 1024, height: 1024,
+               steps: 8, cfg: 1, sampleMethod: "", vaeTileSize: 512, inputMode: "init" },
     },
     "sdxl-lightning": {
         name: "SDXL + Lightning LoRA",
@@ -600,7 +620,7 @@ function renderModelState() {
 // use restrictions to be an enforceable part of the user's agreement, so the terms are accepted
 // explicitly once per browser. Bump TERMS_VERSION when the terms change.
 const TERMS_KEY = "sd-web.termsAccepted";
-const TERMS_VERSION = "2026-10-07";
+const TERMS_VERSION = "2026-10-07.2";
 let termsAccepted = false;
 
 async function ensureTermsAccepted() {
@@ -715,6 +735,10 @@ function generationParams() {
 // Runs one generation and returns { image, seconds, options } or null.
 async function runGeneration(params, { telemetry = true } = {}) {
     const preset = PRESETS[params.preset] ?? PRESETS.custom;
+    if (preset.contentFilter && !promptAllowed(params.prompt)) {
+        setStatus("status.blockedPrompt");
+        return null;
+    }
     const options = {
         prompt: params.prompt,
         negativePrompt: params.negativePrompt,
@@ -753,6 +777,11 @@ async function runGeneration(params, { telemetry = true } = {}) {
             if (telemetry) {
                 (cancelRequested ? track : trackFailure)("generate_end", { ok: false, cancelled: cancelRequested, seconds });
             }
+            return null;
+        }
+        // Fails closed: if the filter cannot run, the error below keeps the image hidden.
+        if (preset.contentFilter && !(await imageAllowed(image)).allowed) {
+            setStatus("status.blockedImage");
             return null;
         }
         const brightness = drawImage(image);
@@ -817,6 +846,10 @@ async function saveToGallery(params) {
 
 $("generate").onclick = async () => {
     if (running) return;
+    if (PRESETS[$("preset").value]?.contentFilter && !promptAllowed($("prompt").value)) {
+        setStatus("status.blockedPrompt"); // before loading a multi-GB model for nothing
+        return;
+    }
     if (folderHandle) {
         // Must run while the click still counts as a user gesture.
         let granted = false;
