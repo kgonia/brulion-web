@@ -10,15 +10,15 @@ const MAX_BIT_ERRORS = 10; // chance that an unmarked image matches: about 1e-17
 const RES = 256;
 
 let ortModule;
-const loadOrt = () => (ortModule ??= import("./vendor/ort/ort.wasm.min.mjs").then((ort) => {
+export const loadOrt = () => (ortModule ??= import("./vendor/ort/ort.wasm.min.mjs").then((ort) => {
     ort.env.wasm.numThreads = 1; // the page is not cross-origin isolated
     return ort;
 }));
 
-async function cachedBytes(path) {
+export async function cachedBytes(path, cacheName = "brulion-trustmark-v1") {
     let cache = null;
     try {
-        cache = await caches.open("brulion-trustmark-v1");
+        cache = await caches.open(cacheName);
     } catch {}
     let response = await cache?.match(path);
     if (!response) {
