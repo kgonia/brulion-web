@@ -4,6 +4,7 @@ import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
+import { aiXmp } from "./provenance.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -595,7 +596,48 @@ function renderModelState() {
 }
 
 // Loads the model described by the form unless it is already loaded. Callers own setRunning.
+// The model licenses (CreativeML Open RAIL++-M, Stability AI Community License) require their
+// use restrictions to be an enforceable part of the user's agreement, so the terms are accepted
+// explicitly once per browser. Bump TERMS_VERSION when the terms change.
+const TERMS_KEY = "sd-web.termsAccepted";
+const TERMS_VERSION = "2026-10-07";
+let termsAccepted = false;
+
+async function ensureTermsAccepted() {
+    try {
+        termsAccepted ||= localStorage.getItem(TERMS_KEY) === TERMS_VERSION;
+    } catch {}
+    if (termsAccepted) {
+        return true;
+    }
+    const dialog = $("termsDialog");
+    $("termsAgree").checked = false;
+    $("termsAccept").disabled = true;
+    dialog.returnValue = "";
+    dialog.showModal();
+    // "submit" names the button at once; Chrome delays "close" for a hidden page until it renders.
+    const choice = await new Promise((resolve) => {
+        dialog.querySelector("form").addEventListener("submit", (e) => resolve(e.submitter?.value), { once: true });
+        dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+    });
+    termsAccepted = choice === "agree";
+    if (termsAccepted) {
+        try {
+            localStorage.setItem(TERMS_KEY, TERMS_VERSION);
+        } catch {}
+    }
+    return termsAccepted;
+}
+
+$("termsAgree").onchange = () => {
+    $("termsAccept").disabled = !$("termsAgree").checked;
+};
+
 async function ensureLoaded() {
+    if (!(await ensureTermsAccepted())) {
+        setStatus("status.termsNeeded");
+        return false;
+    }
     const sources = currentSources();
     const options = currentLoadOptions();
     const key = loadKeyOf(sources, options);
@@ -744,6 +786,7 @@ async function saveToGallery(params) {
     const png = await gallery.withPngText(await canvasBlob(), {
         parameters: gallery.a1111Parameters(params),
         "sd-web": JSON.stringify(params),
+        "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
     });
     const record = await gallery.addImage(png, params);
     currentRecord = record;

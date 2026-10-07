@@ -194,6 +194,7 @@
                 <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
                 <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Open gallery</a>
             </div>
+            <p class="help ai-note" data-i18n="stage.aiNote">Images are AI-generated, and every saved file is marked as AI-generated.</p>
             <div class="recent-head">
                 <h3 data-i18n="stage.recent">Recent</h3>
                 <span id="folderState" class="help"></span>
@@ -468,6 +469,19 @@
     </form>
 </dialog>
 
+<dialog id="termsDialog" class="diag">
+    <form method="dialog">
+        <h2 data-i18n="terms.title">Before your first image</h2>
+        <p data-i18n="terms.lead">Brulion runs AI models that come under their own licenses. To use it, please read and accept the terms of use:</p>
+        <div class="terms terms-scroll" data-i18n-html="about.terms"></div>
+        <p class="help" data-i18n-html="terms.licensesLink"></p>
+        <label class="check-field"><input id="termsAgree" type="checkbox"> <span data-i18n="terms.agree">I have read and accept the terms of use, including the model licenses and their use restrictions.</span></label>
+        <div class="buttons">
+            <button value="cancel" class="secondary" data-i18n="terms.cancel">Not now</button>
+            <button id="termsAccept" value="agree" disabled data-i18n="terms.accept">Accept and continue</button>
+        </div>
+    </form>
+</dialog>
 <dialog id="diagDialog" class="diag">
     <form method="dialog">
         <h2 data-i18n="diag.title">Help make it work on every graphics card</h2>
