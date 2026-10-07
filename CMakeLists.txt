@@ -32,30 +32,15 @@ foreach(file ${SD_WEB_MODEL_LICENSES})
     configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)
 endforeach()
 
-# License notices for everything compiled into sd-web.js / sd-web.wasm, shown on the About page.
-# Texts that are not in this repository are kept in licenses/.
-include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/third-party-licenses.cmake)
-sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICENSES.txt
-    "Third-party software in this web app"
-    ${SD_CORE_LICENSES}
-    "Dawn (WebGPU C++ bindings)|https://dawn.googlesource.com/dawn|${CMAKE_CURRENT_SOURCE_DIR}/licenses/dawn.txt"
-    "Emscripten|https://github.com/emscripten-core/emscripten|${CMAKE_CURRENT_SOURCE_DIR}/licenses/emscripten.txt"
-    "musl libc|https://musl.libc.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/musl.txt"
-    "LLVM runtime libraries|https://llvm.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/llvm-runtime.txt"
-    "ONNX Runtime Web|https://github.com/microsoft/onnxruntime|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime.txt"
-    "TrustMark (code and models)|https://github.com/adobe/trustmark|${CMAKE_CURRENT_SOURCE_DIR}/licenses/trustmark.txt"
-    "c2pa-web (Content Credentials in the browser)|https://github.com/contentauth/c2pa-js|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-js.txt"
-    "c2pa-rs (compiled into c2pa-web's WebAssembly)|https://github.com/contentauth/c2pa-rs|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-rs.txt"
-    "highgain (c2pa-web dependency)|https://www.npmjs.com/package/highgain|${CMAKE_CURRENT_SOURCE_DIR}/licenses/highgain.txt"
-)
-
 # provenance.js: the invisible watermark runs Adobe's TrustMark Q models with ONNX Runtime Web, and
 # c2pa-web builds the signed Content Credentials. All are MIT or ISC; they are downloaded once,
-# pinned by hash, and served from our own origin.
+# pinned by hash, and served from our own origin. ONNX Runtime's third-party notices, for the
+# libraries its WebAssembly compiles in, are pinned to the same release.
+set(SD_WEB_ORT_VERSION 1.30.0)
 set(SD_WEB_DOWNLOADS
-    "vendor/ort/ort.wasm.min.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs|219e6a1fc8a9938268d18efca3c91d310bd2f4a59bbd13744df5b2b7fc6cee3b"
-    "vendor/ort/ort-wasm-simd-threaded.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort-wasm-simd-threaded.mjs|e13f7f94fc51b4ca72b12faeb1ee95f4ace6dfbc8939bc718aabdc0a27c4299b"
-    "vendor/ort/ort-wasm-simd-threaded.wasm|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort-wasm-simd-threaded.wasm|3398c10d07d229bd91b364548e130e0e51a8e5704b88c7c083ebbeb78842dee2"
+    "vendor/ort/ort.wasm.min.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@${SD_WEB_ORT_VERSION}/dist/ort.wasm.min.mjs|219e6a1fc8a9938268d18efca3c91d310bd2f4a59bbd13744df5b2b7fc6cee3b"
+    "vendor/ort/ort-wasm-simd-threaded.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@${SD_WEB_ORT_VERSION}/dist/ort-wasm-simd-threaded.mjs|e13f7f94fc51b4ca72b12faeb1ee95f4ace6dfbc8939bc718aabdc0a27c4299b"
+    "vendor/ort/ort-wasm-simd-threaded.wasm|https://cdn.jsdelivr.net/npm/onnxruntime-web@${SD_WEB_ORT_VERSION}/dist/ort-wasm-simd-threaded.wasm|3398c10d07d229bd91b364548e130e0e51a8e5704b88c7c083ebbeb78842dee2"
     "trustmark/encoder_Q.onnx|https://cai-watermark.adobe.net/watermarking/trustmark-models/encoder_Q.onnx|19b3d1b25836130ffd78775a8f61539f993375d1823ef0e59ba5b8dffb4f892d"
     "trustmark/decoder_Q.onnx|https://cai-watermark.adobe.net/watermarking/trustmark-models/decoder_Q.onnx|ee3268f057c9dabef680e169302f5973d0589feea86189ed229a896cc3aa88df"
     "vendor/c2pa/index.js|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/index.js|09be2a01cd873e68ee4254734a1a52bdd01f00bea82e71f3aa993490b8df85b3"
@@ -65,6 +50,9 @@ set(SD_WEB_DOWNLOADS
     "vendor/trustmark/bch_ecc.min.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/deps/bch_ecc.min.js|b7344949753e4ee67e201e7c98e211c8f1ec8ead10bf419ee18746662d5fb5b4"
     "vendor/trustmark/tm_datalayer.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/tm_datalayer.js|0c01d9ef18ebaf0bc1955802be80d864a1c646a65beab325bf7507c0c15c2a8a"
 )
+set(SD_WEB_LICENSE_DOWNLOADS
+    "onnxruntime-ThirdPartyNotices.txt|https://raw.githubusercontent.com/microsoft/onnxruntime/v${SD_WEB_ORT_VERSION}/ThirdPartyNotices.txt|143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3"
+)
 foreach(entry ${SD_WEB_DOWNLOADS})
     string(REPLACE "|" ";" fields "${entry}")
     list(GET fields 0 path)
@@ -72,3 +60,29 @@ foreach(entry ${SD_WEB_DOWNLOADS})
     list(GET fields 2 hash)
     file(DOWNLOAD ${url} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${path} EXPECTED_HASH SHA256=${hash})
 endforeach()
+foreach(entry ${SD_WEB_LICENSE_DOWNLOADS})
+    string(REPLACE "|" ";" fields "${entry}")
+    list(GET fields 0 path)
+    list(GET fields 1 url)
+    list(GET fields 2 hash)
+    file(DOWNLOAD ${url} ${CMAKE_CURRENT_BINARY_DIR}/licenses/${path} EXPECTED_HASH SHA256=${hash})
+endforeach()
+
+# License notices for everything compiled into sd-web.js / sd-web.wasm, shown on the About page.
+# Texts that are not in this repository are kept in licenses/ or downloaded above.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/third-party-licenses.cmake)
+sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICENSES.txt
+    "Third-party software in this web app"
+    ${SD_CORE_LICENSES}
+    "Dawn (WebGPU C++ bindings)|https://dawn.googlesource.com/dawn|${CMAKE_CURRENT_SOURCE_DIR}/licenses/dawn.txt"
+    "Emscripten|https://github.com/emscripten-core/emscripten|${CMAKE_CURRENT_SOURCE_DIR}/licenses/emscripten.txt"
+    "musl libc|https://musl.libc.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/musl.txt"
+    "LLVM runtime libraries|https://llvm.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/llvm-runtime.txt"
+    "ONNX Runtime Web|https://github.com/microsoft/onnxruntime|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime.txt"
+    "ONNX Runtime ${SD_WEB_ORT_VERSION} third-party notices (Eigen, abseil, protobuf, flatbuffers, onnx, SafeInt and others)|https://github.com/microsoft/onnxruntime/blob/v${SD_WEB_ORT_VERSION}/ThirdPartyNotices.txt|${CMAKE_CURRENT_BINARY_DIR}/licenses/onnxruntime-ThirdPartyNotices.txt"
+    "TrustMark (code and models)|https://github.com/adobe/trustmark|${CMAKE_CURRENT_SOURCE_DIR}/licenses/trustmark.txt"
+    "c2pa-web (Content Credentials in the browser)|https://github.com/contentauth/c2pa-js|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-js.txt"
+    "c2pa-rs (compiled into c2pa-web's WebAssembly)|https://github.com/contentauth/c2pa-rs|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-rs.txt"
+    "Rust crates in c2pa-web's WebAssembly (cargo-about)|https://github.com/contentauth/c2pa-js|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-web-crates.txt"
+    "highgain (c2pa-web dependency)|https://www.npmjs.com/package/highgain|${CMAKE_CURRENT_SOURCE_DIR}/licenses/highgain.txt"
+)
