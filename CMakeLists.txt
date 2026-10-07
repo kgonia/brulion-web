@@ -26,7 +26,7 @@ foreach(asset ${SD_WEB_ASSETS})
 endforeach()
 
 # License copies and notices for the models the presets download, linked from the About page.
-set(SD_WEB_MODEL_LICENSES NOTICE.txt apache-2.0.txt creativeml-openrail-pp-m.md krea-2-community-license.pdf
+set(SD_WEB_MODEL_LICENSES NOTICE.txt apache-2.0.txt creativeml-openrail-pp-m.md hyper-sd.md krea-2-community-license.pdf
     stability-ai-community-license.md)
 foreach(file ${SD_WEB_MODEL_LICENSES})
     configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)

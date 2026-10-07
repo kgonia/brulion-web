@@ -108,6 +108,25 @@ const PRESETS = {
         gen: { prompt: "a photo of an astronaut riding a horse on the beach at sunset", width: 1024, height: 1024, steps: 4,
                cfg: 1, sampleMethod: "euler", scheduler: "sgm_uniform", vaeTileSize: 512, inputMode: "init" },
     },
+    "animagine": {
+        name: "Animagine XL 4.0",
+        gb: 8.0,
+        note: {
+            en: "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            pl: "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z 4-krokową LoRA Hyper-SDXL od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania.",
+        },
+        urls: {
+            // The authors' own 4.0-opt file. The only GGUFs that load in sd.cpp are of the earlier
+            // 4.0 release, which loses faces with this LoRA; Q4_K blurs them too.
+            model: `${HF}/cagliostrolab/animagine-xl-4.0/resolve/main/animagine-xl-4.0-opt.safetensors`,
+            vae: `${HF}/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors`,
+        },
+        loras: [{ url: `${HF}/ByteDance/Hyper-SD/resolve/main/Hyper-SDXL-4steps-lora.safetensors`, multiplier: 1 }],
+        load: { prediction: "", flashAttn: true },
+        // Hyper-SD's N-step LoRAs are made for DDIM with trailing timesteps.
+        gen: { prompt: "1girl, solo, silver hair, school uniform, cherry blossoms, smile, masterpiece, best quality", width: 1024,
+               height: 1024, steps: 4, cfg: 1, sampleMethod: "ddim_trailing", vaeTileSize: 512, inputMode: "init" },
+    },
     "sd-turbo": {
         name: "SD-Turbo",
         gb: 1.9,
@@ -1030,7 +1049,7 @@ function parseA1111(text) {
     };
 }
 
-const SAMPLERS = ["", "euler_a", "euler", "dpm++2m", "dpm++2s_a", "lcm"];
+const SAMPLERS = ["", "euler_a", "euler", "dpm++2m", "dpm++2s_a", "lcm", "ddim_trailing"];
 const SCHEDULERS = ["", "discrete", "karras", "exponential", "sgm_uniform", "simple"];
 
 function applyParams(p) {
