@@ -205,6 +205,7 @@ const STRINGS = {
         "bench.colAndroidGpu": "Android GPU (S23 Ultra)",
         "bench.colAndroidNpu": "Android NPU (S23 Ultra)",
         "bench.you": "Your GPU",
+        "bench.reference": "Non-commercial license; measured for reference, not offered in Brulion",
         "bench.steps": "{n} steps",
         "bench.step": "1 step",
 
@@ -504,6 +505,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "bench.colAndroidGpu": "Android GPU (S23 Ultra)",
         "bench.colAndroidNpu": "Android NPU (S23 Ultra)",
         "bench.you": "Twoja karta",
+        "bench.reference": "Licencja niekomercyjna; zmierzony dla porównania, Brulion go nie oferuje",
         "bench.steps": "{n} kroków",
         "bench.step": "1 krok",
 
