@@ -57,9 +57,9 @@ async function thumbnail(blob) {
     return { thumb: await canvas.convertToBlob({ type: "image/webp", quality: 0.82 }), ...size };
 }
 
-export async function addImage(blob, params, created = Date.now()) {
+export async function addImage(blob, params, created = Date.now(), extra = {}) {
     const { thumb, width, height } = await thumbnail(blob);
-    const record = { created, blob, thumb, width, height, bytes: blob.size, type: blob.type, params };
+    const record = { created, blob, thumb, width, height, bytes: blob.size, type: blob.type, params, ...extra };
     record.id = await run(IMAGES, "readwrite", (s) => s.add(record));
     return record;
 }

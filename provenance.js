@@ -362,7 +362,7 @@ const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(asy
     c2pa: await module.createC2pa({ wasmSrc: new URL("./vendor/c2pa/c2pa_bg.wasm", import.meta.url).href }),
 })));
 
-export async function signContentCredentials(png, { model, watermarked }) {
+export async function signContentCredentials(png, { model }) {
     const { module, c2pa } = await loadC2pa();
     const definition = {
         claim_generator_info: [{ name: "Brulion", version: "web" }],
@@ -379,14 +379,14 @@ export async function signContentCredentials(png, { model, watermarked }) {
                 },
                 // Not "c2pa.watermarked.bound": every web image carries the same packet, so the
                 // soft binding below identifies Brulion's web app, not this one manifest.
-                ...(watermarked ? [{ action: "c2pa.watermarked", softwareAgent: { name: "TrustMark Q" } }] : [])],
+                { action: "c2pa.watermarked", softwareAgent: { name: "TrustMark Q" } }],
             },
         },
         // C2PA requires a soft-binding assertion for a watermark action; "1*" is the BCH_5 schema.
-        ...(watermarked ? [{
+        {
             label: "c2pa.soft-binding",
             data: { alg: "com.adobe.trustmark.Q", blocks: [{ scope: {}, value: `1*${PAYLOAD.slice(0, 61)}` }] },
-        }] : [])],
+        }],
     };
     const builder = await module.Builder.fromDefinition(c2pa, definition, new module.Context({ verify: { verifyAfterSign: false } }));
     try {
