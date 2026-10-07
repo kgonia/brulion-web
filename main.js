@@ -456,7 +456,7 @@ function imageStats({ width, height, channel, data }) {
     };
 }
 
-function drawImage({ width, height, channel, data }) {
+function toImageData({ width, height, channel, data }) {
     const rgba = new Uint8ClampedArray(width * height * 4);
     for (let i = 0, j = 0; i < width * height; i++, j += channel) {
         rgba[i * 4] = data[j];
@@ -464,14 +464,18 @@ function drawImage({ width, height, channel, data }) {
         rgba[i * 4 + 2] = data[j + 2];
         rgba[i * 4 + 3] = channel === 4 ? data[j + 3] : 255;
     }
-    const canvas = $("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext("2d").putImageData(new ImageData(rgba, width, height), 0, 0);
-    canvas.hidden = false;
+    return new ImageData(rgba, width, height);
+}
+
+// Only the saved, fully marked file is ever shown, so "Save image as" and "Copy image" on the
+// stage give the marked PNG too.
+function showOutput(blob) {
+    const img = $("output");
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    img.hidden = false;
     $("emptyState").hidden = true;
     $("frame").classList.add("has-image");
-    return imageStats({ width, height, channel, data });
 }
 
 let adapterName = "";
@@ -784,7 +788,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
             setStatus("status.blockedImage");
             return null;
         }
-        const brightness = drawImage(image);
+        const brightness = imageStats(image);
         if (telemetry) {
             // A flat image (all black, white or grey) usually means NaNs on this GPU, so keep its log.
             const flat = brightness.std < 2;
@@ -809,29 +813,32 @@ async function runGeneration(params, { telemetry = true } = {}) {
 let currentRecord = null;
 let folderHandle = null;
 
-const canvasBlob = () => new Promise((resolve) => $("canvas").toBlob(resolve, "image/png"));
-
-async function saveToGallery(params) {
-    const ctx = $("canvas").getContext("2d");
-    let watermarked = false;
-    try {
-        ctx.putImageData(await watermark(ctx.getImageData(0, 0, $("canvas").width, $("canvas").height)), 0, 0);
-        watermarked = true;
-    } catch (e) {
-        appendLog(3, `could not add the invisible watermark: ${e.message}`);
-    }
-    let png = await gallery.withPngText(await canvasBlob(), {
+// Watermark, AI metadata and signed Content Credentials, or an error: an image that can't be
+// fully marked is never saved, shown or offered for download.
+async function markedPng(image, params) {
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    canvas.getContext("2d").putImageData(await watermark(toImageData(image)), 0, 0);
+    const png = await gallery.withPngText(await canvas.convertToBlob({ type: "image/png" }), {
         parameters: gallery.a1111Parameters(params),
         "sd-web": JSON.stringify(params),
         "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
     });
+    return signContentCredentials(png, { model: params.presetName });
+}
+
+async function saveToGallery(params, image) {
+    let png;
     try {
-        png = await signContentCredentials(png, { model: params.presetName, watermarked });
+        png = await markedPng(image, params);
     } catch (e) {
-        appendLog(3, `could not sign the Content Credentials: ${e.message}`);
+        appendLog(4, `could not mark the image as AI-generated: ${e.message}`);
+        setStatus("status.markFailed", { msg: e.message.slice(0, 160) });
+        trackFailure("mark_failed", { error: redactError(e.message) });
+        return false;
     }
-    const record = await gallery.addImage(png, params);
+    const record = await gallery.addImage(png, params, Date.now(), { marked: true });
     currentRecord = record;
+    showOutput(png);
     $("download").disabled = false;
     $("useOutput").disabled = false;
     if (folderHandle) {
@@ -842,6 +849,7 @@ async function saveToGallery(params) {
         }
     }
     await refreshGallery();
+    return true;
 }
 
 $("generate").onclick = async () => {
@@ -883,8 +891,11 @@ $("generate").onclick = async () => {
             if (!result) {
                 break;
             }
-            await saveToGallery({ ...params, width: result.image.width, height: result.image.height,
-                               seconds: +result.seconds.toFixed(2) });
+            const saved = await saveToGallery({ ...params, width: result.image.width, height: result.image.height,
+                                                seconds: +result.seconds.toFixed(2) }, result.image);
+            if (!saved) {
+                break;
+            }
             setStatus("status.done", { s: result.seconds.toFixed(1) });
         }
         if (count > 1 && !$("randomSeed").checked) {

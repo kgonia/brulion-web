@@ -188,7 +188,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .frame { display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius);
          min-height: 360px; aspect-ratio: 1 / 1; max-height: calc(100vh - 260px); width: 100%; overflow: hidden; }
 .frame.has-image { aspect-ratio: auto; background: var(--surface-2); }
-.frame canvas { max-width: 100%; max-height: calc(100vh - 262px); display: block; }
+.frame .output { max-width: 100%; max-height: calc(100vh - 262px); display: block; }
 .stage-actions { margin-top: 10px; }
 .recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
@@ -375,7 +375,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .setup-note { display: none; }
     .stage { position: static; }
     .frame { min-height: 0; max-height: none; }
-    .frame canvas { max-height: 70vh; }
+    .frame .output { max-height: 70vh; }
     .apps-grid { grid-template-columns: 1fr; }
     .viewer-body { grid-template-columns: 1fr; overflow: auto; }
     .viewer-image img { max-height: 60vh; }
