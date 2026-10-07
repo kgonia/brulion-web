@@ -43,16 +43,24 @@ sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICE
     "LLVM runtime libraries|https://llvm.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/llvm-runtime.txt"
     "ONNX Runtime Web|https://github.com/microsoft/onnxruntime|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime.txt"
     "TrustMark (code and models)|https://github.com/adobe/trustmark|${CMAKE_CURRENT_SOURCE_DIR}/licenses/trustmark.txt"
+    "c2pa-web (Content Credentials in the browser)|https://github.com/contentauth/c2pa-js|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-js.txt"
+    "c2pa-rs (compiled into c2pa-web's WebAssembly)|https://github.com/contentauth/c2pa-rs|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-rs.txt"
+    "highgain (c2pa-web dependency)|https://www.npmjs.com/package/highgain|${CMAKE_CURRENT_SOURCE_DIR}/licenses/highgain.txt"
 )
 
-# The invisible watermark (provenance.js) runs Adobe's TrustMark Q models with ONNX Runtime Web.
-# Both are MIT; they are downloaded once, pinned by hash, and served from our own origin.
+# provenance.js: the invisible watermark runs Adobe's TrustMark Q models with ONNX Runtime Web, and
+# c2pa-web builds the signed Content Credentials. All are MIT or ISC; they are downloaded once,
+# pinned by hash, and served from our own origin.
 set(SD_WEB_DOWNLOADS
     "vendor/ort/ort.wasm.min.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.wasm.min.mjs|219e6a1fc8a9938268d18efca3c91d310bd2f4a59bbd13744df5b2b7fc6cee3b"
     "vendor/ort/ort-wasm-simd-threaded.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort-wasm-simd-threaded.mjs|e13f7f94fc51b4ca72b12faeb1ee95f4ace6dfbc8939bc718aabdc0a27c4299b"
     "vendor/ort/ort-wasm-simd-threaded.wasm|https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort-wasm-simd-threaded.wasm|3398c10d07d229bd91b364548e130e0e51a8e5704b88c7c083ebbeb78842dee2"
     "trustmark/encoder_Q.onnx|https://cai-watermark.adobe.net/watermarking/trustmark-models/encoder_Q.onnx|19b3d1b25836130ffd78775a8f61539f993375d1823ef0e59ba5b8dffb4f892d"
     "trustmark/decoder_Q.onnx|https://cai-watermark.adobe.net/watermarking/trustmark-models/decoder_Q.onnx|ee3268f057c9dabef680e169302f5973d0589feea86189ed229a896cc3aa88df"
+    "vendor/c2pa/index.js|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/index.js|09be2a01cd873e68ee4254734a1a52bdd01f00bea82e71f3aa993490b8df85b3"
+    "vendor/c2pa/c2pa-ekHbRvhf.js|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/c2pa-ekHbRvhf.js|a98038ade65cdb4fcb5ac2516c2e81f185736be84585f97b6a0f33abe4cf03b0"
+    "vendor/c2pa/c2pa_bg.wasm|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/resources/c2pa_bg.wasm|29e981f3c6c96e5500b476b5ba8970e631f7520b684b8f5610a356fd0238fa92"
+    "vendor/c2pa/highgain.js|https://cdn.jsdelivr.net/npm/highgain@0.1.0/dist/index.js|318220c98cc72436b2a9108f54f64b904476a3e738d2866da9e946567373a078"
 )
 foreach(entry ${SD_WEB_DOWNLOADS})
     string(REPLACE "|" ";" fields "${entry}")
