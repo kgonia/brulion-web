@@ -1,0 +1,9 @@
+c2pa-web's WebAssembly module (c2pa_bg.wasm, from the c2pa-wasm crate in contentauth/c2pa-js at
+@contentauth/c2pa-web@0.15.3) is built from c2pa-rs and the Rust crates below. Their licences,
+generated with cargo-about for wasm32-unknown-unknown:
+{{#each licenses}}
+---- {{{name}}} ----
+Used by: {{#each used_by}}{{crate.name}} {{crate.version}}{{#unless @last}}, {{/unless}}{{/each}}
+
+{{{text}}}
+{{/each}}
