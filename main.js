@@ -4,7 +4,7 @@ import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
-import { aiXmp, signContentCredentials, watermark } from "./provenance.js";
+import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -1452,7 +1452,7 @@ function toast(text) {
 
 // ---------- views, theme and language ----------
 
-const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog"];
+const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog", "verify"];
 let currentView = "";
 
 function showView(name) {
@@ -1485,6 +1485,63 @@ function renderBranding() {
     }
     $("copyright").textContent = SITE.owner ? t("about.copyright", { year: SITE.copyrightYear, owner: SITE.owner }) : "";
 }
+
+// ---------- check an image ----------
+
+async function checkImage(file) {
+    const line = (ok, text) => {
+        const p = document.createElement("p");
+        p.className = ok ? "verify-yes" : "verify-no";
+        p.textContent = `${ok ? "✓" : "✗"} ${text}`;
+        return p;
+    };
+    $("verifyResult").replaceChildren(Object.assign(document.createElement("p"), { className: "help", textContent: t("verify.checking") }));
+    const [credentials, mark, text] = await Promise.allSettled([
+        readContentCredentials(file),
+        detectWatermark(file),
+        file.type === "image/png" ? gallery.readPngText(file) : Promise.resolve({}),
+    ]);
+    const lines = [];
+    const store = credentials.status === "fulfilled" ? credentials.value : null;
+    const manifest = store?.manifests?.[store.active_manifest];
+    const created = manifest?.assertions?.find((a) => a.label.startsWith("c2pa.actions"))?.data?.actions
+        ?.find((a) => a.action === "c2pa.created");
+    const aiCredentials = /trainedAlgorithmicMedia/.test(created?.digitalSourceType ?? "");
+    if (manifest) {
+        const intact = store.validation_state !== "Invalid";
+        const signer = manifest.signature_info?.common_name ?? "?";
+        lines.push(line(aiCredentials && intact, t(intact ? "verify.c2pa" : "verify.c2paBroken", {
+            what: created?.description ?? created?.action ?? "",
+            signer,
+        })));
+        if (intact && /Brulion/.test(signer)) {
+            lines.push(Object.assign(document.createElement("p"), { className: "help", textContent: t("verify.untrusted") }));
+        }
+    } else {
+        lines.push(line(false, t("verify.noC2pa")));
+    }
+    if (mark.status === "fulfilled") {
+        lines.push(line(mark.value.found, t(mark.value.found ? "verify.mark" : "verify.noMark")));
+    } else {
+        lines.push(line(false, t("verify.markFailed", { msg: mark.reason?.message ?? String(mark.reason) })));
+    }
+    const xmp = text.status === "fulfilled" ? text.value["XML:com.adobe.xmp"] ?? "" : "";
+    const aiXmpFound = /trainedAlgorithmicMedia/.test(xmp);
+    lines.push(line(aiXmpFound, t(aiXmpFound ? "verify.xmp" : "verify.noXmp")));
+    const any = aiCredentials || mark.value?.found || aiXmpFound;
+    const verdict = Object.assign(document.createElement("h3"), { textContent: t(any ? "verify.yes" : "verify.no") });
+    $("verifyResult").replaceChildren(verdict, ...lines);
+}
+
+$("verifyFile").onchange = () => {
+    const file = $("verifyFile").files[0];
+    $("verifyFile").value = "";
+    if (file) {
+        checkImage(file).catch((e) => {
+            $("verifyResult").textContent = t("verify.failed", { msg: e.message });
+        });
+    }
+};
 
 function renderChangelog() {
     const dateFormat = new Intl.DateTimeFormat(getLang(), { year: "numeric", month: "long", day: "numeric" });
