@@ -14,10 +14,10 @@ const LOG_CLASSES = ["debug", "verbose", "info", "warn", "error"];
 
 const COMPONENTS = [
     { key: "model", placeholder: "models/sd_turbo-f16-q8_0.gguf" },
-    { key: "diffusionModel", placeholder: "models/qwen_image_2.1-Q4_K.gguf" },
+    { key: "diffusionModel", placeholder: "models/z_image_turbo-Q4_K.gguf" },
     { key: "uncondDiffusionModel", placeholder: "" },
-    { key: "llm", placeholder: "models/Qwen3VL-8B-Instruct-Q4_K_M.gguf" },
-    { key: "vae", placeholder: "models/qwen_image_2.1_vae_bf16.safetensors" },
+    { key: "llm", placeholder: "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" },
+    { key: "vae", placeholder: "models/ae.safetensors" },
     { key: "taesd", placeholder: "" },
 ];
 
