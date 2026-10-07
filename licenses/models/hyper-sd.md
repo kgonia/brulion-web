@@ -1,4 +1,4 @@
-Hyper-SD (ByteDance): the license for its SD and SDXL LoRAs, such as the Hyper-SDXL 4-step LoRA used by Brulion's Animagine XL 4.0 preset.
+Hyper-SD (ByteDance): the license for its SD and SDXL LoRAs, such as the Hyper-SDXL 4-step and 8-step CFG LoRAs used by Brulion's Animagine XL 4.0 and Illustrious XL presets.
 Source: https://huggingface.co/ByteDance/Hyper-SD/blob/main/LICENSE.md (section "For other SD-related models").
 
 Copyright (c) 2024 Bytedance Inc. License dated April 11, 2024

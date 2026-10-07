@@ -127,6 +127,23 @@ const PRESETS = {
         gen: { prompt: "1girl, solo, silver hair, school uniform, cherry blossoms, smile, masterpiece, best quality", width: 1024,
                height: 1024, steps: 4, cfg: 1, sampleMethod: "ddim_trailing", vaeTileSize: 512, inputMode: "init" },
     },
+    "illustrious": {
+        name: "Illustrious XL",
+        gb: 8.1,
+        note: {
+            en: "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            pl: "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania.",
+        },
+        urls: {
+            model: `${HF}/OnomaAIResearch/Illustrious-XL-v1.0/resolve/main/Illustrious-XL-v1.0.safetensors`,
+            vae: `${HF}/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors`,
+        },
+        loras: [{ url: `${HF}/ByteDance/Hyper-SD/resolve/main/Hyper-SDXL-8steps-CFG-lora.safetensors`, multiplier: 1 }],
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "masterpiece, best quality, 1girl, solo, witch hat, long black hair, night, full moon, magic circle, glowing",
+               negativePrompt: "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts", width: 1024,
+               height: 1024, steps: 8, cfg: 5, sampleMethod: "ddim_trailing", vaeTileSize: 512, inputMode: "init" },
+    },
     "sd-turbo": {
         name: "SD-Turbo",
         gb: 1.9,
@@ -208,6 +225,7 @@ function applyPreset(name) {
         $(`${key}Url`).value = preset.urls[key] ?? "";
     }
     $("scheduler").value = "";
+    $("negativePrompt").value = "";
     for (const [id, value] of Object.entries({ ...preset.load, ...preset.gen })) {
         $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
     }
