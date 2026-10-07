@@ -69,66 +69,12 @@ const PRESETS = {
         gen: { prompt: "a lighthouse on a rocky coast at sunset", width: 512, height: 512, steps: 4, cfg: 1,
                sampleMethod: "euler", vaeTileSize: 0, inputMode: "ref" },
     },
-    "anima-turbo": {
-        name: "Anima Turbo",
-        gb: 2.3,
-        note: {
-            en: "Anime-style model; takes Danbooru tags or plain sentences. It can produce explicit images unless the prompt includes the \"safe\" rating tag. CircleStone non-commercial license.",
-            pl: "Model w stylu anime; przyjmuje tagi Danbooru albo zwykłe zdania. Bez tagu „safe” w prompcie może tworzyć treści dla dorosłych. Niekomercyjna licencja CircleStone.",
-        },
-        urls: {
-            diffusionModel: `${HF}/vanes430/Anima-Turbo-V1.1-GGUF/resolve/main/anima-turbo-v1.1-Q4_K_M.gguf`,
-            llm: `${HF}/mradermacher/Qwen3-0.6B-Base-GGUF/resolve/main/Qwen3-0.6B-Base.Q8_0.gguf`,
-            vae: `${HF}/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors`,
-        },
-        load: { prediction: "", flashAttn: true },
-        // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
-        gen: { prompt: "safe, masterpiece, best quality, 1girl, silver hair, blue eyes, school uniform, cherry blossoms, smiling, outdoors",
-               width: 768, height: 768, steps: 10, cfg: 1, sampleMethod: "euler", vaeTileSize: 384, inputMode: "init" },
-    },
-    "krea2-turbo": {
-        name: "Krea 2 Turbo",
-        gb: 9.5,
-        note: {
-            en: "12B photographic model in 8 steps, the highest quality here. Needs a GPU with about 12 GB of free memory. Krea 2 Community License (free under $1M a year in revenue).",
-            pl: "Fotograficzny model 12B w 8 krokach, najwyższa jakość w tym zestawieniu. Potrzebuje karty z około 12 GB wolnej pamięci. Licencja Krea 2 Community (darmowa poniżej 1 mln USD przychodu rocznie).",
-        },
-        urls: {
-            diffusionModel: `${HF}/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf`,
-            llm: `${HF}/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf`,
-            vae: `${HF}/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors`,
-        },
-        load: { prediction: "", flashAttn: true },
-        // Untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU.
-        gen: { prompt: "a ceramic teapot on a linen tablecloth, soft window light, product photo", width: 1024, height: 1024,
-               steps: 8, cfg: 1, sampleMethod: "", vaeTileSize: 512, inputMode: "init" },
-    },
-    "ideogram4": {
-        name: "Ideogram 4",
-        gb: 16,
-        note: {
-            en: "Best text in images; needs about 16 GB of GPU memory. Plain prompts are turned into Ideogram's JSON prompt format, and \"quoted\" phrases become text in the image; you can also paste a JSON prompt. Without it the model often returns an \"Image blocked by safety filter\" picture. Ideogram 4 non-commercial license.",
-            pl: "Najlepszy tekst na obrazach; potrzebuje około 16 GB pamięci karty. Zwykłe prompty są zamieniane na format JSON Ideogramu, a frazy w \"cudzysłowie\" stają się napisami na obrazie; można też wkleić prompt JSON. Bez tego model często zwraca obraz „Image blocked by safety filter”. Niekomercyjna licencja Ideogram 4.",
-        },
-        urls: {
-            diffusionModel: `${HF}/leejet/ideogram-4-GGUF/resolve/main/ideogram4-Q4_0.gguf`,
-            uncondDiffusionModel: `${HF}/leejet/ideogram-4-GGUF/resolve/main/ideogram4_uncond-Q4_0.gguf`,
-            llm: `${HF}/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf`,
-            vae: `${HF}/black-forest-labs/FLUX.2-klein-4B/resolve/main/vae/diffusion_pytorch_model.safetensors`,
-        },
-        load: { prediction: "", flashAttn: true },
-        jsonPrompt: true,
-        // Ideogram's V4_TURBO_12 preset: 11 steps at CFG 7, a last polish step at CFG 3.
-        extraSampleArgs: "mu=0.5,std=1.75,guidance_schedule=3x1",
-        gen: { prompt: "A cozy bakery storefront at dawn with a wooden sign that reads \"FRESH BREAD\"", width: 512,
-               height: 512, steps: 12, cfg: 7, sampleMethod: "", vaeTileSize: 0, inputMode: "init" },
-    },
     "sdxl-lightning": {
         name: "SDXL + Lightning LoRA",
         gb: 3.4,
         note: {
-            en: "SDXL base with the SDXL-Lightning 4-step LoRA; works with other SDXL LoRAs too. OpenRAIL++ license.",
-            pl: "SDXL base z 4-krokową LoRA SDXL-Lightning; działa też z innymi LoRA dla SDXL. Licencja OpenRAIL++.",
+            en: "SDXL base with the SDXL-Lightning 4-step LoRA; works with other SDXL LoRAs too. CreativeML Open RAIL++-M license: its use restrictions are part of the terms of use.",
+            pl: "SDXL base z 4-krokową LoRA SDXL-Lightning; działa też z innymi LoRA dla SDXL. Licencja CreativeML Open RAIL++-M: jej ograniczenia użycia są częścią warunków korzystania.",
         },
         urls: {
             model: `${HF}/kostakoff/stable-diffusion-xl-base-1.0-GGUF/resolve/main/sd_xl_base_1.0_0_Q4_K.gguf`,
@@ -145,8 +91,8 @@ const PRESETS = {
         name: "SD-Turbo",
         gb: 1.9,
         note: {
-            en: "Stable Diffusion Turbo: one step, no guidance. The fastest way to try the app.",
-            pl: "Stable Diffusion Turbo: jeden krok, bez guidance. Najszybszy sposób, by wypróbować aplikację.",
+            en: "Stable Diffusion Turbo: one step, no guidance. The fastest way to try the app. Powered by Stability AI; Stability AI Community License.",
+            pl: "Stable Diffusion Turbo: jeden krok, bez guidance. Najszybszy sposób, by wypróbować aplikację. Powered by Stability AI; licencja Stability AI Community License.",
         },
         urls: { model: `${HF}/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf` },
         load: { prediction: "eps", flashAttn: false },
@@ -157,8 +103,8 @@ const PRESETS = {
         name: { en: "SD-Turbo for phones", pl: "SD-Turbo na telefony" },
         gb: 1.9,
         note: {
-            en: "SD-Turbo with the TAESD decoder and flash attention. On Adreno phones the full VAE and plain attention crash or hang the GPU.",
-            pl: "SD-Turbo z dekoderem TAESD i flash attention. Na telefonach z Adreno pełny VAE i zwykła atencja wieszają GPU.",
+            en: "SD-Turbo with the TAESD decoder and flash attention. On Adreno phones the full VAE and plain attention crash or hang the GPU. Powered by Stability AI; Stability AI Community License.",
+            pl: "SD-Turbo z dekoderem TAESD i flash attention. Na telefonach z Adreno pełny VAE i zwykła atencja wieszają GPU. Powered by Stability AI; licencja Stability AI Community License.",
         },
         urls: {
             model: `${HF}/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf`,
@@ -168,25 +114,9 @@ const PRESETS = {
         gen: { prompt: "a photo of a red fox in a snowy forest", width: 512, height: 512, steps: 1, cfg: 1,
                sampleMethod: "", vaeTileSize: 0 },
     },
-    "qwen-image-2.1": {
-        name: "Qwen-Image 2.1",
-        gb: 9.2,
-        note: {
-            en: "Needs a GPU with about 12 GB of free memory. Renders text in images well. Research-only license: not for commercial use.",
-            pl: "Potrzebuje karty z około 12 GB wolnej pamięci. Dobrze renderuje tekst na obrazach. Licencja tylko do badań: nie do użytku komercyjnego.",
-        },
-        urls: {
-            diffusionModel: `${HF}/leejet/Qwen-Image-2.1-GGUF/resolve/main/qwen_image_2.1-Q4_K.gguf`,
-            llm: `${HF}/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf`,
-            vae: `${HF}/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors`,
-        },
-        load: { prediction: "", flashAttn: true },
-        gen: { prompt: "a lovely cat holding a sign that says 'Brulion'", width: 512, height: 512, steps: 16, cfg: 6,
-               sampleMethod: "euler", vaeTileSize: 192 },
-    },
     custom: {
         name: { en: "Custom (your own files or URLs)", pl: "Własny (Twoje pliki lub URL-e)" },
-        note: { en: "Open \"Model files\" below and pick the parts.", pl: "Otwórz „Pliki modelu” poniżej i wybierz części." },
+        note: { en: "Open \"Model files\" below and pick the parts. Models you load yourself come under their own licenses, and following them is up to you.", pl: "Otwórz „Pliki modelu” poniżej i wybierz części. Modele wczytane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie." },
         urls: {}, load: {}, gen: {},
     },
 };
@@ -253,30 +183,6 @@ function applyPreset(name) {
 function choosePreset(name) {
     $("preset").value = name;
     applyPreset(name);
-}
-
-// Ideogram 4 is trained on JSON captions and answers most plain prompts with an "Image blocked by
-// safety filter" picture. A schema-valid caption with a generic style section avoids that.
-function ideogramPrompt(text) {
-    const trimmed = text.trim();
-    if (trimmed.startsWith("{")) {
-        return trimmed;
-    }
-    const elements = [{ type: "obj", desc: trimmed }];
-    for (const m of trimmed.matchAll(/"([^"]+)"/g)) {
-        elements.push({ type: "text", text: m[1], desc: `The text ${m[1]}, clearly legible.` });
-    }
-    return JSON.stringify({
-        high_level_description: trimmed,
-        style_description: {
-            aesthetics: "high quality, detailed, visually appealing",
-            lighting: "natural, balanced lighting",
-            photo: "high-resolution photography, sharp focus",
-            medium: "photography",
-            color_palette: ["#F2E8DC", "#8C6A4F", "#2E3B4E"],
-        },
-        compositional_deconstruction: { background: trimmed, elements },
-    });
 }
 
 // ---------- size and seed ----------
@@ -768,7 +674,7 @@ function generationParams() {
 async function runGeneration(params, { telemetry = true } = {}) {
     const preset = PRESETS[params.preset] ?? PRESETS.custom;
     const options = {
-        prompt: preset.jsonPrompt ? ideogramPrompt(params.prompt) : params.prompt,
+        prompt: params.prompt,
         negativePrompt: params.negativePrompt,
         width: params.width,
         height: params.height,

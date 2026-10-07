@@ -1,0 +1,18 @@
+Notices for the AI models offered in Brulion (brulion.si)
+
+SD-Turbo
+This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved
+Powered by Stability AI
+License: stability-ai-community-license.md. Acceptable Use Policy: https://stability.ai/use-policy
+
+SDXL 1.0 base (Stability AI) and the SDXL-Lightning LoRA (ByteDance)
+Licensed under the CreativeML Open RAIL++-M License: creativeml-openrail-pp-m.md.
+The use-based restrictions in paragraph 5 and Attachment A of that license apply to every use and are part of the Brulion terms of use.
+
+Z-Image Turbo (Tongyi-MAI), FLUX.2 Klein 4B and its VAE (Black Forest Labs), the FLUX autoencoder used by Z-Image Turbo, and the Qwen3-4B text encoders (Qwen)
+Licensed under the Apache License, Version 2.0: apache-2.0.txt.
+
+TAESD and SDXL VAE FP16 Fix (madebyollin)
+Licensed under the MIT License.
+
+Brulion downloads these files from Hugging Face; they are not modified by Brulion.

@@ -25,6 +25,12 @@ foreach(asset ${SD_WEB_ASSETS})
     configure_file(${asset} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${asset} COPYONLY)
 endforeach()
 
+# License copies and notices for the models the presets download, linked from the About page.
+set(SD_WEB_MODEL_LICENSES NOTICE.txt apache-2.0.txt creativeml-openrail-pp-m.md stability-ai-community-license.md)
+foreach(file ${SD_WEB_MODEL_LICENSES})
+    configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)
+endforeach()
+
 # License notices for everything compiled into sd-web.js / sd-web.wasm, shown on the About page.
 # Texts that are not in this repository are kept in licenses/.
 set(SD_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)

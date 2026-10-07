@@ -393,7 +393,16 @@
             <p data-i18n-html="about.powered"></p>
             <p id="copyright" class="copyright"></p>
             <h3 data-i18n="about.modelsTitle">Models</h3>
-            <p data-i18n="about.models">Model files are downloaded from Hugging Face and come under their own licenses, named in each preset's description. Some of them don't allow commercial use.</p>
+            <p data-i18n="about.models">Model files are downloaded from Hugging Face; Brulion does not host them. Each comes under its own license, which you accept by using it:</p>
+            <ul class="model-licenses">
+                <li><b>SD-Turbo</b> (Stability AI): <a href="model-licenses/stability-ai-community-license.md" target="_blank" rel="noopener">Stability AI Community License</a>, <a href="https://stability.ai/use-policy" target="_blank" rel="noopener">Acceptable Use Policy</a>. Powered by Stability AI.<br><span class="dim">This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved</span></li>
+                <li><b>SDXL 1.0 base</b> (Stability AI), <b>SDXL-Lightning LoRA</b> (ByteDance): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a></li>
+                <li><b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b> text encoders (Qwen): <a href="model-licenses/apache-2.0.txt" target="_blank" rel="noopener">Apache-2.0</a></li>
+                <li><b>TAESD</b>, <b>SDXL VAE FP16 Fix</b> (madebyollin): MIT</li>
+            </ul>
+            <p class="help"><a href="model-licenses/NOTICE.txt" target="_blank" rel="noopener" data-i18n="about.modelNotices">All model notices as a text file</a></p>
+            <h3 data-i18n="about.termsTitle">Terms of use</h3>
+            <div class="terms" data-i18n-html="about.terms"></div>
         </section>
         <section class="card">
             <h2 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h2>
@@ -419,6 +428,8 @@
     <span class="brand-name">Brulion</span>
     <span aria-hidden="true">·</span>
     <span data-i18n-html="footer.powered"></span>
+    <span aria-hidden="true">·</span>
+    <span data-i18n="footer.stability">Powered by Stability AI</span>
     <span aria-hidden="true">·</span>
     <a href="#about" data-i18n="footer.licenses">About and licenses</a>
     <span aria-hidden="true">·</span>
