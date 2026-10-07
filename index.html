@@ -194,7 +194,7 @@
                 <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
                 <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Open gallery</a>
             </div>
-            <p class="help ai-note" data-i18n="stage.aiNote">Images are AI-generated, and every saved file is marked as AI-generated.</p>
+            <p class="help ai-note" data-i18n-html="stage.aiNote"></p>
             <div class="recent-head">
                 <h3 data-i18n="stage.recent">Recent</h3>
                 <span id="folderState" class="help"></span>
@@ -423,6 +423,20 @@
     </div>
     <div id="changelog" class="changelog"></div>
 </section>
+<!-- ================= Check an image ================= -->
+<section id="view-verify" class="view" data-view="verify" hidden>
+    <div class="view-head">
+        <div>
+            <h1 data-i18n="verify.title">Check an image</h1>
+            <p class="lead" data-i18n="verify.lead">Find out whether an image was made with Brulion. The check runs in your browser; the image is not uploaded.</p>
+        </div>
+    </div>
+    <section class="card verify">
+        <label class="btn secondary"><input id="verifyFile" type="file" accept="image/*" hidden><span data-i18n="verify.pick">Choose an image</span></label>
+        <p class="help" data-i18n="verify.help">Brulion marks every image in three ways: signed Content Credentials (C2PA), an invisible TrustMark watermark that survives screenshots and re-saving, and AI-generated metadata. The first check downloads the 47 MB watermark detector once.</p>
+        <div id="verifyResult" aria-live="polite"></div>
+    </section>
+</section>
 </main>
 
 <footer class="footer">
@@ -435,6 +449,8 @@
     <a href="#about" data-i18n="footer.licenses">About and licenses</a>
     <span aria-hidden="true">·</span>
     <a href="#changelog" data-i18n="footer.changelog">What's new</a>
+    <span aria-hidden="true">·</span>
+    <a href="#verify" data-i18n="footer.verify">Check an image</a>
 </footer>
 
 <dialog id="viewer" class="viewer">
