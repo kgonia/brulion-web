@@ -43,28 +43,43 @@ function session(name) {
     return sessions[name];
 }
 
+// As TrustMark's reference code (ASPECT_RATIO_LIM): an image more than twice as wide as it is
+// tall, or the reverse, is marked and read only in its centre square.
+function markedRegion(w, h) {
+    if (Math.max(w, h) / Math.min(w, h) <= 2) {
+        return { x: 0, y: 0, w, h };
+    }
+    const side = Math.min(w, h);
+    return { x: (w - side) >> 1, y: (h - side) >> 1, w: side, h: side };
+}
+
 // RGB in [-1, 1], planar, at the model's resolution.
-async function modelInput(image) {
+function modelInput(bitmap, { x, y, w, h }) {
     const canvas = new OffscreenCanvas(RES, RES);
     const ctx = canvas.getContext("2d");
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(await createImageBitmap(image), 0, 0, RES, RES);
+    ctx.drawImage(bitmap, x, y, w, h, 0, 0, RES, RES);
     const { data } = ctx.getImageData(0, 0, RES, RES);
     const n = RES * RES;
-    const x = new Float32Array(3 * n);
+    const input = new Float32Array(3 * n);
     for (let i = 0; i < n; i++) {
         for (let c = 0; c < 3; c++) {
-            x[c * n + i] = data[i * 4 + c] / 127.5 - 1;
+            input[c * n + i] = data[i * 4 + c] / 127.5 - 1;
         }
     }
-    return x;
+    return input;
 }
 
 // Port of TrustMark's Python encode(): the encoder works at 256x256, and only its change to the
-// image, minus each channel's mean, is scaled back up and added at full resolution.
+// image, minus each channel's mean, is scaled back up and added to the marked region, whose
+// outer 1% (1 to 50 pixels) fades into the original as in TrustMark's feather_paste().
 export async function watermark(image) {
+    const { width: w, height: h, data } = image;
+    const region = markedRegion(w, h);
+    const bitmap = await createImageBitmap(image);
     const [ort, encoder] = await Promise.all([loadOrt(), session("encoder_Q")]);
-    const cover = await modelInput(image);
+    const cover = modelInput(bitmap, region);
+    bitmap.close();
     const bits = Float32Array.from(PAYLOAD, Number);
     const outputs = await encoder.run({
         "onnx::Concat_0": new ort.Tensor("float32", cover, [1, 3, RES, RES]),
@@ -84,23 +99,29 @@ export async function watermark(image) {
             residual[i] -= mean;
         }
     }
-    const { width: w, height: h, data } = image;
-    const out = new Uint8ClampedArray(data.length);
-    for (let y = 0; y < h; y++) {
-        const sy = Math.min(RES - 1, Math.max(0, (y + 0.5) * RES / h - 0.5));
+    const { w: rw, h: rh } = region;
+    const feather = Math.min(Math.max(1, Math.min(50, Math.floor(Math.min(rw, rh) * 0.01))), rw, rh);
+    const out = new Uint8ClampedArray(data);
+    for (let ly = 0; ly < rh; ly++) {
+        const sy = Math.min(RES - 1, Math.max(0, (ly + 0.5) * RES / rh - 0.5));
         const y0 = Math.floor(sy), y1 = Math.min(RES - 1, y0 + 1), fy = sy - y0;
-        for (let x = 0; x < w; x++) {
-            const sx = Math.min(RES - 1, Math.max(0, (x + 0.5) * RES / w - 0.5));
+        for (let lx = 0; lx < rw; lx++) {
+            const sx = Math.min(RES - 1, Math.max(0, (lx + 0.5) * RES / rw - 0.5));
             const x0 = Math.floor(sx), x1 = Math.min(RES - 1, x0 + 1), fx = sx - x0;
-            const p = (y * w + x) * 4;
+            // feather_paste blends rows, then columns, so the columns win in the corners.
+            let alpha = 1;
+            if (ly < feather) alpha = (ly + 1) / feather;
+            if (rh - ly <= feather) alpha = (rh - ly) / feather;
+            if (lx < feather) alpha = (lx + 1) / feather;
+            if (rw - lx <= feather) alpha = (rw - lx) / feather;
+            const p = ((region.y + ly) * w + region.x + lx) * 4;
             for (let c = 0; c < 3; c++) {
                 const r = residual.subarray(c * n, (c + 1) * n);
                 const top = r[y0 * RES + x0] * (1 - fx) + r[y0 * RES + x1] * fx;
                 const bottom = r[y1 * RES + x0] * (1 - fx) + r[y1 * RES + x1] * fx;
                 const v = Math.min(1, Math.max(-1, data[p + c] / 127.5 - 1 + top * (1 - fy) + bottom * fy));
-                out[p + c] = v * 127.5 + 127.5;
+                out[p + c] = alpha * (v * 127.5 + 127.5) + (1 - alpha) * data[p + c];
             }
-            out[p + 3] = data[p + 3];
         }
     }
     return new ImageData(out, w, h);
@@ -126,7 +147,10 @@ const loadDataLayer = () => (dataLayer ??= loadScript("./vendor/trustmark/bch_ec
 // fixed packet; "trustmark" means any valid TrustMark packet, which other tools use too.
 export async function detectWatermark(image) {
     const [ort, decoder] = await Promise.all([loadOrt(), session("decoder_Q"), loadDataLayer()]);
-    const outputs = await decoder.run({ image: new ort.Tensor("float32", await modelInput(image), [1, 3, RES, RES]) });
+    const bitmap = await createImageBitmap(image);
+    const input = modelInput(bitmap, markedRegion(bitmap.width, bitmap.height));
+    bitmap.close();
+    const outputs = await decoder.run({ image: new ort.Tensor("float32", input, [1, 3, RES, RES]) });
     const bits = Array.from(outputs[decoder.outputNames[0]].data.slice(0, PAYLOAD.length), (v) => v >= 0);
     let errors = 0;
     for (let i = 0; i < PAYLOAD.length; i++) {
