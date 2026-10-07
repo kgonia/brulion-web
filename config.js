@@ -10,4 +10,8 @@ export const SITE = {
     // Optional sponsor per slot ("rail", "gallery"): { title, text, url, image }. Text fields
     // may be { en, pl }. A slot without a sponsor shows a promo for the apps or the coffee link.
     sponsors: {},
+    // RFC 3161 time-stamping authority for the Content Credentials, e.g. "/tsa": a same-origin
+    // proxy, since public TSAs send no CORS headers. Empty, or unreachable within 5 s, signs
+    // without a time-stamp.
+    tsaUrl: "",
 };

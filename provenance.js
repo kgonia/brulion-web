@@ -193,10 +193,11 @@ export function aiXmp({ model, created }) {
 // signing certificate, and that certificate. C2PA rejects self-signed signing certificates, hence
 // the root. Verifiers show the signature as valid but the signer as unknown, and nothing leaves
 // the device. c2pa-web hands the claim to signClaim() and embeds the COSE_Sign1 it returns, which
-// must fill exactly RESERVE bytes because the asset hash already excludes that space.
+// must fill exactly the reserved size because the asset hash already excludes that space.
 
 const DIGITAL_SOURCE_TYPE = "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia";
 const RESERVE = 10240;
+const RESERVE_WITH_TSA = 24576;
 const utf8 = new TextEncoder();
 
 function concat(parts) {
@@ -361,21 +362,95 @@ function cbor(value) {
     return concat([head(6, value.tag), cbor(value.value)]);
 }
 
+// ---------- optional RFC 3161 time-stamp (C2PA "sigTst2") ----------
+//
+// Browsers can reach a time-stamping authority only through CORS, which public TSAs don't send, so
+// SITE.tsaUrl points at a same-origin proxy. Any failure leaves the manifest without a time-stamp.
+
+const TSA_TIMEOUT_MS = 5000;
+
+// One DER element: its tag, where its content starts, and where it ends.
+function derElement(bytes, at) {
+    const tag = bytes[at];
+    let length = bytes[at + 1];
+    let start = at + 2;
+    if (length & 0x80) {
+        const n = length & 0x7f;
+        length = 0;
+        for (let i = 0; i < n; i++) {
+            length = length * 256 + bytes[start + i];
+        }
+        start += n;
+    }
+    if (start + length > bytes.length) {
+        throw new Error("truncated DER");
+    }
+    return { tag, start, end: start + length };
+}
+
+async function timeStampToken(tsaUrl, data) {
+    const imprint = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    const nonce = crypto.getRandomValues(new Uint8Array(8));
+    nonce[0] = (nonce[0] & 0x7f) | 0x01;
+    const request = seq(der(0x02, Uint8Array.of(1)),
+                        seq(seq(oid("2.16.840.1.101.3.4.2.1"), Uint8Array.of(0x05, 0x00)), octets(imprint)),
+                        der(0x02, nonce), bool(true));
+    const response = await fetch(tsaUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/timestamp-query" },
+        body: request,
+        signal: AbortSignal.timeout(TSA_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    // TimeStampResp ::= SEQUENCE { status PKIStatusInfo, timeStampToken ContentInfo }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const resp = derElement(bytes, 0);
+    const status = derElement(bytes, resp.start);
+    const code = derElement(bytes, status.start);
+    if (code.tag !== 0x02 || code.end - code.start !== 1 || bytes[code.start] > 1) {
+        throw new Error("time-stamp request rejected");
+    }
+    if (status.end >= resp.end) {
+        throw new Error("no time-stamp token");
+    }
+    return bytes.slice(status.end, derElement(bytes, status.end).end);
+}
+
 // COSE_Sign1 as c2pa-rs builds it: ES256 and the certificate chain (x5chain, label 33) in the
-// protected header, a "pad" in the unprotected header, and the claim as detached payload.
-async function signClaim(claim) {
+// protected header, a "pad" in the unprotected header, and the claim as detached payload. A
+// sigTst2 time-stamp covers the countersignature structure of the signature (C2PA 2.x, as in
+// c2pa-rs's cose_countersign_data()).
+async function signClaim(claim, reserve, tsaUrl, warn) {
     const { key, chain } = await deviceCredentials();
     const protectedHeader = cbor(new Map([[1, -7], [33, chain]]));
     const toBeSigned = cbor(["Signature1", protectedHeader, new Uint8Array(0), new Uint8Array(claim)]);
     const signature = new Uint8Array(await crypto.subtle.sign(SIGN, key, toBeSigned));
-    const build = (pad) => cbor({ tag: 18, value: [protectedHeader, new Map([["pad", new Uint8Array(pad)]]), null, signature] });
-    let pad = RESERVE - build(0).length;
-    while (pad > 0 && build(pad).length > RESERVE) {
+    let token = null;
+    if (tsaUrl) {
+        try {
+            token = await timeStampToken(tsaUrl, cbor(["CounterSignature", protectedHeader, new Uint8Array(0), cbor(signature)]));
+        } catch (e) {
+            warn(`no time-stamp: ${e.message}`);
+        }
+    }
+    const build = (pad, withToken = token) => {
+        const unprotectedHeader = new Map(withToken ? [["sigTst2", new Map([["tstTokens", [new Map([["val", withToken]])]]])]] : []);
+        unprotectedHeader.set("pad", new Uint8Array(pad));
+        return cbor({ tag: 18, value: [protectedHeader, unprotectedHeader, null, signature] });
+    };
+    if (token && build(0).length > reserve) {
+        warn(`no time-stamp: the token (${token.length} bytes) does not fit`);
+        token = null;
+    }
+    let pad = reserve - build(0).length;
+    while (pad > 0 && build(pad).length > reserve) {
         pad--;
     }
     const cose = build(pad);
-    if (cose.length !== RESERVE) {
-        throw new Error(`COSE signature is ${cose.length} bytes, reserved ${RESERVE}`);
+    if (cose.length !== reserve) {
+        throw new Error(`COSE signature is ${cose.length} bytes, reserved ${reserve}`);
     }
     return cose;
 }
@@ -386,7 +461,7 @@ const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(asy
     c2pa: await module.createC2pa({ wasmSrc: new URL("./vendor/c2pa/c2pa_bg.wasm", import.meta.url).href }),
 })));
 
-export async function signContentCredentials(png, { model }) {
+export async function signContentCredentials(png, { model, tsaUrl = "", warn = () => {} }) {
     const { module, c2pa } = await loadC2pa();
     const definition = {
         claim_generator_info: [{ name: "Brulion", version: "web" }],
@@ -414,7 +489,9 @@ export async function signContentCredentials(png, { model }) {
     };
     const builder = await module.Builder.fromDefinition(c2pa, definition, new module.Context({ verify: { verifyAfterSign: false } }));
     try {
-        const signed = await builder.sign({ alg: "es256", reserveSize: async () => RESERVE, sign: signClaim }, "image/png", png);
+        const reserve = tsaUrl ? RESERVE_WITH_TSA : RESERVE;
+        const signer = { alg: "es256", reserveSize: async () => reserve, sign: (claim) => signClaim(claim, reserve, tsaUrl, warn) };
+        const signed = await builder.sign(signer, "image/png", png);
         return new Blob([signed], { type: "image/png" });
     } finally {
         await builder.free();

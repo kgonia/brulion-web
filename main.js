@@ -823,7 +823,8 @@ async function markedPng(image, params) {
         "sd-web": JSON.stringify(params),
         "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created: Date.now() }),
     });
-    return signContentCredentials(png, { model: params.presetName });
+    return signContentCredentials(png, { model: params.presetName, tsaUrl: SITE.tsaUrl,
+                                         warn: (message) => appendLog(3, message) });
 }
 
 async function saveToGallery(params, image) {
