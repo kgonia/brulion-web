@@ -4,7 +4,7 @@ import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
-import { aiXmp } from "./provenance.js";
+import { aiXmp, watermark } from "./provenance.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -783,6 +783,12 @@ let folderHandle = null;
 const canvasBlob = () => new Promise((resolve) => $("canvas").toBlob(resolve, "image/png"));
 
 async function saveToGallery(params) {
+    const ctx = $("canvas").getContext("2d");
+    try {
+        ctx.putImageData(await watermark(ctx.getImageData(0, 0, $("canvas").width, $("canvas").height)), 0, 0);
+    } catch (e) {
+        appendLog(3, `could not add the invisible watermark: ${e.message}`);
+    }
     const png = await gallery.withPngText(await canvasBlob(), {
         parameters: gallery.a1111Parameters(params),
         "sd-web": JSON.stringify(params),
