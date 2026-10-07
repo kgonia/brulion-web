@@ -106,16 +106,36 @@ export async function watermark(image) {
     return new ImageData(out, w, h);
 }
 
-// The decoder model is 47 MB, so only the detection page loads it.
+// TrustMark's own data layer (Adobe, MIT; classic scripts that define globals) corrects bit errors
+// in any TrustMark packet, so the check page also recognizes the random identifiers that the
+// desktop and Android apps embed.
+let dataLayer;
+function loadScript(path) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = new URL(path, import.meta.url).href;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(`could not load ${path}`));
+        document.head.append(script);
+    });
+}
+const loadDataLayer = () => (dataLayer ??= loadScript("./vendor/trustmark/bch_ecc.min.js")
+    .then(() => loadScript("./vendor/trustmark/tm_datalayer.js")));
+
+// The decoder model is 47 MB, so only the detection page loads it. "brulion" means the web app's
+// fixed packet; "trustmark" means any valid TrustMark packet, which other tools use too.
 export async function detectWatermark(image) {
-    const [ort, decoder] = await Promise.all([loadOrt(), session("decoder_Q")]);
+    const [ort, decoder] = await Promise.all([loadOrt(), session("decoder_Q"), loadDataLayer()]);
     const outputs = await decoder.run({ image: new ort.Tensor("float32", await modelInput(image), [1, 3, RES, RES]) });
-    const logits = outputs[decoder.outputNames[0]].data;
+    const bits = Array.from(outputs[decoder.outputNames[0]].data.slice(0, PAYLOAD.length), (v) => v >= 0);
     let errors = 0;
     for (let i = 0; i < PAYLOAD.length; i++) {
-        errors += (logits[i] > 0 ? "1" : "0") !== PAYLOAD[i];
+        errors += (bits[i] ? "1" : "0") !== PAYLOAD[i];
     }
-    return { found: errors <= MAX_BIT_ERRORS, errors };
+    // eslint-disable-next-line no-undef -- defined by tm_datalayer.js
+    const packet = DataLayer_Decode(bits, eccengine, "Q");
+    const brulion = errors <= MAX_BIT_ERRORS;
+    return { brulion, trustmark: brulion || packet.valid, errors, schema: packet.schema };
 }
 
 const escapeXml = (text) => String(text).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -342,7 +362,7 @@ const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(asy
     c2pa: await module.createC2pa({ wasmSrc: new URL("./vendor/c2pa/c2pa_bg.wasm", import.meta.url).href }),
 })));
 
-export async function signContentCredentials(png, { model }) {
+export async function signContentCredentials(png, { model, watermarked }) {
     const { module, c2pa } = await loadC2pa();
     const definition = {
         claim_generator_info: [{ name: "Brulion", version: "web" }],
@@ -356,9 +376,17 @@ export async function signContentCredentials(png, { model }) {
                     digitalSourceType: DIGITAL_SOURCE_TYPE,
                     softwareAgent: { name: "Brulion (brulion.si)" },
                     description: `AI-generated with ${model}`,
-                }],
+                },
+                // Not "c2pa.watermarked.bound": every web image carries the same packet, so the
+                // soft binding below identifies Brulion's web app, not this one manifest.
+                ...(watermarked ? [{ action: "c2pa.watermarked", softwareAgent: { name: "TrustMark Q" } }] : [])],
             },
-        }],
+        },
+        // C2PA requires a soft-binding assertion for a watermark action; "1*" is the BCH_5 schema.
+        ...(watermarked ? [{
+            label: "c2pa.soft-binding",
+            data: { alg: "com.adobe.trustmark.Q", blocks: [{ scope: {}, value: `1*${PAYLOAD.slice(0, 61)}` }] },
+        }] : [])],
     };
     const builder = await module.Builder.fromDefinition(c2pa, definition, new module.Context({ verify: { verifyAfterSign: false } }));
     try {

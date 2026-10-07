@@ -61,6 +61,8 @@ set(SD_WEB_DOWNLOADS
     "vendor/c2pa/c2pa-ekHbRvhf.js|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/c2pa-ekHbRvhf.js|a98038ade65cdb4fcb5ac2516c2e81f185736be84585f97b6a0f33abe4cf03b0"
     "vendor/c2pa/c2pa_bg.wasm|https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.15.3/dist/resources/c2pa_bg.wasm|29e981f3c6c96e5500b476b5ba8970e631f7520b684b8f5610a356fd0238fa92"
     "vendor/c2pa/highgain.js|https://cdn.jsdelivr.net/npm/highgain@0.1.0/dist/index.js|318220c98cc72436b2a9108f54f64b904476a3e738d2866da9e946567373a078"
+    "vendor/trustmark/bch_ecc.min.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/deps/bch_ecc.min.js|b7344949753e4ee67e201e7c98e211c8f1ec8ead10bf419ee18746662d5fb5b4"
+    "vendor/trustmark/tm_datalayer.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/tm_datalayer.js|0c01d9ef18ebaf0bc1955802be80d864a1c646a65beab325bf7507c0c15c2a8a"
 )
 foreach(entry ${SD_WEB_DOWNLOADS})
     string(REPLACE "|" ";" fields "${entry}")
