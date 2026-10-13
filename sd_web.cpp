@@ -114,6 +114,9 @@ namespace {
         params.diffusion_flash_attn = params.flash_attn;
         params.auto_fit             = get_bool(opts, "autoFit", params.auto_fit);
         params.eager_load           = get_bool(opts, "eagerLoad", true);
+        // Batching the CFG branches doubles the UNet's activations, which can push a model past
+        // the browser's WebGPU buffer limits; it is opt-in here.
+        params.batched_cfg          = get_bool(opts, "batchedCfg", false);
         // An explicit prediction type skips SD2's detection pass, which runs
         // the whole UNet once at load time.
         if (!prediction.empty()) {
