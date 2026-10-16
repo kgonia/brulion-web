@@ -301,6 +301,11 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
 .table td.num { font-variant-numeric: tabular-nums; }
 .table .dim { color: var(--muted); }
 .table tr.you td { background: var(--accent-soft); }
+/* The benchmark table has a column per engine: headers wrap so it fits beside the test card. */
+#benchTable th { white-space: normal; vertical-align: bottom; min-width: 4.5em; }
+#benchTable th, #benchTable td { padding: 8px 7px; }
+#benchTable td:first-child { white-space: normal; min-width: 9em; }
+@media (max-width: 1600px) { .bench-grid { grid-template-columns: 1fr; } .bench-grid > .card:first-child { max-width: 560px; } }
 
 .apps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .app-card { display: flex; flex-direction: column; gap: 6px; }
