@@ -1,22 +1,29 @@
 import { t } from "./i18n.js";
 
-// Warm seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra). The web
-// columns come from repeated warm images in Chrome (2026-10-06): `web` with the laptop GPU at about
-// 90 W, `web170` in its 170 W mode (168 W median draw), each model in a fresh tab. `desktop` is
-// sd-desktop on native ggml-vulkan with --vae-conv-direct, 170 W mode, new prompt each image
-// (2026-10-06). Android is the native app on the S23 Ultra (2026-10-06), new prompt each image:
-// `androidGpu` on Vulkan (Adreno 740), `androidNpu` on the Hexagon NPU through ggml-hexagon.
+// Seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra), written by
+// `python bench/bench.py site <commit>` from that commit's benchmark results (bench/README.md); edit
+// bench/cases.json's site_rows, not these rows. Each cell is the best of the repeats:
+// - `web`: the web app in Chrome, model loaded, a new prompt each image;
+// - `desktopVulkan`, `desktopCuda`: the desktop engine (sd-server) on each backend, model loaded,
+//   the conditioning cache off; `desktopIgpu`: the same on Vulkan with only the integrated GPU
+//   (Intel Arrow Lake) visible;
+// - `androidGpu`: the Android Vulkan engine, `androidNpu`: the Android NPU engine (ggml-hexagon for
+//   SD-Turbo, the app's compiled QNN models for SDXL), first image after loading.
 // null = not measured. `reference`: a non-commercial model, measured for comparison only; Brulion
 // doesn't offer it (wiki/licensing.md).
 export const BENCH_ROWS = [
-    { preset: "sd-turbo", name: "SD-Turbo", size: 512, steps: 1, web: 0.77, web170: 1.0, desktop: 0.42, androidGpu: 8, androidNpu: 1.5 },
-    { preset: "flux2-klein-4b", name: "FLUX.2 Klein 4B", size: 512, steps: 4, web: 3.76, web170: 2.6, desktop: 1.13, androidGpu: null, androidNpu: null },
-    { preset: "z-image-turbo", name: "Z-Image Turbo", size: 512, steps: 8, web: 8.1, web170: 5.2, desktop: 2.05, androidGpu: null, androidNpu: null },
-    { preset: "anima-turbo", name: "Anima Turbo", reference: true, size: 768, steps: 10, web: 11.1, web170: 7.4, desktop: 2.45, androidGpu: null, androidNpu: null },
-    { preset: "sdxl-lightning", name: "SDXL + Lightning", size: 1024, steps: 4, web: 14.5, web170: 7.8, desktop: 2.47, androidGpu: null, androidNpu: null },
-    { preset: "krea2-turbo", name: "Krea 2 Turbo", size: 1024, steps: 8, web: 66, web170: 47.6, desktop: 14, androidGpu: null, androidNpu: null },
-    { preset: "qwen-image-2.1", name: "Qwen-Image 2.1", reference: true, size: 512, steps: 16, web: 38, web170: 26.8, desktop: 8.6, androidGpu: null, androidNpu: null },
+    {"preset": "sd-turbo", "name": "SD-Turbo", "size": 512, "steps": 1, "web": 0.58, "desktopVulkan": 0.36, "desktopCuda": 0.14, "desktopIgpu": 8.99, "androidGpu": 8.07, "androidNpu": 1.93},
+    {"preset": "flux2-klein-4b", "name": "FLUX.2 Klein 4B", "size": 512, "steps": 4, "web": 2.69, "desktopVulkan": 1.28, "desktopCuda": 0.76, "desktopIgpu": null, "androidGpu": null, "androidNpu": null},
+    {"preset": "z-image-turbo", "name": "Z-Image Turbo", "size": 512, "steps": 8, "web": 5.12, "desktopVulkan": 2.36, "desktopCuda": 1.77, "desktopIgpu": null, "androidGpu": null, "androidNpu": null},
+    {"preset": "anima-turbo", "name": "Anima Turbo", "reference": true, "size": 768, "steps": 10, "web": null, "desktopVulkan": 2.55, "desktopCuda": 2.11, "desktopIgpu": null, "androidGpu": null, "androidNpu": null},
+    {"preset": "sdxl-lightning", "name": "SDXL + Lightning", "size": 1024, "steps": 4, "web": 7.65, "desktopVulkan": 2.57, "desktopCuda": 1.4, "desktopIgpu": null, "androidGpu": null, "androidNpu": 22.94},
+    {"preset": "animagine", "name": "Animagine XL 4.0", "size": 1024, "steps": 4, "web": null, "desktopVulkan": 2.08, "desktopCuda": 1.05, "desktopIgpu": null, "androidGpu": null, "androidNpu": 25.29},
+    {"preset": "illustrious", "name": "Illustrious XL", "size": 1024, "steps": 8, "web": null, "desktopVulkan": 4.64, "desktopCuda": 3.09, "desktopIgpu": null, "androidGpu": null, "androidNpu": 43.52},
+    {"preset": "krea2-turbo", "name": "Krea 2 Turbo", "size": 1024, "steps": 8, "web": 51.79, "desktopVulkan": 15.96, "desktopCuda": 14.42, "desktopIgpu": null, "androidGpu": null, "androidNpu": null},
+    {"preset": "qwen-image-2.1", "name": "Qwen-Image 2.1", "reference": true, "size": 512, "steps": 16, "web": null, "desktopVulkan": 9.47, "desktopCuda": 8.2, "desktopIgpu": null, "androidGpu": null, "androidNpu": null},
 ];
+
+export const BENCH_SOURCE = {"commit": "6e79b6c", "date": "2026-10-16", "power": "high", "builds": {"desktop-cuda": "3431656e", "desktop-igpu": "4d5b9291", "desktop-vulkan": "4d5b9291", "phone-gpu": "267d46f2", "phone-npu": "8509b69e", "phone-qnn": "8509b69e", "web": "cd8f8b75"}};
 
 export const BENCH_PRESET = "sd-turbo";
 export const BENCH_REFERENCE_SECONDS = BENCH_ROWS[0].web;
@@ -47,16 +54,24 @@ function seconds(value) {
 }
 
 export function renderTable(table, yours) {
-    const head = `<thead><tr><th>${t("bench.colModel")}</th><th>${t("bench.colImage")}</th><th>${t("bench.colWeb", { w: "~90" })}</th><th>${t("bench.colWeb", { w: 170 })}</th>` +
-        `<th>${t("bench.colDesktop")}</th><th>${t("bench.colAndroidGpu")}</th><th>${t("bench.colAndroidNpu")}</th>${yours ? `<th>${t("bench.you")}</th>` : ""}</tr></thead>`;
+    const head = `<thead><tr><th>${t("bench.colModel")}</th><th>${t("bench.colImage")}</th><th>${t("bench.colWeb")}</th>` +
+        `<th>${t("bench.colDesktopVulkan")}</th><th>${t("bench.colDesktopCuda")}</th><th>${t("bench.colDesktopIgpu")}</th>` +
+        `<th>${t("bench.colAndroidGpu")}</th>` +
+        `<th>${t("bench.colAndroidNpu")}</th>${yours ? `<th>${t("bench.you")}</th>` : ""}</tr></thead>`;
     const rows = BENCH_ROWS.map((row) => {
         const steps = row.steps === 1 ? t("bench.step") : t("bench.steps", { n: row.steps });
         const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${yours.toFixed(2)} s</b>` : `<span class="dim">—</span>`}</td>` : "";
         return `<tr${yours && row.preset === BENCH_PRESET ? ` class="you"` : ""}><td>${row.name}${row.reference ? `<br><span class="dim">${t("bench.reference")}</span>` : ""}</td>` +
-            `<td class="dim">${row.size}², ${steps}</td><td class="num">${seconds(row.web)}</td><td class="num">${seconds(row.web170)}</td>` +
-            `<td class="num">${seconds(row.desktop)}</td><td class="num">${seconds(row.androidGpu)}</td><td class="num">${seconds(row.androidNpu)}</td>${mine}</tr>`;
+            `<td class="dim">${row.size}², ${steps}</td><td class="num">${seconds(row.web)}</td>` +
+            `<td class="num">${seconds(row.desktopVulkan)}</td><td class="num">${seconds(row.desktopCuda)}</td>` +
+            `<td class="num">${seconds(row.desktopIgpu)}</td>` +
+            `<td class="num">${seconds(row.androidGpu)}</td><td class="num">${seconds(row.androidNpu)}</td>${mine}</tr>`;
     });
     table.innerHTML = `${head}<tbody>${rows.join("")}</tbody>`;
+    const note = document.getElementById("benchNote");
+    if (note) {
+        note.textContent = t("bench.tableNote", { date: BENCH_SOURCE.date, commit: BENCH_SOURCE.commit });
+    }
 }
 
 export function median(values) {
