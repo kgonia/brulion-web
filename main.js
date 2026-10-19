@@ -1,4 +1,4 @@
-import { HOST, hostInfo, hostPresets, hostSave, hostWorker } from "./host.js";
+import { HOST, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
 import { CHANGELOG } from "./changelog.js";
@@ -944,7 +944,7 @@ async function saveToGallery(params, image, input) {
         trackFailure("mark_failed", { error: redactError(e.message) });
         return false;
     }
-    const record = await gallery.addImage(png, params, Date.now(), { marked: true });
+    const record = await gallery.addImage(png, params, Date.now(), { marked: true, ...(image.file ? { file: image.file } : {}) });
     currentRecord = record;
     showOutput(png);
     $("download").disabled = false;
@@ -1272,6 +1272,7 @@ $("importImages").onchange = async () => {
 
 $("clearGallery").onclick = async () => {
     if (await confirmDialog(t("confirm.clearGallery", { count: galleryItems.length }), t("common.delete"))) {
+        if (HOST) await hostTrash(galleryItems.map((item) => item.file));
         await gallery.clearImages();
         await refreshGallery();
     }
@@ -1370,6 +1371,7 @@ $("viewerCopy").onclick = async () => {
 };
 $("viewerDelete").onclick = async () => {
     if (!(await confirmDialog(t("confirm.deleteImage"), t("common.delete")))) return;
+    if (HOST) await hostTrash([viewerRecord.file]);
     await gallery.deleteImage(viewerRecord.id);
     if (currentRecord?.id === viewerRecord.id) {
         currentRecord = null;
@@ -1611,6 +1613,32 @@ async function renderStorage() {
     }));
 }
 
+// ---------- desktop folders ----------
+
+let folderInfo = hostInfo;
+let syncing = null;
+
+function renderFolders() {
+    $("modelsFolder").textContent = t("desktop.modelsFolder", { path: folderInfo.modelsDir });
+    $("galleryFolder").textContent = t("desktop.galleryFolder", { path: folderInfo.galleryDir });
+}
+
+// One sync at a time; the gallery view refreshes when it changed anything.
+function syncGallery() {
+    syncing ??= (async () => {
+        try {
+            folderInfo = await window.sdInfo();
+            renderFolders();
+            if (await hostSyncGallery(gallery, paramsFromFile)) await refreshGallery();
+        } catch (e) {
+            appendLog(3, `gallery folder: ${e.message}`);
+        } finally {
+            syncing = null;
+        }
+    })();
+    return syncing;
+}
+
 // ---------- small UI helpers ----------
 
 function confirmDialog(text, okLabel) {
@@ -1844,6 +1872,10 @@ function translateAll() {
     if (currentView === "help") renderStorage();
     if (currentView === "changelog") renderChangelog();
     renderBranding();
+    if (HOST) {
+        renderFolders();
+        $("termsAcceptedAt").textContent = hostInfo.termsAcceptedAt ? t("desktop.termsAccepted", { at: hostInfo.termsAcceptedAt }) : "";
+    }
 }
 
 $("langToggle").onclick = () => {
@@ -1862,12 +1894,22 @@ showView(location.hash.slice(1));
 if (HOST) {
     $("modelLicense").onclick = () => window.sdOpenModelLicense($("preset").value);
     $("openModels").onclick = () => window.sdOpenFolder("models");
+    $("openGallery").onclick = () => window.sdOpenFolder("gallery");
+    $("chooseModels").hidden = $("chooseGallery").hidden = !hostInfo.canChooseFolders;
+    // A new models folder means a new model list, which the page reads at start.
+    $("chooseModels").onclick = async () => {
+        if (await window.sdChooseFolder("models")) location.reload();
+    };
+    $("chooseGallery").onclick = async () => {
+        if (await window.sdChooseFolder("gallery")) await syncGallery();
+    };
+    // Picks up files added or deleted in the folder while the app was in the background.
+    addEventListener("focus", () => syncGallery());
     // The desktop terms add the model use restrictions that the web page links to instead.
     for (const el of document.querySelectorAll("#view-about .terms")) {
         el.removeAttribute("data-i18n-html");
         el.innerHTML = hostInfo.terms;
     }
-    $("termsAcceptedAt").textContent = hostInfo.termsAcceptedAt ? t("desktop.termsAccepted", { at: hostInfo.termsAcceptedAt }) : "";
 } else {
     initTelemetry($("telemetry"), !optIn);
     if (!telemetryChoiceMade()) {
@@ -1880,6 +1922,7 @@ setRunning(false);
 refreshCached();
 gallery.persistStorage().then((value) => { persisted = value; });
 gallery.savedFolder().then((handle) => {
-    folderHandle = handle;
+    folderHandle = HOST ? null : handle;
     refreshGallery();
+    if (HOST) syncGallery();
 });

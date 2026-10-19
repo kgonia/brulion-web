@@ -69,6 +69,8 @@
                     <button id="modelLicense" type="button" class="secondary" data-i18n="desktop.license">Model license</button>
                     <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
                 </div>
+                <p class="help desktop-only"><span id="modelsFolder"></span>
+                    <button id="chooseModels" type="button" class="link" data-i18n="desktop.change">Change…</button></p>
                 <p class="help desktop-only" data-i18n="desktop.modelsHelp"></p>
                 <div class="buttons">
                     <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
@@ -255,12 +257,15 @@
     </div>
     <div class="toolbar">
         <input id="gallerySearch" type="search" data-i18n-attr="placeholder:gallery.search;aria-label:gallery.search">
-        <button id="pickFolder" type="button" class="secondary" data-i18n="gallery.folder">Also save to a folder…</button>
+        <button id="pickFolder" type="button" class="secondary web-only" data-i18n="gallery.folder">Also save to a folder…</button>
+        <button id="openGallery" type="button" class="secondary desktop-only" data-i18n="desktop.openFolder">Open the folder</button>
+        <button id="chooseGallery" type="button" class="secondary desktop-only" data-i18n="desktop.change">Change…</button>
         <button id="exportZip" type="button" class="secondary" data-i18n="gallery.export">Export all (.zip)</button>
         <label class="btn secondary"><input id="importImages" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><span data-i18n="gallery.import">Import images</span></label>
         <button id="clearGallery" type="button" class="ghost danger" data-i18n="gallery.clear">Delete all</button>
     </div>
     <p id="galleryInfo" class="help"></p>
+    <p id="galleryFolder" class="help desktop-only"></p>
     <div id="galleryGrid" class="gallery-grid"></div>
     <div id="galleryEmpty" class="empty-card paper" hidden>
         <div class="note pencil">

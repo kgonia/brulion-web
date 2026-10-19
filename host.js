@@ -127,7 +127,7 @@ async function handle(msg) {
             if (r.error) throw new Error(r.error);
             // Already watermarked and signed by the host; the page saves the file as it is.
             const png = await (await fetch(`data:image/png;base64,${r.png}`)).blob();
-            return { image: { width: r.width, height: r.height, png }, seed: r.seed, seconds: r.seconds };
+            return { image: { width: r.width, height: r.height, png, file: r.file || undefined }, seed: r.seed, seconds: r.seconds };
         }
         default:
             throw new Error(`unknown message type: ${msg.type}`);
@@ -148,6 +148,41 @@ export async function hostSave(blob, name) {
     await window.sdSaveFile(name, dataUrl.slice(dataUrl.indexOf(",") + 1));
     return true;
 }
+
+const parentOf = (path) => path.slice(0, Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")));
+const samePath = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// The gallery folder holds the lasting copy of every image the host generates; the page's
+// gallery is its index with thumbnails and settings. PNGs put into the folder from outside show
+// up, and entries whose file was deleted there go away. Returns whether anything changed.
+export async function hostSyncGallery(gallery, paramsOf) {
+    const { galleryDir } = await window.sdInfo();
+    const files = await window.sdGalleryFiles();
+    const onDisk = new Set(files.map((f) => f.path.toLowerCase()));
+    const items = await gallery.listImages();
+    const known = new Set(items.flatMap((item) => (item.file ? [item.file.toLowerCase()] : [])));
+    let changed = false;
+    for (const item of items) {
+        if (item.file && samePath(parentOf(item.file), galleryDir) && !onDisk.has(item.file.toLowerCase())) {
+            await gallery.deleteImage(item.id);
+            changed = true;
+        }
+    }
+    for (const { path, created } of files) {
+        if (known.has(path.toLowerCase())) continue;
+        const data = await window.sdReadGalleryFile(path);
+        if (!data) continue;
+        try {
+            const blob = await (await fetch(`data:image/png;base64,${data}`)).blob();
+            await gallery.addImage(blob, (await paramsOf(blob)) ?? {}, created, { file: path });
+            changed = true;
+        } catch {}
+    }
+    return changed;
+}
+
+// Moves the gallery files of deleted entries to the Recycle Bin.
+export const hostTrash = (files) => window.sdTrashGalleryFiles(files.filter(Boolean));
 
 export function hostWorker() {
     const worker = { onmessage: null, onerror: null };

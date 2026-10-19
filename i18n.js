@@ -700,6 +700,12 @@ const DESKTOP = {
         "desktop.openModels": "Open the models folder",
         "desktop.modelsHelp": "Each folder in models next to the program is a model. Models you add yourself come under their own licenses, and following them is up to you.",
         "desktop.termsAccepted": "Accepted on {at}.",
+        "desktop.modelsFolder": "Your models folder: {path}",
+        "desktop.galleryFolder": "Every image is also a PNG file in {path}. Images put there show up here, and deleting here moves the file to the Recycle Bin.",
+        "desktop.change": "Change…",
+        "desktop.openFolder": "Open the folder",
+        "confirm.clearGallery": "Move all {count} images to the Recycle Bin?",
+        "confirm.deleteImage": "Move this image to the Recycle Bin?",
     },
     pl: {
         "model.preset": "Model",
@@ -715,6 +721,12 @@ const DESKTOP = {
         "desktop.openModels": "Otwórz folder z modelami",
         "desktop.modelsHelp": "Każdy folder w models obok programu to jeden model. Modele dodane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie.",
         "desktop.termsAccepted": "Zaakceptowano {at}.",
+        "desktop.modelsFolder": "Twój folder z modelami: {path}",
+        "desktop.galleryFolder": "Każdy obraz jest też plikiem PNG w {path}. Obrazy wrzucone tam pojawią się tutaj, a usunięcie tutaj przenosi plik do Kosza.",
+        "desktop.change": "Zmień…",
+        "desktop.openFolder": "Otwórz folder",
+        "confirm.clearGallery": "Przenieść wszystkie obrazy ({count}) do Kosza?",
+        "confirm.deleteImage": "Przenieść ten obraz do Kosza?",
     },
 };
 let variant = null;
