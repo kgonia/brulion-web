@@ -73,6 +73,8 @@ kbd { font: 11px var(--mono); opacity: .7; margin-left: 6px; }
 [hidden] { display: none !important; }
 /* The desktop app (host.js) hides what only applies in a browser. */
 html.desktop .web-only, html:not(.desktop) .desktop-only { display: none !important; }
+/* Controls aren't text to select in a native app. */
+html.desktop :is(button, .btn, .tabs, summary, label, .card-title, .brand) { user-select: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .help { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
 .lead { margin: 0; max-width: 75ch; color: var(--muted); }

@@ -7,6 +7,37 @@ export const hostInfo = HOST ? await window.sdInfo() : null;
 
 if (HOST) {
     document.documentElement.classList.add("desktop");
+    // The system accent on buttons and links, as native Windows apps use it.
+    if (hostInfo.accent) {
+        const ink = (hex) => {
+            const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "#000000" : "#ffffff";
+        };
+        const vars = (hex) => `--accent: ${hex}; --accent-ink: ${ink(hex)}; --accent-soft: ${hex}22;`;
+        const dark = `color-scheme: dark; ${vars(hostInfo.accent.dark)}`;
+        document.head.append(Object.assign(document.createElement("style"), {
+            textContent: `:root { ${vars(hostInfo.accent.light)} }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${dark} } }
+:root[data-theme="dark"] { ${dark} }`,
+        }));
+    }
+    // The title bar follows the page's theme: its own choice, or the system's.
+    if (window.sdSetDark) {
+        const media = matchMedia("(prefers-color-scheme: dark)");
+        const sync = () => {
+            const theme = document.documentElement.dataset.theme;
+            window.sdSetDark(theme ? theme === "dark" : media.matches);
+        };
+        new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+        media.addEventListener("change", sync);
+        sync();
+    }
+    // The browser's menu (reload, print, inspect) only where a native app has one: text and images.
+    addEventListener("contextmenu", (e) => {
+        if (!e.target.closest?.("input, textarea, img, pre, .prose, #log")) {
+            e.preventDefault();
+        }
+    });
     // Links leave the app: web pages in the browser, bundled license files in their own viewer.
     addEventListener("click", (e) => {
         const link = e.target.closest?.("a[href]");
@@ -101,6 +132,21 @@ async function handle(msg) {
         default:
             throw new Error(`unknown message type: ${msg.type}`);
     }
+}
+
+// Saves through the system Save dialog where the host has one. Returns false to fall back to a
+// download.
+export async function hostSave(blob, name) {
+    if (!window.sdSaveFile || blob.size > 256 * 2 ** 20) {
+        return false;
+    }
+    const dataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+    });
+    await window.sdSaveFile(name, dataUrl.slice(dataUrl.indexOf(",") + 1));
+    return true;
 }
 
 export function hostWorker() {
