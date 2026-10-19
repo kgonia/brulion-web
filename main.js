@@ -1,5 +1,6 @@
-import { deviceInfo, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, getLang, pick, setLang, t } from "./i18n.js";
+import { HOST, hostInfo, hostPresets, hostWorker } from "./host.js";
+import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
+import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
@@ -178,6 +179,15 @@ const PRESETS = {
     },
 };
 
+// The desktop app offers the model folders next to it instead of downloads.
+if (HOST) {
+    for (const key of Object.keys(PRESETS)) delete PRESETS[key];
+    Object.assign(PRESETS, hostPresets());
+    setVariant("desktop");
+    disableTelemetry();
+}
+const DEFAULT_PRESET = HOST ? (PRESETS[hostInfo.last] ? hostInfo.last : Object.keys(PRESETS)[0] ?? "") : "sd-turbo";
+
 const presetName = (key) => pick(PRESETS[key]?.name) ?? key;
 
 function presetSeconds(key) {
@@ -185,7 +195,7 @@ function presetSeconds(key) {
 }
 
 function renderPresetOptions() {
-    const current = $("preset").value || "sd-turbo";
+    const current = $("preset").value || DEFAULT_PRESET;
     $("preset").replaceChildren();
     for (const [key, preset] of Object.entries(PRESETS)) {
         const label = preset.gb ? `${pick(preset.name)} — ${preset.gb} GB` : pick(preset.name);
@@ -215,6 +225,7 @@ function renderPresetMeta() {
     const urls = Object.values(preset.urls);
     $("presetCached").hidden = urls.length === 0 || !urls.every((url) => cachedNames.has(cacheName(url)));
     $("customFiles").open ||= key === "custom";
+    $("modelLicense").hidden = !preset.hasLicense;
     renderModelState();
 }
 
@@ -366,7 +377,7 @@ $("addLora").onclick = () => addLora();
 
 // ---------- worker ----------
 
-const worker = new Worker("./worker.js", { type: "module" });
+const worker = HOST ? hostWorker() : new Worker("./worker.js", { type: "module" });
 const pending = new Map();
 let nextId = 0;
 let modelLoaded = false;
@@ -674,6 +685,10 @@ const TERMS_VERSION = textHash(["about.terms", "terms.agree"].flatMap(allLanguag
 let termsAccepted = false;
 
 async function ensureTermsAccepted() {
+    // The desktop app has its own terms, accepted before this page opens.
+    if (HOST) {
+        return true;
+    }
     try {
         termsAccepted ||= JSON.parse(localStorage.getItem(TERMS_KEY))?.version === TERMS_VERSION;
     } catch {}
@@ -826,7 +841,11 @@ async function runGeneration(params, { telemetry = true } = {}) {
                                   inputMode: params.inputMode, loraCount: loras.length });
     }
     try {
-        const { image, seconds } = await call("generate", { options });
+        const { image, seconds, blocked } = await call("generate", { options });
+        if (blocked) {
+            setStatus(blocked === "prompt" ? "status.blockedPrompt" : "status.blockedImage");
+            return null;
+        }
         if (!image) {
             setStatus(cancelRequested ? "status.cancelled" : "status.genFailed");
             if (telemetry) {
@@ -834,13 +853,14 @@ async function runGeneration(params, { telemetry = true } = {}) {
             }
             return null;
         }
-        // Fails closed: if the filter cannot run, the error below keeps the image hidden.
-        if (preset.contentFilter && !(await imageAllowed(image)).allowed) {
+        // Fails closed: if the filter cannot run, the error below keeps the image hidden. The
+        // desktop host has filtered and marked its PNG already.
+        if (preset.contentFilter && !image.png && !(await imageAllowed(image)).allowed) {
             setStatus("status.blockedImage");
             return null;
         }
-        const brightness = imageStats(image);
-        if (telemetry) {
+        if (telemetry && image.data) {
+            const brightness = imageStats(image);
             // A flat image (all black, white or grey) usually means NaNs on this GPU, so keep its log.
             const flat = brightness.std < 2;
             (flat ? trackFailure : track)("generate_end", { ok: true, flat, seconds, phases: takePhases(), width: image.width,
@@ -915,9 +935,9 @@ async function exportableRecord(record) {
 }
 
 async function saveToGallery(params, image, input) {
-    let png;
+    let png = image.png;
     try {
-        png = await markedPng(image, params, { input });
+        png ??= await markedPng(image, params, { input });
     } catch (e) {
         appendLog(4, `could not mark the image as AI-generated: ${e.message}`);
         setStatus("status.markFailed", { msg: e.message.slice(0, 160) });
@@ -1832,17 +1852,28 @@ $("langToggle").onclick = () => {
 
 $("preset").onchange = () => applyPreset($("preset").value);
 renderPresetOptions();
-applyPreset("sd-turbo");
+applyPreset(DEFAULT_PRESET);
 translateAll();
 setupCoffee();
 showView(location.hash.slice(1));
-initTelemetry($("telemetry"), !optIn);
-if (!telemetryChoiceMade()) {
-    holdTelemetry(true);
-    showDiagnostics();
+if (HOST) {
+    $("modelLicense").onclick = () => window.sdOpenModelLicense($("preset").value);
+    $("openModels").onclick = () => window.sdOpenFolder("models");
+    // The desktop terms add the model use restrictions that the web page links to instead.
+    for (const el of document.querySelectorAll("#view-about .terms")) {
+        el.removeAttribute("data-i18n-html");
+        el.innerHTML = hostInfo.terms;
+    }
+    $("termsAcceptedAt").textContent = hostInfo.termsAcceptedAt ? t("desktop.termsAccepted", { at: hostInfo.termsAcceptedAt }) : "";
+} else {
+    initTelemetry($("telemetry"), !optIn);
+    if (!telemetryChoiceMade()) {
+        holdTelemetry(true);
+        showDiagnostics();
+    }
+    checkSupport();
 }
 setRunning(false);
-checkSupport();
 refreshCached();
 gallery.persistStorage().then((value) => { persisted = value; });
 gallery.savedFolder().then((handle) => {

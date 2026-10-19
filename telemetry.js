@@ -43,6 +43,13 @@ function flush(useBeacon = false) {
         .catch(() => { endpoint = null; });
 }
 
+// The desktop app sends nothing.
+export function disableTelemetry() {
+    enabled = false;
+    endpoint = null;
+    queue = [];
+}
+
 // defaultOn applies until the visitor makes a choice.
 export function initTelemetry(checkbox, defaultOn = true) {
     enabled = defaultOn;
