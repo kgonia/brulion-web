@@ -166,6 +166,56 @@ export const CATALOG = {
             "Hyper-SDXL-8steps-CFG-lora.safetensors": [787359648, "55b51334c85061afff5eff7c550b61963c8b8607a5868bbe4f26db49374719b1"],
         },
     },
+    // The same two anime models with their Hyper-SDXL LoRA merged in, as Q8_0 GGUFs we publish
+    // (huggingface.co/SearchingMan): about half the download, no LoRA to apply at load. Tested on the
+    // desktop only so far.
+    "animagine-hyper4-gguf": {
+        name: "Animagine XL 4.0",
+        gb: 4.2,
+        note: {
+            en: "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA merged in. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            pl: "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z wbudowaną 4-krokową LoRA Hyper-SDXL od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania.",
+        },
+        urls: {
+            model: `${HF}/SearchingMan/animagine-xl-4.0-opt-hyper4-GGUF/resolve/main/animagine-xl-4.0-opt-hyper4-Q8_0.gguf`,
+            vae: `${HF}/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "1girl, solo, silver hair, school uniform, cherry blossoms, smile, masterpiece, best quality", width: 1024,
+               height: 1024, steps: 4, cfg: 1, sampleMethod: "ddim_trailing", vaeTileSize: 512, inputMode: "init" },
+        folder: "Animagine XL 4.0",
+        platforms: ["desktop"],
+        licenses: ["creativeml-openrail-pp-m.md", "hyper-sd.md"],
+        notice: "CreativeML Open RAIL++-M: the use restrictions in Attachment A of the license apply (see About). Modified by Brulion: the Hyper-SDXL 4-step LoRA (ByteDance) merged into Animagine XL 4.0, 8-bit weights.",
+        files: {
+            "animagine-xl-4.0-opt-hyper4-Q8_0.gguf": [4180186912, "61fa89fdb7492ce58b574e3023bacfbf3bb791efb111e6adcdf91ecddd91f92e"],
+            "sdxl_vae.safetensors": [334641162, "235745af8d86bf4a4c1b5b4f529868b37019a10f7c0b2e79ad0abca3a22bc6e1"],
+        },
+    },
+    "illustrious-hyper8cfg-gguf": {
+        name: "Illustrious XL",
+        gb: 4.2,
+        note: {
+            en: "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA merged in. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            pl: "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z wbudowaną 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania.",
+        },
+        urls: {
+            model: `${HF}/SearchingMan/illustrious-xl-v1.0-hyper8cfg-GGUF/resolve/main/illustrious-xl-v1.0-hyper8cfg-Q8_0.gguf`,
+            vae: `${HF}/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors`,
+        },
+        load: { prediction: "", flashAttn: true },
+        gen: { prompt: "masterpiece, best quality, 1girl, solo, witch hat, long black hair, night, full moon, magic circle, glowing",
+               negativePrompt: "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts", width: 1024,
+               height: 1024, steps: 8, cfg: 5, sampleMethod: "ddim_trailing", vaeTileSize: 512, inputMode: "init" },
+        folder: "Illustrious XL",
+        platforms: ["desktop"],
+        licenses: ["creativeml-openrail-pp-m.md", "hyper-sd.md"],
+        notice: "CreativeML Open RAIL++-M: the use restrictions in Attachment A of the license apply (see About). Modified by Brulion: the Hyper-SDXL 8-step CFG LoRA (ByteDance) merged into Illustrious XL v1.0 (OnomaAI), 8-bit weights.",
+        files: {
+            "illustrious-xl-v1.0-hyper8cfg-Q8_0.gguf": [4180186912, "acb099be3aa050546451c42db538b53f04eba0711dcfcee065a8ffe5f4bec869"],
+            "sdxl_vae.safetensors": [334641162, "235745af8d86bf4a4c1b5b4f529868b37019a10f7c0b2e79ad0abca3a22bc6e1"],
+        },
+    },
     "sd-turbo": {
         name: "SD-Turbo",
         gb: 1.9,

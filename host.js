@@ -55,13 +55,15 @@ if (HOST) {
     });
 }
 
-let catalog = {};
+// The catalog models offered for download, by the folder they install into. A folder name can
+// be shared with a model for another platform (the web's Animagine is the official file plus a
+// LoRA, the desktop's a merged GGUF), so the load looks the model up here.
+const installable = {};
 
 // The model folders as presets, then the catalog's models tested on the desktop that are not
 // installed yet, under the folder name they will get. Each "URL" names the folder, so the page's
 // load key and status text work unchanged.
 export function hostPresets(models) {
-    catalog = models;
     const presets = Object.fromEntries(hostInfo.models.map((model) => [model.key, {
         name: model.name,
         note: [model.notice, model.contentFilter ? "A content filter checks every prompt and image, as this model's license requires." : ""]
@@ -77,6 +79,7 @@ export function hostPresets(models) {
     }
     for (const model of Object.values(models)) {
         if (!model.platforms.includes("desktop") || presets[model.folder]) continue;
+        installable[model.folder] = model;
         presets[model.folder] = {
             name: model.name,
             gb: model.gb,
@@ -171,9 +174,7 @@ async function handle(msg) {
         case "load": {
             const source = msg.sources.model;
             if (source.startsWith("desktop-install:")) {
-                const folder = source.slice("desktop-install:".length);
-                const model = Object.values(catalog).find((m) => m.folder === folder);
-                const installed = await window.sdInstall(installSpec(model));
+                const installed = await window.sdInstall(installSpec(installable[source.slice("desktop-install:".length)]));
                 if (installed.error) throw new Error(installed.error);
             }
             const { ok, seconds, error } = await window.sdLoad(source.replace(/^desktop(-install)?:/, ""));
