@@ -1,4 +1,4 @@
-import { HOST, hostInfo, hostPresets, hostWorker } from "./host.js";
+import { HOST, hostInfo, hostPresets, hostSave, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
 import { CHANGELOG } from "./changelog.js";
@@ -1030,7 +1030,10 @@ $("prompt").addEventListener("keydown", (e) => {
     }
 });
 
-function downloadBlob(blob, name) {
+async function downloadBlob(blob, name) {
+    if (await hostSave(blob, name)) {
+        return;
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name;
