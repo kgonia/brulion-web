@@ -683,6 +683,47 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
     },
 };
 
+// Text that differs in the desktop app (examples/desktop), which shows this page with the model
+// folders next to it instead of downloads. Keys missing here fall back to STRINGS.
+const DESKTOP = {
+    en: {
+        "model.preset": "Model",
+        "model.notLoaded": "Generate loads the model on first use, or press Load model to do it now.",
+        "stage.aiNote": "Images are AI-generated. Every saved file carries AI-generated metadata, an invisible watermark and signed Content Credentials.",
+        "gallery.lead": "Every image you make is kept in the app on this computer, with its prompt and settings. Downloaded PNGs carry the settings too: drop one back on the window to reuse them.",
+        "gallery.info": "{count} images · {size} MB",
+        "gallery.persisted": "Stored in your user profile.",
+        "gallery.notPersisted": "Stored in your user profile.",
+        "about.lead": "Image generation on your own graphics card.",
+        "about.models": "Each model comes under its own license, which you accept by using it:",
+        "desktop.license": "Model license",
+        "desktop.openModels": "Open the models folder",
+        "desktop.modelsHelp": "Each folder in models next to the program is a model. Models you add yourself come under their own licenses, and following them is up to you.",
+        "desktop.termsAccepted": "Accepted on {at}.",
+    },
+    pl: {
+        "model.preset": "Model",
+        "model.notLoaded": "„Generuj” wczyta model przy pierwszym użyciu. Możesz też od razu nacisnąć „Wczytaj model”.",
+        "stage.aiNote": "Obrazy są generowane przez AI. Każdy zapisany plik ma metadane AI, niewidoczny znak wodny i podpisane Content Credentials.",
+        "gallery.lead": "Każdy obraz zostaje w aplikacji na tym komputerze, razem z promptem i ustawieniami. Pobrane pliki PNG też zawierają ustawienia: upuść taki plik z powrotem na okno, żeby ich użyć.",
+        "gallery.info": "{count} obrazów · {size} MB",
+        "gallery.persisted": "Zapisane w Twoim profilu użytkownika.",
+        "gallery.notPersisted": "Zapisane w Twoim profilu użytkownika.",
+        "about.lead": "Generowanie obrazów na Twojej karcie graficznej.",
+        "about.models": "Każdy model ma własną licencję, którą akceptujesz, używając go:",
+        "desktop.license": "Licencja modelu",
+        "desktop.openModels": "Otwórz folder z modelami",
+        "desktop.modelsHelp": "Każdy folder w models obok programu to jeden model. Modele dodane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie.",
+        "desktop.termsAccepted": "Zaakceptowano {at}.",
+    },
+};
+let variant = null;
+
+// "desktop" switches to the DESKTOP text.
+export function setVariant(value) {
+    variant = value === "desktop" ? DESKTOP : null;
+}
+
 const STORAGE_KEY = "sd-web.lang";
 let lang = "en";
 try {
@@ -698,7 +739,7 @@ export const getLang = () => lang;
 export const allLanguages = (key) => Object.values(STRINGS).map((strings) => strings[key] ?? "");
 
 export function t(key, vars = {}) {
-    const text = STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+    const text = variant?.[lang]?.[key] ?? variant?.en[key] ?? STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
     return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
 }
 

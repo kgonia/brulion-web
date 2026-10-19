@@ -13,16 +13,16 @@
     <nav class="tabs" aria-label="Sections">
         <a href="#create" data-view="create" data-i18n="nav.create">Create</a>
         <a href="#gallery" data-view="gallery"><span data-i18n="nav.gallery">Gallery</span> <span id="galleryCount" class="count"></span></a>
-        <a href="#benchmarks" data-view="benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
-        <a href="#apps" data-view="apps" data-i18n="nav.apps">Desktop &amp; Android</a>
-        <a href="#help" data-view="help" data-i18n="nav.help">Help</a>
+        <a class="web-only" href="#benchmarks" data-view="benchmarks" data-i18n="nav.benchmarks">Benchmarks</a>
+        <a class="web-only" href="#apps" data-view="apps" data-i18n="nav.apps">Desktop &amp; Android</a>
+        <a class="web-only" href="#help" data-view="help" data-i18n="nav.help">Help</a>
         <a href="#about" data-view="about" data-i18n="nav.about">About</a>
     </nav>
     <div class="top-actions">
-        <span id="gpuChip" class="chip" hidden></span>
+        <span id="gpuChip" class="chip web-only" hidden></span>
         <button id="langToggle" class="ghost" type="button" title="Language / Język">PL</button>
         <button id="themeToggle" class="ghost icon" type="button" data-i18n-attr="title:theme.toggle" title="Theme">◐</button>
-        <a id="coffeeTop" class="btn coffee" href="#support"><span aria-hidden="true">☕</span> <span data-i18n="support.coffee">Buy me a coffee</span></a>
+        <a id="coffeeTop" class="btn coffee web-only" href="#support"><span aria-hidden="true">☕</span> <span data-i18n="support.coffee">Buy me a coffee</span></a>
     </div>
 </header>
 
@@ -31,7 +31,7 @@
 <main>
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
-    <details id="setupPanel" class="setup-panel card">
+    <details id="setupPanel" class="setup-panel card web-only">
         <summary>
             <span class="setup-title" data-i18n="setup.title">Before you start: browser and graphics card setup</span>
             <span id="setupGpu" class="chip" hidden></span>
@@ -60,11 +60,16 @@
                     <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">downloaded</span>
                 </div>
                 <p id="presetNote" class="help"></p>
-                <details id="customFiles" class="sub-details">
+                <details id="customFiles" class="sub-details web-only">
                     <summary data-i18n="model.files">Model files (custom file or URL)</summary>
                     <p class="help" data-i18n="model.filesHelp">Pick a file or enter a URL for each part. Use either a single-file checkpoint, or a diffusion model with its text encoder and VAE. Files are copied into browser storage once and reused on later visits.</p>
                     <div id="components"></div>
                 </details>
+                <div class="buttons desktop-only">
+                    <button id="modelLicense" type="button" class="secondary" data-i18n="desktop.license">Model license</button>
+                    <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
+                </div>
+                <p class="help desktop-only" data-i18n="desktop.modelsHelp"></p>
                 <div class="buttons">
                     <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
                 </div>
@@ -87,7 +92,7 @@
                     </label>
                     <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
                 </div>
-                <div class="diag-row">
+                <div class="diag-row web-only">
                     <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
                     <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
                 </div>
@@ -142,7 +147,7 @@
                 </div>
             </details>
 
-            <details class="card">
+            <details class="card web-only">
                 <summary class="card-title"><span data-i18n="lora.title">LoRA</span> <span id="loraCount" class="count"></span></summary>
                 <p class="help" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
                 <div id="loras"></div>
@@ -163,14 +168,14 @@
                         <option>sgm_uniform</option><option>simple</option>
                     </select></label>
                     <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
-                    <label><span data-i18n="adv.prediction">Prediction</span><select id="prediction">
+                    <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction">
                         <option value="" data-i18n="adv.auto">auto-detect</option>
                         <option>eps</option><option>v</option>
                     </select></label>
-                    <label><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
+                    <label class="web-only"><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
                 </div>
-                <label class="check-field"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
-                <label class="check-field" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
+                <label class="check-field web-only"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
+                <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
             </details>
         </div>
 
@@ -207,7 +212,7 @@
         </div>
 
         <aside class="rail">
-            <a id="coffeeNote" class="note red tilt-r coffee-note" href="#apps">
+            <a id="coffeeNote" class="note red tilt-r coffee-note web-only" href="#apps">
                 <svg class="ink coffee-arrow" width="22" height="96" viewBox="0 0 22 96" aria-hidden="true">
                     <path d="M3 92 C 15 76, 16 44, 11 6"/><path d="M4 15 L11 6 L19 15"/>
                 </svg>
@@ -218,7 +223,7 @@
                 <span class="mark m-blue" data-i18n="notes.local">Everything happens locally</span>
                 <span class="sub" data-i18n="notes.localSub">Your prompts and images never leave your computer.</span>
             </div>
-            <div class="postit">
+            <div class="postit web-only">
                 <h2 data-i18n="notes.howTitle">How does it work?</h2>
                 <ol>
                     <li data-i18n="notes.how1">Pick a model</li>
@@ -227,11 +232,11 @@
                     <li data-i18n="notes.how4">It lands in your gallery</li>
                 </ol>
             </div>
-            <div class="note red tilt-r">
+            <div class="note red tilt-r web-only">
                 <span class="mark m-green" data-i18n="notes.firstRun">The first run takes a while</span>
                 <span class="sub" data-i18n="notes.firstRunSub">The model downloads and shaders compile. Later starts are much faster.</span>
             </div>
-            <aside class="promo-slot" data-slot="rail" aria-label="Sponsored"></aside>
+            <aside class="promo-slot web-only" data-slot="rail" aria-label="Sponsored"></aside>
         </aside>
     </div>
 </section>
@@ -243,7 +248,7 @@
             <h1 data-i18n="gallery.title">Gallery</h1>
             <p class="lead" data-i18n="gallery.lead">Every image you make is kept in this browser, on this device, with its prompt and settings. Downloaded PNGs carry the settings too: drop one back on the page to reuse them.</p>
         </div>
-        <div class="note blue tilt-r hide-sm">
+        <div class="note blue tilt-r hide-sm web-only">
             <span class="mark m-yellow" data-i18n="notes.galleryLocal">Stored only here</span>
             <span class="sub" data-i18n="notes.galleryLocalSub">Clearing site data deletes it, so export what you want to keep.</span>
         </div>
@@ -263,7 +268,7 @@
             <span class="sub" data-i18n="gallery.emptySub">Generate an image and it will show up here.</span>
         </div>
     </div>
-    <aside class="promo-slot wide" data-slot="gallery" aria-label="Sponsored"></aside>
+    <aside class="promo-slot wide web-only" data-slot="gallery" aria-label="Sponsored"></aside>
 </section>
 
 <!-- ================= Benchmarks ================= -->
@@ -407,6 +412,7 @@
             <p class="help"><a href="model-licenses/NOTICE.txt" target="_blank" rel="noopener" data-i18n="about.modelNotices">All model notices as a text file</a></p>
             <h3 data-i18n="about.termsTitle">Terms of use</h3>
             <div class="terms" data-i18n-html="about.terms"></div>
+            <p id="termsAcceptedAt" class="help desktop-only"></p>
         </section>
         <section class="card">
             <h2 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h2>
@@ -450,10 +456,10 @@
     <span data-i18n="footer.stability">Powered by Stability AI</span>
     <span aria-hidden="true">·</span>
     <a href="#about" data-i18n="footer.licenses">About and licenses</a>
-    <span aria-hidden="true">·</span>
-    <a href="#changelog" data-i18n="footer.changelog">What's new</a>
-    <span aria-hidden="true">·</span>
-    <a href="#verify" data-i18n="footer.verify">Check an image</a>
+    <span class="web-only" aria-hidden="true">·</span>
+    <a class="web-only" href="#changelog" data-i18n="footer.changelog">What's new</a>
+    <span class="web-only" aria-hidden="true">·</span>
+    <a class="web-only" href="#verify" data-i18n="footer.verify">Check an image</a>
 </footer>
 
 <dialog id="viewer" class="viewer">

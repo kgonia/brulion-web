@@ -20,14 +20,12 @@ target_link_options(${TARGET} PRIVATE
     -sEXPORTED_RUNTIME_METHODS=FS
 )
 
-set(SD_WEB_ASSETS index.html styles.css main.js worker.js telemetry.js storage.js gallery.js i18n.js benchmarks.js config.js changelog.js provenance.js safety.js)
-foreach(asset ${SD_WEB_ASSETS})
+include(${CMAKE_CURRENT_SOURCE_DIR}/ui-files.cmake)
+foreach(asset ${SD_WEB_UI_FILES} worker.js)
     configure_file(${asset} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${asset} COPYONLY)
 endforeach()
 
-# License copies and notices for the models the presets download, linked from the About page.
-set(SD_WEB_MODEL_LICENSES NOTICE.txt apache-2.0.txt creativeml-openrail-pp-m.md hyper-sd.md krea-2-community-license.pdf
-    stability-ai-community-license.md)
+# License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})
     configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)
 endforeach()

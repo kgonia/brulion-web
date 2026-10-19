@@ -1,0 +1,121 @@
+// The desktop app (examples/desktop) shows this page in a native webview and binds sd* functions
+// to its in-process engine. hostWorker() then stands in for worker.js: the same messages, but
+// the model folders replace downloads, and the host filters and marks images natively.
+export const HOST = typeof window.sdInfo === "function";
+
+export const hostInfo = HOST ? await window.sdInfo() : null;
+
+if (HOST) {
+    document.documentElement.classList.add("desktop");
+    // Links leave the app: web pages in the browser, bundled license files in their own viewer.
+    addEventListener("click", (e) => {
+        const link = e.target.closest?.("a[href]");
+        if (!link || (link.target !== "_blank" && !/^https?:/.test(link.getAttribute("href")))) {
+            return;
+        }
+        e.preventDefault();
+        const url = new URL(link.href);
+        if (url.origin === location.origin) {
+            window.sdOpenUiFile(decodeURIComponent(url.pathname.slice(1)));
+        } else if (url.protocol === "https:") {
+            window.sdOpenUrl(url.href);
+        }
+    });
+}
+
+// The model folders as presets. Each "URL" names its folder, so the page's load key and
+// status text work unchanged.
+export function hostPresets() {
+    return Object.fromEntries(hostInfo.models.map((model) => [model.key, {
+        name: model.name,
+        note: [model.notice, model.contentFilter ? "A content filter checks every prompt and image, as this model's license requires." : ""]
+            .filter(Boolean).join(" "),
+        urls: { model: `desktop:${model.key}` },
+        load: {},
+        gen: model.defaults,
+        contentFilter: model.contentFilter,
+        hasLicense: model.hasLicense,
+    }]));
+}
+
+async function pngDataUrl({ width, height, channel, data }) {
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0, j = 0; i < width * height; i++, j += channel) {
+        rgba[i * 4] = data[j];
+        rgba[i * 4 + 1] = data[j + 1];
+        rgba[i * 4 + 2] = data[j + 2];
+        rgba[i * 4 + 3] = channel === 4 ? data[j + 3] : 255;
+    }
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext("2d").putImageData(new ImageData(rgba, width, height), 0, 0);
+    const blob = await canvas.convertToBlob({ type: "image/png" });
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+    });
+}
+
+// The page's generate options as an sd-server img_gen request.
+async function imgGenRequest(o) {
+    const request = {
+        prompt: o.prompt,
+        negative_prompt: o.negativePrompt,
+        width: o.width,
+        height: o.height,
+        seed: o.seed,
+        strength: o.strength,
+        sample_params: { sample_steps: o.steps, guidance: { txt_cfg: o.cfg } },
+    };
+    if (o.sampleMethod) request.sample_params.sample_method = o.sampleMethod;
+    if (o.scheduler) request.sample_params.scheduler = o.scheduler;
+    if (o.extraSampleArgs) request.sample_params.extra_sample_args = o.extraSampleArgs;
+    if (o.vaeTileSize > 0) {
+        request.vae_tiling_params = { enabled: true, tile_size_w: o.vaeTileSize, tile_size_h: o.vaeTileSize };
+    }
+    if (o.initImage) request.init_image = await pngDataUrl(o.initImage);
+    if (o.refImages?.length) request.ref_images = await Promise.all(o.refImages.map(pngDataUrl));
+    return request;
+}
+
+let cancelled = false;
+
+async function handle(msg) {
+    switch (msg.type) {
+        case "load": {
+            const { ok, seconds, error } = await window.sdLoad(msg.sources.model.replace(/^desktop:/, ""));
+            if (error) throw new Error(error);
+            return { ok, seconds };
+        }
+        case "generate": {
+            cancelled = false;
+            const r = await window.sdGenerate(await imgGenRequest(msg.options));
+            if (r.blocked) return { image: null, blocked: r.blocked, seconds: r.seconds };
+            // Like the worker, a cancelled generation is no image rather than an error.
+            if (r.error && cancelled) return { image: null, seconds: r.seconds };
+            if (r.error) throw new Error(r.error);
+            // Already watermarked and signed by the host; the page saves the file as it is.
+            const png = await (await fetch(`data:image/png;base64,${r.png}`)).blob();
+            return { image: { width: r.width, height: r.height, png }, seed: r.seed, seconds: r.seconds };
+        }
+        default:
+            throw new Error(`unknown message type: ${msg.type}`);
+    }
+}
+
+export function hostWorker() {
+    const worker = { onmessage: null, onerror: null };
+    const emit = (data) => worker.onmessage?.({ data });
+    // The host calls this with engine log lines and progress.
+    window.brulionEvent = emit;
+    worker.postMessage = (msg) => {
+        if (msg.type === "cancel") {
+            cancelled = true;
+            window.sdCancel();
+            return;
+        }
+        handle(msg).then((result) => emit({ type: "result", id: msg.id, result }),
+                         (e) => emit({ type: "result", id: msg.id, error: String(e?.message ?? e) }));
+    };
+    return worker;
+}

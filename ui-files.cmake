@@ -1,0 +1,7 @@
+# The page's files, shared by the web build and the desktop app (examples/desktop), which shows the
+# same page in a native window. worker.js is web-only: the desktop app runs the engine itself.
+set(SD_WEB_UI_FILES index.html styles.css main.js host.js telemetry.js storage.js gallery.js i18n.js benchmarks.js
+    config.js changelog.js provenance.js safety.js)
+# License copies and notices for the preset models, linked from the About page.
+set(SD_WEB_MODEL_LICENSES NOTICE.txt apache-2.0.txt creativeml-openrail-pp-m.md hyper-sd.md krea-2-community-license.pdf
+    stability-ai-community-license.md)
