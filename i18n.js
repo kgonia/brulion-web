@@ -688,7 +688,7 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
 const DESKTOP = {
     en: {
         "model.preset": "Model",
-        "model.notLoaded": "Generate loads the model on first use, or press Load model to do it now.",
+        "model.notLoaded": "Generate loads the model on first use, downloading it into your models folder if it is not there yet, or press Load model to do it now.",
         "stage.aiNote": "Images are AI-generated. Every saved file carries AI-generated metadata, an invisible watermark and signed Content Credentials.",
         "gallery.lead": "Every image you make is kept in the app on this computer, with its prompt and settings. Downloaded PNGs carry the settings too: drop one back on the window to reuse them.",
         "gallery.info": "{count} images · {size} MB",
@@ -709,7 +709,7 @@ const DESKTOP = {
     },
     pl: {
         "model.preset": "Model",
-        "model.notLoaded": "„Generuj” wczyta model przy pierwszym użyciu. Możesz też od razu nacisnąć „Wczytaj model”.",
+        "model.notLoaded": "„Generuj” wczyta model przy pierwszym użyciu, a jeśli nie ma go jeszcze w Twoim folderze z modelami, najpierw go tam pobierze. Możesz też od razu nacisnąć „Wczytaj model”.",
         "stage.aiNote": "Obrazy są generowane przez AI. Każdy zapisany plik ma metadane AI, niewidoczny znak wodny i podpisane Content Credentials.",
         "gallery.lead": "Każdy obraz zostaje w aplikacji na tym komputerze, razem z promptem i ustawieniami. Pobrane pliki PNG też zawierają ustawienia: upuść taki plik z powrotem na okno, żeby ich użyć.",
         "gallery.info": "{count} obrazów · {size} MB",

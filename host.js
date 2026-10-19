@@ -1,6 +1,7 @@
 // The desktop app (examples/desktop) shows this page in a native webview and binds sd* functions
 // to its in-process engine. hostWorker() then stands in for worker.js: the same messages, but
-// the model folders replace downloads, and the host filters and marks images natively.
+// the models are folders the host loads (and downloads from the catalog into its models folder),
+// and the host filters and marks images natively.
 export const HOST = typeof window.sdInfo === "function";
 
 export const hostInfo = HOST ? await window.sdInfo() : null;
@@ -54,10 +55,14 @@ if (HOST) {
     });
 }
 
-// The model folders as presets. Each "URL" names its folder, so the page's load key and
-// status text work unchanged.
-export function hostPresets() {
-    return Object.fromEntries(hostInfo.models.map((model) => [model.key, {
+let catalog = {};
+
+// The model folders as presets, then the catalog's models tested on the desktop that are not
+// installed yet, under the folder name they will get. Each "URL" names the folder, so the page's
+// load key and status text work unchanged.
+export function hostPresets(models) {
+    catalog = models;
+    const presets = Object.fromEntries(hostInfo.models.map((model) => [model.key, {
         name: model.name,
         note: [model.notice, model.contentFilter ? "A content filter checks every prompt and image, as this model's license requires." : ""]
             .filter(Boolean).join(" "),
@@ -67,6 +72,56 @@ export function hostPresets() {
         contentFilter: model.contentFilter,
         hasLicense: model.hasLicense,
     }]));
+    if (!hostInfo.canDownload) {
+        return presets;
+    }
+    for (const model of Object.values(models)) {
+        if (!model.platforms.includes("desktop") || presets[model.folder]) continue;
+        presets[model.folder] = {
+            name: model.name,
+            gb: model.gb,
+            note: model.note,
+            urls: { model: `desktop-install:${model.folder}` },
+            load: {},
+            // The browser tiles the VAE for its memory limits; the installed model.args do not.
+            gen: { ...model.gen, vaeTileSize: 0 },
+            contentFilter: model.contentFilter,
+        };
+    }
+    return presets;
+}
+
+const MODEL_FLAGS = { model: "--model", diffusionModel: "--diffusion-model", llm: "--llm", vae: "--vae", taesd: "--taesd" };
+const fileName = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
+
+// What the host needs to install a catalog model as a model folder: the files to download with
+// their sizes and hashes, and the model.args lines that give the same settings as the preset.
+export function installSpec(model) {
+    const args = [];
+    for (const [key, url] of Object.entries(model.urls)) {
+        args.push(MODEL_FLAGS[key], fileName(url));
+    }
+    if (model.load.flashAttn) args.push("--diffusion-fa");
+    if (model.load.prediction) args.push("--prediction", model.load.prediction);
+    const gen = model.gen;
+    args.push("--steps", String(gen.steps), "--cfg-scale", String(gen.cfg));
+    if (gen.sampleMethod) args.push("--sampling-method", gen.sampleMethod);
+    if (gen.scheduler) args.push("--scheduler", gen.scheduler);
+    if (gen.negativePrompt) args.push("--negative-prompt", gen.negativePrompt);
+    if (gen.width !== 512 || gen.height !== 512) args.push("-W", String(gen.width), "-H", String(gen.height));
+    for (const { url, multiplier } of model.loras ?? []) args.push(`<lora:${fileName(url)}:${multiplier}>`);
+    if (model.contentFilter) args.push("content_filter");
+    const urls = [...Object.values(model.urls), ...(model.loras ?? []).map((lora) => lora.url)];
+    return {
+        folder: model.folder,
+        args,
+        licenses: model.licenses,
+        notice: model.notice ?? "",
+        files: urls.map((url) => {
+            const [size, sha256] = model.files[fileName(url)];
+            return { url, name: fileName(url), size, sha256 };
+        }),
+    };
 }
 
 async function pngDataUrl({ width, height, channel, data }) {
@@ -114,7 +169,14 @@ let cancelled = false;
 async function handle(msg) {
     switch (msg.type) {
         case "load": {
-            const { ok, seconds, error } = await window.sdLoad(msg.sources.model.replace(/^desktop:/, ""));
+            const source = msg.sources.model;
+            if (source.startsWith("desktop-install:")) {
+                const folder = source.slice("desktop-install:".length);
+                const model = Object.values(catalog).find((m) => m.folder === folder);
+                const installed = await window.sdInstall(installSpec(model));
+                if (installed.error) throw new Error(installed.error);
+            }
+            const { ok, seconds, error } = await window.sdLoad(source.replace(/^desktop(-install)?:/, ""));
             if (error) throw new Error(error);
             return { ok, seconds };
         }
