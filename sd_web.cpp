@@ -193,14 +193,13 @@ namespace {
         params.loras      = loras.data();
         params.lora_count = static_cast<uint32_t>(loras.size());
 
-        sd_image_t* images = nullptr;
-        int num_images     = 0;
-        if (!generate_image(g_ctx, &params, &images, &num_images) || num_images < 1 || images[0].data == nullptr) {
-            free_sd_images(images, num_images);
+        sd_image_generation_result_t* generated = nullptr;
+        if (!generate_image(g_ctx, &params, &generated) || generated->count < 1 || generated->items[0].image.data == nullptr) {
+            free_sd_image_generation_result(generated);
             return val::null();
         }
 
-        const sd_image_t& image = images[0];
+        const sd_image_t& image = generated->items[0].image;
         const size_t size       = (size_t)image.width * image.height * image.channel;
         // slice() copies out of wasm memory without handing JS a size_t, which is a
         // BigInt under -sMEMORY64.
@@ -211,7 +210,7 @@ namespace {
         result.set("height", image.height);
         result.set("channel", image.channel);
         result.set("data", data);
-        free_sd_images(images, num_images);
+        free_sd_image_generation_result(generated);
         return result;
     }
 
