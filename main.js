@@ -1,4 +1,4 @@
-import { HOST, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
+import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
@@ -217,16 +217,34 @@ function imagePixels(bitmap, width, height, crop) {
 
 // ---------- LoRA ----------
 
-function addLora(url = "", multiplier = 1) {
+const pathName = (path) => path.slice(Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1);
+
+// The desktop app passes the path of a file on disk; the browser reads a picked file or a URL.
+function addLora(url = "", multiplier = 1, path = "") {
     const row = document.createElement("div");
     row.className = "lora";
-    row.innerHTML = `<label class="source"><span>${t("lora.file")}</span><input type="file"></label>` +
-        `<input class="url" type="text" placeholder="${t("model.orUrl")}">` +
+    row.innerHTML = (hostChooseLora
+        ? `<button type="button" class="secondary source"><span>${t("lora.choose")}</span></button>`
+        : `<label class="source"><span>${t("lora.file")}</span><input type="file"></label>` +
+          `<input class="url" type="text" placeholder="${t("model.orUrl")}">`) +
         `<input class="multiplier" type="number" step="0.1" title="${t("lora.weight")}" aria-label="${t("lora.weight")}">` +
-        `<button type="button" class="ghost">${t("lora.remove")}</button>`;
-    row.querySelector(".url").value = url;
+        `<button type="button" class="ghost remove">${t("lora.remove")}</button>`;
+    const setPath = (chosen) => {
+        row.dataset.path = chosen;
+        row.querySelector(".source span").textContent = pathName(chosen);
+        row.querySelector(".source").title = chosen;
+    };
+    if (hostChooseLora) {
+        row.querySelector(".source").onclick = async () => {
+            const chosen = await hostChooseLora();
+            if (chosen) setPath(chosen);
+        };
+        if (path) setPath(path);
+    } else {
+        row.querySelector(".url").value = url;
+    }
     row.querySelector(".multiplier").value = multiplier;
-    row.querySelector("button").onclick = () => { row.remove(); renderLoraCount(); };
+    row.querySelector(".remove").onclick = () => { row.remove(); renderLoraCount(); };
     $("loras").append(row);
     renderLoraCount();
 }
@@ -237,12 +255,16 @@ function renderLoraCount() {
 
 function loraSources() {
     return [...$("loras").children].flatMap((row) => {
-        const source = row.querySelector("input[type=file]").files[0] ?? row.querySelector(".url").value.trim();
+        const source = hostChooseLora
+            ? row.dataset.path
+            : row.querySelector("input[type=file]").files[0] ?? row.querySelector(".url").value.trim();
         return source ? [{ source, multiplier: Number(row.querySelector(".multiplier").value) }] : [];
     });
 }
 
 $("addLora").onclick = () => addLora();
+// A desktop host without a file picker has no way to pass a LoRA.
+if (HOST && !hostChooseLora) $("loras").closest("details").hidden = true;
 
 // ---------- worker ----------
 
@@ -662,11 +684,9 @@ function generationParams() {
         inputMode: inputImage ? $("inputMode").value : "",
         preset,
         presetName: loadedName || presetName(preset),
-        loras: loraSources().map(({ source, multiplier }) => ({
-            name: source.name ?? cacheName(source),
-            url: typeof source === "string" ? source : undefined,
-            multiplier,
-        })),
+        loras: loraSources().map(({ source, multiplier }) => (hostChooseLora
+            ? { name: pathName(source), path: source, multiplier }
+            : { name: source.name ?? cacheName(source), url: typeof source === "string" ? source : undefined, multiplier })),
     };
 }
 
@@ -981,9 +1001,9 @@ function applyParams(p) {
     set("vaeTileSize", p.vaeTileSize);
     set("strength", p.strength);
     if (p.inputMode) set("inputMode", p.inputMode);
-    if (p.loras?.length && p.loras.every((l) => l.url)) {
+    if (p.loras?.length && p.loras.every((l) => (hostChooseLora ? l.path : l.url))) {
         $("loras").replaceChildren();
-        for (const { url, multiplier } of p.loras) addLora(url, multiplier);
+        for (const { url, path, multiplier } of p.loras) addLora(url, multiplier, path);
     }
     if (p.seed !== undefined) $("randomSeed").checked = false;
     baseArea = Number($("width").value) * Number($("height").value);
@@ -1726,10 +1746,11 @@ function translateAll() {
     renderPresetOptions();
     renderPresetMeta();
     for (const row of $("loras").children) {
-        row.querySelector(".source span").textContent = t("lora.file");
-        row.querySelector(".url").placeholder = t("model.orUrl");
+        if (!row.dataset.path) row.querySelector(".source span").textContent = t(hostChooseLora ? "lora.choose" : "lora.file");
+        const url = row.querySelector(".url");
+        if (url) url.placeholder = t("model.orUrl");
         row.querySelector(".multiplier").title = t("lora.weight");
-        row.querySelector("button").textContent = t("lora.remove");
+        row.querySelector(".remove").textContent = t("lora.remove");
     }
     renderStatus();
     renderSupport();
