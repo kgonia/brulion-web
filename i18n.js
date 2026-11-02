@@ -61,7 +61,9 @@ const STRINGS = {
         "lora.title": "LoRA",
         "lora.help": "A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.",
         "lora.add": "Add LoRA",
+        "lora.helpDesktop": "A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.",
         "lora.file": "File",
+        "lora.choose": "Choose file…",
         "lora.weight": "Weight",
         "lora.remove": "Remove",
 
@@ -401,7 +403,9 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "lora.title": "LoRA",
         "lora.help": "LoRA musi pasować do rodziny modelu (np. LoRA dla SDXL do modelu SDXL). Pliki zapisują się jak pliki modeli.",
         "lora.add": "Dodaj LoRA",
+        "lora.helpDesktop": "LoRA musi pasować do rodziny modelu (np. LoRA dla SDXL do modelu SDXL). Plik jest używany tam, gdzie leży na dysku.",
         "lora.file": "Plik",
+        "lora.choose": "Wybierz plik…",
         "lora.weight": "Waga",
         "lora.remove": "Usuń",
 

@@ -149,9 +149,10 @@
                 </div>
             </details>
 
-            <details class="card web-only">
+            <details class="card">
                 <summary class="card-title"><span data-i18n="lora.title">LoRA</span> <span id="loraCount" class="count"></span></summary>
-                <p class="help" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
+                <p class="help web-only" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
+                <p class="help desktop-only" data-i18n="lora.helpDesktop">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.</p>
                 <div id="loras"></div>
                 <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Add LoRA</button></div>
             </details>

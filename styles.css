@@ -174,6 +174,7 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .lora { display: grid; grid-template-columns: 1fr 70px auto; gap: 6px; align-items: end;
         border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .lora .source { grid-column: 1 / -1; }
+.lora button.source { grid-column: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .drop-zone { display: grid; place-items: center; gap: 6px; padding: 14px; border: 2px dashed var(--line);
              border-radius: 8px; text-align: center; cursor: pointer; color: var(--muted); }
 .drop-zone input { max-width: 100%; }

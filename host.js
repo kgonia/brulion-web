@@ -6,6 +6,10 @@ export const HOST = typeof window.sdInfo === "function";
 
 export const hostInfo = HOST ? await window.sdInfo() : null;
 
+// Picks a LoRA file with the system file picker; resolves to its path, or "" if cancelled. Null
+// where the host has no picker.
+export const hostChooseLora = HOST && window.sdChooseLora ? () => window.sdChooseLora() : null;
+
 if (HOST) {
     document.documentElement.classList.add("desktop");
     // The system accent on buttons and links, as native Windows apps use it.
@@ -162,6 +166,7 @@ async function imgGenRequest(o) {
     if (o.vaeTileSize > 0) {
         request.vae_tiling_params = { enabled: true, tile_size_w: o.vaeTileSize, tile_size_h: o.vaeTileSize };
     }
+    if (o.loras?.length) request.lora = o.loras.map(({ source, multiplier }) => ({ path: source, multiplier }));
     if (o.initImage) request.init_image = await pngDataUrl(o.initImage);
     if (o.refImages?.length) request.ref_images = await Promise.all(o.refImages.map(pngDataUrl));
     return request;
