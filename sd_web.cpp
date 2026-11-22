@@ -2,6 +2,7 @@
 #include <emscripten/emscripten.h>
 #include <emscripten/val.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,10 @@ namespace {
         return v.isString() ? v.as<std::string>() : std::string();
     }
 
+    bool has_number(const val& opts, const char* key) {
+        return opts[key].isNumber();
+    }
+
     template <typename T>
     T get_number(const val& opts, const char* key, T fallback) {
         val v = opts[key];
@@ -46,23 +51,51 @@ namespace {
         return v.isTrue() || (v.isFalse() ? false : fallback);
     }
 
-    const char* c_str_or_null(const std::string& s) {
-        return s.empty() ? nullptr : s.c_str();
-    }
+    struct OptFree {
+        void operator()(sd_opt_t* opt) const { sd_opt_free(opt); }
+    };
+    struct TensorFree {
+        void operator()(sd_tensor_t* tensor) const { sd_tensor_free(tensor); }
+    };
+    using OptPtr    = std::unique_ptr<sd_opt_t, OptFree>;
+    using TensorPtr = std::unique_ptr<sd_tensor_t, TensorFree>;
 
-    // A JS image is {width, height, channel, data: Uint8Array}; the vector owns the pixels.
-    sd_image_t to_sd_image(const val& image, std::vector<uint8_t>& storage) {
-        if (image.isUndefined() || image.isNull()) {
-            return {0, 0, 0, nullptr};
+    // Keeps the first failing setter so a rejected option fails the call instead of being dropped.
+    struct OptSetter {
+        sd_opt_t* opt;
+        bool ok = true;
+
+        void check(sd_status_t status, const char* key) {
+            if (status != SD_STATUS_OK && ok) {
+                ok                  = false;
+                const char* error   = sd_get_last_error();
+                std::string message = std::string("sd_web: option ") + key + ": " + (error ? error : "") + "\n";
+                sd_web_emit_log(SD_LOG_ERROR, message.c_str());
+            }
         }
-        storage = emscripten::convertJSArrayToNumberVector<uint8_t>(image["data"]);
-        return {image["width"].as<uint32_t>(), image["height"].as<uint32_t>(), image["channel"].as<uint32_t>(),
-                storage.data()};
+        void string(const char* key, const std::string& value) {
+            if (!value.empty())
+                check(sd_opt_set_string(opt, key, value.c_str()), key);
+        }
+        void boolean(const char* key, bool value) { check(sd_opt_set_bool(opt, key, value), key); }
+        void integer(const char* key, int64_t value) { check(sd_opt_set_int(opt, key, value), key); }
+        void number(const char* key, double value) { check(sd_opt_set_float(opt, key, value), key); }
+    };
+
+    // A JS image is {width, height, channel, data: Uint8Array}; returns an empty handle for none.
+    TensorPtr to_image_tensor(const val& image) {
+        if (image.isUndefined() || image.isNull()) {
+            return nullptr;
+        }
+        const std::vector<uint8_t> pixels = emscripten::convertJSArrayToNumberVector<uint8_t>(image["data"]);
+        const int64_t shape[]             = {image["channel"].as<int64_t>(), image["width"].as<int64_t>(),
+                                             image["height"].as<int64_t>()};
+        return TensorPtr(sd_tensor_create(SD_TENSOR_U8, 3, shape, pixels.data(), pixels.size()));
     }
 
     void free_context() {
         if (g_ctx != nullptr) {
-            free_sd_ctx(g_ctx);
+            sd_ctx_free(g_ctx);
             g_ctx = nullptr;
         }
     }
@@ -79,52 +112,51 @@ namespace {
         // The latent projection preview is computed on the CPU, so comparing it with the
         // decoded image tells a broken GPU decoder apart from a broken diffusion model.
         sd_set_preview_callback(
-            [](int, int frame_count, sd_image_t* frames, bool, void*) {
-                if (frame_count > 0 && frames[0].data != nullptr) {
-                    sd_web_emit_preview(frames[0].width, frames[0].height, frames[0].channel, frames[0].data);
+            [](int, int frame_count, const sd_tensor_t* const* frames, bool, void*) {
+                if (frame_count > 0 && frames[0] != nullptr && sd_tensor_data(frames[0]) != nullptr) {
+                    sd_web_emit_preview(static_cast<int>(sd_tensor_dim(frames[0], 1)),
+                                        static_cast<int>(sd_tensor_dim(frames[0], 2)),
+                                        static_cast<int>(sd_tensor_dim(frames[0], 0)),
+                                        static_cast<const uint8_t*>(sd_tensor_data(frames[0])));
                 }
             },
-            PREVIEW_PROJ, 0, true, false, nullptr);
+            "proj", 0, true, false, nullptr);
 
-        const std::string model_path           = get_string(opts, "model");
-        const std::string diffusion_model_path = get_string(opts, "diffusionModel");
-        const std::string uncond_model_path    = get_string(opts, "uncondDiffusionModel");
-        const std::string clip_l_path          = get_string(opts, "clipL");
-        const std::string llm_path             = get_string(opts, "llm");
-        const std::string vae_path             = get_string(opts, "vae");
-        const std::string taesd_path           = get_string(opts, "taesd");
-        const std::string backend              = get_string(opts, "backend");
-        const std::string max_vram             = get_string(opts, "maxVram");
-        const std::string prediction           = get_string(opts, "prediction");
-
-        sd_ctx_params_t params;
-        sd_ctx_params_init(&params);
-        params.model_path           = c_str_or_null(model_path);
-        params.diffusion_model_path = c_str_or_null(diffusion_model_path);
-        params.uncond_diffusion_model_path = c_str_or_null(uncond_model_path);
-        params.clip_l_path          = c_str_or_null(clip_l_path);
-        params.llm_path             = c_str_or_null(llm_path);
-        params.vae_path             = c_str_or_null(vae_path);
-        params.taesd_path           = c_str_or_null(taesd_path);
-        params.backend              = c_str_or_null(backend);
-        params.max_vram             = c_str_or_null(max_vram);
-        params.n_threads            = 1;
-        params.enable_mmap          = false;
-        params.flash_attn           = get_bool(opts, "flashAttn", false);
-        params.diffusion_flash_attn = params.flash_attn;
-        params.auto_fit             = get_bool(opts, "autoFit", params.auto_fit);
-        params.eager_load           = get_bool(opts, "eagerLoad", true);
+        OptPtr opt(sd_ctx_opt_create());
+        OptSetter set{opt.get()};
+        set.string("model_path", get_string(opts, "model"));
+        set.string("diffusion_model_path", get_string(opts, "diffusionModel"));
+        set.string("uncond_diffusion_model_path", get_string(opts, "uncondDiffusionModel"));
+        set.string("clip_l_path", get_string(opts, "clipL"));
+        set.string("llm_path", get_string(opts, "llm"));
+        set.string("vae_path", get_string(opts, "vae"));
+        set.string("taesd_path", get_string(opts, "taesd"));
+        set.string("backend", get_string(opts, "backend"));
+        set.string("max_vram", get_string(opts, "maxVram"));
+        set.integer("n_threads", 1);
+        set.boolean("enable_mmap", false);
+        const bool flash_attn = get_bool(opts, "flashAttn", false);
+        set.boolean("flash_attn", flash_attn);
+        set.boolean("diffusion_flash_attn", flash_attn);
+        if (opts["autoFit"].isTrue() || opts["autoFit"].isFalse()) {
+            set.boolean("auto_fit", opts["autoFit"].isTrue());
+        }
+        set.boolean("eager_load", get_bool(opts, "eagerLoad", true));
         // Batching the CFG branches doubles the UNet's activations, which can push a model past
         // the browser's WebGPU buffer limits; it is opt-in here.
-        params.batched_cfg          = get_bool(opts, "batchedCfg", false);
+        set.boolean("batched_cfg", get_bool(opts, "batchedCfg", false));
         // An explicit prediction type skips SD2's detection pass, which runs
         // the whole UNet once at load time.
-        if (!prediction.empty()) {
-            params.prediction = str_to_prediction(prediction.c_str());
+        set.string("prediction", get_string(opts, "prediction"));
+        if (!set.ok) {
+            return false;
         }
 
-        g_ctx = new_sd_ctx(&params);
-        return g_ctx != nullptr;
+        if (sd_ctx_create(opt.get(), &g_ctx) != SD_STATUS_OK) {
+            g_ctx = nullptr;
+            return false;
+        }
+        return true;
     }
 
     val generate(val opts) {
@@ -132,53 +164,52 @@ namespace {
             return val::null();
         }
 
-        const std::string prompt          = get_string(opts, "prompt");
-        const std::string negative_prompt = get_string(opts, "negativePrompt");
-        const std::string sample_method   = get_string(opts, "sampleMethod");
-        const std::string scheduler       = get_string(opts, "scheduler");
-        const std::string extra_args      = get_string(opts, "extraSampleArgs");
-
-        sd_img_gen_params_t params;
-        sd_img_gen_params_init(&params);
-        params.prompt                         = prompt.c_str();
-        params.negative_prompt                = negative_prompt.c_str();
-        params.width                          = get_number<int>(opts, "width", params.width);
-        params.height                         = get_number<int>(opts, "height", params.height);
-        params.seed                           = get_number<double>(opts, "seed", -1);
-        params.sample_params.sample_steps     = get_number<int>(opts, "steps", params.sample_params.sample_steps);
-        params.sample_params.guidance.txt_cfg = get_number<float>(opts, "cfg", params.sample_params.guidance.txt_cfg);
-        if (!sample_method.empty()) {
-            params.sample_params.sample_method = str_to_sample_method(sample_method.c_str());
-        }
-        if (!scheduler.empty()) {
-            params.sample_params.scheduler = str_to_scheduler(scheduler.c_str());
-        }
-        if (!extra_args.empty()) {
-            params.sample_params.extra_sample_args = extra_args.c_str();
-        }
+        OptPtr opt(sd_img_gen_opt_create());
+        OptSetter set{opt.get()};
+        set.string("prompt", get_string(opts, "prompt"));
+        set.string("negative_prompt", get_string(opts, "negativePrompt"));
+        if (has_number(opts, "width"))
+            set.integer("width", get_number<int>(opts, "width", 0));
+        if (has_number(opts, "height"))
+            set.integer("height", get_number<int>(opts, "height", 0));
+        set.integer("seed", static_cast<int64_t>(get_number<double>(opts, "seed", -1)));
+        if (has_number(opts, "steps"))
+            set.integer("sample.steps", get_number<int>(opts, "steps", 0));
+        if (has_number(opts, "cfg"))
+            set.number("sample.guidance.txt_cfg", get_number<double>(opts, "cfg", 0));
+        set.string("sample.method", get_string(opts, "sampleMethod"));
+        set.string("sample.scheduler", get_string(opts, "scheduler"));
+        set.string("sample.args", get_string(opts, "extraSampleArgs"));
         // ggml-webgpu dispatches row norms with one workgroup per row in 1D, so a
         // decode with more than 65535 pixels per tile fails in Qwen/Wan-style VAEs.
         const int vae_tile_size = get_number<int>(opts, "vaeTileSize", 0);
         if (vae_tile_size > 0) {
-            params.vae_tiling_params.enabled     = true;
-            params.vae_tiling_params.tile_size_w = vae_tile_size;
-            params.vae_tiling_params.tile_size_h = vae_tile_size;
+            set.boolean("vae_tiling.enabled", true);
+            set.integer("vae_tiling.tile_size_w", vae_tile_size);
+            set.integer("vae_tiling.tile_size_h", vae_tile_size);
         }
 
-        std::vector<uint8_t> init_pixels;
-        params.init_image = to_sd_image(opts["initImage"], init_pixels);
-        params.strength   = get_number<float>(opts, "strength", params.strength);
+        TensorPtr init_image = to_image_tensor(opts["initImage"]);
+        if (init_image) {
+            set.check(sd_opt_set_tensor(opt.get(), "init_image", init_image.get()), "init_image");
+        }
+        if (has_number(opts, "strength"))
+            set.number("strength", get_number<double>(opts, "strength", 0));
 
         const std::vector<val> ref_values = opts["refImages"].isArray()
                                                 ? emscripten::vecFromJSArray<val>(opts["refImages"])
                                                 : std::vector<val>();
-        std::vector<std::vector<uint8_t>> ref_pixels(ref_values.size());
-        std::vector<sd_image_t> ref_images;
-        for (size_t i = 0; i < ref_values.size(); i++) {
-            ref_images.push_back(to_sd_image(ref_values[i], ref_pixels[i]));
+        std::vector<TensorPtr> ref_owners;
+        std::vector<const sd_tensor_t*> ref_images;
+        for (const val& ref : ref_values) {
+            ref_owners.push_back(to_image_tensor(ref));
+            if (ref_owners.back()) {
+                ref_images.push_back(ref_owners.back().get());
+            }
         }
-        params.ref_images       = ref_images.data();
-        params.ref_images_count = static_cast<int>(ref_images.size());
+        if (!ref_images.empty()) {
+            set.check(sd_opt_set_tensors(opt.get(), "ref_images", ref_images.data(), ref_images.size()), "ref_images");
+        }
 
         const std::vector<val> lora_values = opts["loras"].isArray()
                                                  ? emscripten::vecFromJSArray<val>(opts["loras"])
@@ -190,27 +221,36 @@ namespace {
             lora_paths.push_back(get_string(lora, "path"));
             loras.push_back({false, get_number<float>(lora, "multiplier", 1.f), lora_paths.back().c_str()});
         }
-        params.loras      = loras.data();
-        params.lora_count = static_cast<uint32_t>(loras.size());
-
-        sd_image_generation_result_t* generated = nullptr;
-        if (!generate_image(g_ctx, &params, &generated) || generated->count < 1 || generated->items[0].image.data == nullptr) {
-            free_sd_image_generation_result(generated);
+        if (!loras.empty()) {
+            set.check(sd_opt_set_loras(opt.get(), "loras", loras.data(), loras.size()), "loras");
+        }
+        if (!set.ok) {
             return val::null();
         }
 
-        const sd_image_t& image = generated->items[0].image;
-        const size_t size       = (size_t)image.width * image.height * image.channel;
+        sd_result_t* generated = nullptr;
+        if (sd_generate_image(g_ctx, opt.get(), &generated) != SD_STATUS_OK || generated == nullptr ||
+            sd_result_get_image_count(generated) < 1 || sd_tensor_data(sd_result_get_image(generated, 0)) == nullptr) {
+            sd_result_free(generated);
+            return val::null();
+        }
+
+        const sd_tensor_t* image = sd_result_get_image(generated, 0);
+        const int channel        = static_cast<int>(sd_tensor_dim(image, 0));
+        const int width          = static_cast<int>(sd_tensor_dim(image, 1));
+        const int height         = static_cast<int>(sd_tensor_dim(image, 2));
         // slice() copies out of wasm memory without handing JS a size_t, which is a
         // BigInt under -sMEMORY64.
-        val data = val(emscripten::typed_memory_view(size, image.data)).call<val>("slice");
+        val data = val(emscripten::typed_memory_view(sd_tensor_byte_size(image),
+                                                     static_cast<const uint8_t*>(sd_tensor_data(image))))
+                       .call<val>("slice");
 
         val result = val::object();
-        result.set("width", image.width);
-        result.set("height", image.height);
-        result.set("channel", image.channel);
+        result.set("width", width);
+        result.set("height", height);
+        result.set("channel", channel);
         result.set("data", data);
-        free_sd_image_generation_result(generated);
+        sd_result_free(generated);
         return result;
     }
 
