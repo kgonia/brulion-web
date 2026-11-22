@@ -2,7 +2,27 @@
 
 Brulion runs stable-diffusion.cpp entirely in the browser: WebAssembly for the library and
 the browser's WebGPU for compute. Nothing leaves the machine; the page only needs a static
-file server.
+file server. It is live at [brulion.si](https://brulion.si).
+
+## Where it builds
+
+This repository holds the web app only: the page (HTML, CSS, plain ES modules, no bundler)
+and `sd_web.cpp`, the bridge between the page and the stable-diffusion.cpp C API. It is
+built as the `examples/web` submodule of a stable-diffusion.cpp checkout.
+
+The page only uses the public C API (`include/stable-diffusion.h`), which matches
+[upstream stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp). Running in a
+browser also needs engine changes that are not upstream yet:
+
+- ggml's WebGPU backend: missing ops (`GROUP_NORM`, `TIMESTEP_EMBEDDING`, `IM2COL_3D`),
+  some large dispatches split into a 2D grid to fit the 65535-workgroup limit, flash attention and matmul kernels for
+  devices without subgroup matrices, and a longer queue wait timeout;
+- stable-diffusion.cpp: WebGPU objects used only on the thread that created them, BF16 weights
+  loaded as F16, the buffer limit reported as the memory size, and the CMake glue that builds
+  this example and collects the license notices.
+
+Those changes live in a fork that is not public yet, so for now the app can only be built
+there.
 
 ## Requirements
 
@@ -13,7 +33,8 @@ file server.
 
 ## Build
 
-Install [emsdk](https://emscripten.org/docs/getting_started/downloads.html), then:
+Install [emsdk](https://emscripten.org/docs/getting_started/downloads.html), then, from the
+root of the stable-diffusion.cpp checkout:
 
 ```shell
 emcmake cmake -S . -B build-wasm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
@@ -73,9 +94,9 @@ third-party scripts; empty slots show a promo for the apps or the coffee link.
 - Browsers report no VRAM, only `maxBufferSize` (often 2 GiB). Auto-fit therefore defaults to
   off in the page, and weights stay on the GPU. "Max VRAM" caps usage if needed.
 - ggml-webgpu has no BF16 kernels. BF16 weights (the Qwen-Image-2.1 VAE and input layers)
-  are loaded as F16. See `issues/011`.
+  are loaded as F16.
 - Qwen-Image and other Wan-style VAEs need "VAE tile size" set, about 192 pixels, because row norms
-  overflow the 65535-workgroup dispatch limit on large tiles. See `issues/012`.
+  overflow the 65535-workgroup dispatch limit on large tiles.
 
 ## Diagnostics
 
