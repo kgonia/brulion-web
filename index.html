@@ -77,6 +77,14 @@
                 <p id="status" role="status" data-i18n="status.pickModel">Pick a model to start.</p>
                 <progress id="progress" value="0" max="1"></progress>
             </div>
+            <div id="queue" class="queue" hidden>
+                <div id="queuePaused" class="queue-paused" hidden>
+                    <span id="queuePausedText"></span>
+                    <button id="queueContinue" type="button" class="primary" data-i18n="queue.continue">Continue</button>
+                    <button id="queueClear" type="button" class="ghost" data-i18n="queue.clear">Clear</button>
+                </div>
+                <ol id="queueList" class="queue-list" data-i18n-attr="aria-label:queue.label" aria-label="Queue"></ol>
+            </div>
             <div id="frame" class="frame paper">
                 <img id="output" class="output" alt="" hidden>
                 <div id="emptyState" class="empty note pencil">
@@ -87,6 +95,10 @@
                     <span class="sub" data-i18n="stage.emptySub">made on your own computer</span>
                 </div>
             </div>
+            <p id="funnel" class="funnel web-only" hidden>
+                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">See the desktop app</a>
+                <span id="funnelNote" class="funnel-note"></span>
+            </p>
             <div class="buttons stage-actions">
                 <button id="download" type="button" class="secondary" disabled data-i18n="stage.download">Download</button>
                 <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
@@ -400,6 +412,7 @@
 
 <!-- ================= Models ================= -->
 <section id="view-models" class="view" data-view="models" hidden>
+    <p id="modelsBusy" class="help models-busy" hidden data-i18n="models.busy">Images are being generated: loading or deleting a model waits until the queue is done.</p>
     <div class="models-grid">
         <div id="modelCards" class="model-cards"></div>
         <div class="models-side">

@@ -6,6 +6,8 @@ const LORA_DIR = "/loras";
 
 let modulePromise = null;
 let busy = false;
+// Aborts the downloads of the message being handled; Cancel uses it.
+let downloads = new AbortController();
 
 function getModule() {
     modulePromise ??= createSdModule({
@@ -71,7 +73,8 @@ async function cacheInOpfs(dir, name, source) {
     let size, body;
     if (typeof source === "string") {
         const controller = new AbortController();
-        const response = await fetch(source, { signal: controller.signal });
+        const signal = AbortSignal.any([controller.signal, downloads.signal]);
+        const response = await fetch(source, { signal });
         if (!response.ok) {
             throw new Error(`failed to fetch ${source}: ${response.status}`);
         }
@@ -91,7 +94,13 @@ async function cacheInOpfs(dir, name, source) {
         body = source.stream();
     }
     const fileHandle = await dir.getFileHandle(name, { create: true });
-    await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable());
+    try {
+        await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable(), { signal: downloads.signal });
+    } catch (e) {
+        // An aborted write keeps the old contents; a file created for this download is empty.
+        if ((await cachedSize(dir, name)) === 0) await dir.removeEntry(name).catch(() => {});
+        throw e;
+    }
     return fileHandle;
 }
 
@@ -110,7 +119,8 @@ async function mountSources(Module, mountPoint, sources) {
         for (const handle of previous) {
             handle.close();
         }
-    } else {
+    } else if (!FS.analyzePath(mountPoint).exists) {
+        // A cancelled or failed download leaves the folder without a mount.
         FS.mkdir(mountPoint);
     }
     mounts.delete(mountPoint);
@@ -138,7 +148,6 @@ function unmountSources(Module, mountPoint) {
     const handles = mounts.get(mountPoint);
     if (!handles) return;
     Module.FS.unmount(mountPoint);
-    Module.FS.rmdir(mountPoint);
     for (const handle of handles) handle.close();
     mounts.delete(mountPoint);
 }
@@ -174,6 +183,7 @@ async function handle(msg) {
 
 self.onmessage = async ({ data: msg }) => {
     if (msg.type === "cancel") {
+        downloads.abort();
         (await getModule()).cancel();
         return;
     }
@@ -182,12 +192,15 @@ self.onmessage = async ({ data: msg }) => {
         return;
     }
     busy = true;
+    downloads = new AbortController();
     try {
         const result = await handle(msg);
         const transfer = result.image ? [result.image.data.buffer] : [];
         postMessage({ type: "result", id: msg.id, result }, transfer);
     } catch (e) {
-        postMessage({ type: "result", id: msg.id, error: String(e?.stack ?? e) });
+        // Emscripten's file system errors are plain objects: name their code instead of "[object Object]".
+        const text = e?.stack ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
+        postMessage({ type: "result", id: msg.id, error: text });
     } finally {
         busy = false;
     }

@@ -34,10 +34,11 @@ function renderPills() {
 }
 
 export function renderComposer() {
-    const { name, loaded } = modelInfo();
+    // The dot turns on only with the weights in memory, which happens with the first image.
+    const { name, loaded, ready } = modelInfo();
     $("chipModelText").textContent = name;
     $("chipModelDot").classList.toggle("on", loaded);
-    const modelLabel = t(loaded ? "chip.modelLoaded" : "chip.modelNotLoaded", { name });
+    const modelLabel = t(loaded ? "chip.modelLoaded" : ready ? "chip.modelReady" : "chip.modelNotLoaded", { name });
     $("chipModel").title = modelLabel;
     $("chipModel").setAttribute("aria-label", modelLabel);
 
