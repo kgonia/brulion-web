@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromStored, groupSeeds, groupsOf, makeJobs, MAX_COUNT, neededFiles, nextWaiting, toStored } from "../queue.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, MAX_COUNT, neededFiles, nextWaiting, orphaned, ownerLock, toStored } from "../queue.js";
 
 const ids = () => {
     let id = 0;
@@ -42,6 +42,16 @@ test("order, groups and the next job", () => {
     assert.equal(nextWaiting(jobs, 1).id, 2, "the running job is skipped");
     assert.equal(nextWaiting(jobs.filter((j) => j.id !== 2), 1).id, 3, "a removed job is gone from the order");
     assert.equal(nextWaiting([]), null);
+    jobs[0].held = true;
+    jobs[1].held = true;
+    assert.equal(nextWaiting(jobs).id, 3, "held jobs wait for Continue; a later job runs");
+});
+
+test("saved jobs are taken over only from tabs that are gone", () => {
+    const records = [{ id: 1, owner: "a" }, { id: 2, owner: "b" }, { id: 3 }];
+    assert.deepEqual(orphaned(records, new Set([ownerLock("a")])).map((r) => r.id), [2, 3],
+                     "tab a still holds its lock; tab b is gone; a job saved before owners counts as left");
+    assert.deepEqual(orphaned(records, new Set([ownerLock("a"), ownerLock("b")])).map((r) => r.id), [3]);
 });
 
 test("files queued jobs need are named", () => {
