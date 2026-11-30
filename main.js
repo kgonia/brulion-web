@@ -790,7 +790,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
         }
         return { image, seconds, input };
     } catch (e) {
-        // The engine ends a cancelled generation by throwing, since the opaque C API merge.
+        // Engines built before the LTO exception fix end a cancelled generation by throwing.
         if (cancelRequested) {
             setStatus("status.cancelled");
             if (telemetry) track("generate_end", { ok: false, cancelled: true, seconds: (performance.now() - started) / 1000 });

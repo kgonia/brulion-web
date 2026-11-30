@@ -20,6 +20,15 @@ target_link_options(${TARGET} PRIVATE
     -sEXPORTED_RUNTIME_METHODS=FS
 )
 
+# A C++ catch must work in this build's configuration (tests/eh.test.mjs runs it in Node).
+if(GGML_WEBGPU_JSPI)
+    add_executable(sd-web-eh-check tests/eh/eh_check.cpp)
+    target_link_options(sd-web-eh-check PRIVATE
+        -fwasm-exceptions -sJSPI -lembind -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node)
+    set_target_properties(sd-web-eh-check PROPERTIES SUFFIX ".mjs"
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+endif()
+
 include(${CMAKE_CURRENT_SOURCE_DIR}/ui-files.cmake)
 # SD_WEB_DEPLOY_FILES collects every file a deployment copies from the output folder (web-files.txt below).
 set(SD_WEB_DEPLOY_FILES sd-web.js sd-web.wasm THIRD_PARTY_LICENSES.txt)
