@@ -126,7 +126,7 @@ function renderPhoneNotice() {
     // The waiting list needs both addresses (decision 45); until then the vote stands in for it.
     const waitlist = !!(SITE.waitlistUrl && SITE.privacyUrl);
     $("waitlist").hidden = !waitlist;
-    $("phoneVote").hidden = waitlist;
+    $("phoneVoteBox").hidden = waitlist;
     if (waitlist) $("waitlistPrivacy").href = SITE.privacyUrl;
 }
 
@@ -137,15 +137,18 @@ $("waitlistJoin").onclick = async () => {
         email.reportValidity();
         return;
     }
+    // The notice is modal, so a toast would sit under it: the result shows in the form.
+    $("waitlistJoin").disabled = true;
     try {
         const response = await fetch(SITE.waitlistUrl, { method: "POST", body: new URLSearchParams({ email: email.value, lang: getLang() }) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         email.value = "";
-        $("waitlist").hidden = true;
-        toast(t("toast.waitlistThanks"));
+        email.disabled = true;
+        $("waitlistStatus").textContent = t("toast.waitlistThanks");
     } catch (e) {
         appendLog(3, `waiting list: ${e.message}`);
-        toast(t("toast.waitlistFailed"));
+        $("waitlistStatus").textContent = t("toast.waitlistFailed");
+        $("waitlistJoin").disabled = false;
     }
 };
 
@@ -172,6 +175,8 @@ function renderFunnel() {
         $("funnelText").textContent = t("funnel.android");
         $("funnelLink").textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
         $("funnelLink").href = SITE.playUrl || "#apps";
+        $("funnelLink").target = SITE.playUrl ? "_blank" : "";
+        $("funnelLink").rel = SITE.playUrl ? "noopener" : "";
         $("funnelNote").textContent = "";
         return;
     }
@@ -180,7 +185,6 @@ function renderFunnel() {
     $("funnelText").textContent = t(backend === "cuda" ? "funnel.cuda" : "funnel.vulkan",
                                     { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
     $("funnelLink").href = SITE.landingUrl || "#apps";
-    $("funnelLink").removeAttribute("target");
     const date = new Date(`${BENCH_SOURCE.date}T12:00:00`).toLocaleDateString(getLang(), { year: "numeric", month: "long", day: "numeric" });
     $("funnelNote").textContent = BENCH_SOURCE.gpu ? t("funnel.note", { date, gpu: BENCH_SOURCE.gpu }) : t("funnel.noteNoGpu", { date });
 }
@@ -1223,8 +1227,14 @@ async function pumpQueue() {
     setRunning(true);
     renderQueue();
     let stop = false;
+    let keep = false;
     try {
-        if (!(await ensureLoaded(job))) {
+        if (!(await phoneNoticeAnswered()) || !(await ensureTermsAccepted())) {
+            // Not an answer yet, not a failure: the job waits, held, with the others (B6).
+            keep = true;
+            stop = true;
+            setStatus(phoneAnswered ? "status.termsNeeded" : "status.phoneNotice");
+        } else if (!(await ensureLoaded(job))) {
             stop = true;
         } else if (cancelRequested) {
             setStatus("status.cancelled");
@@ -1247,8 +1257,10 @@ async function pumpQueue() {
         stop = true;
         setStatus("status.genFailedMsg", { msg: e.message });
     } finally {
-        jobs = jobs.filter((other) => other !== job);
-        queueStore.deleteJob(job.id).catch(() => {});
+        if (!keep) {
+            jobs = jobs.filter((other) => other !== job);
+            queueStore.deleteJob(job.id).catch(() => {});
+        }
         currentJob = null;
         batch = null;
         if ((stop || deviceLost) && jobs.length) {
@@ -1335,6 +1347,10 @@ function renderQueue() {
 $("queueContinue").onclick = async () => {
     if (deviceLost) {
         setStatus("status.deviceLost");
+        return;
+    }
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
         return;
     }
     await askFolderPermission();
