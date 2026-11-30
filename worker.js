@@ -138,14 +138,13 @@ async function mountSources(Module, mountPoint, sources) {
             blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
             paths[key] = `${mountPoint}/${name}`;
         }
+        FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
     } catch (e) {
         // A sync access handle locks its file: one left open by a failed or cancelled later file
         // would make the next load of the same model, and Delete, fail until the page reloads.
         for (const handle of handles) handle.close();
         throw e;
     }
-
-    FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
     mounts.set(mountPoint, handles);
     return paths;
 }
@@ -205,8 +204,10 @@ self.onmessage = async ({ data: msg }) => {
         const transfer = result.image ? [result.image.data.buffer] : [];
         postMessage({ type: "result", id: msg.id, result }, transfer);
     } catch (e) {
-        // Emscripten's file system errors are plain objects: name their code instead of "[object Object]".
-        const text = e?.stack ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
+        // The page shows the message; the stack goes to the log. Emscripten's file system errors
+        // are plain objects: name their code instead of "[object Object]".
+        if (e?.stack) postMessage({ type: "log", level: 4, text: e.stack });
+        const text = e?.message ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
         postMessage({ type: "result", id: msg.id, error: text });
     } finally {
         busy = false;
