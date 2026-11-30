@@ -12,7 +12,7 @@ function getModule() {
         print: (text) => postMessage({ type: "log", level: 2, text }),
         printErr: (text) => postMessage({ type: "log", level: 4, text }),
         onLog: (level, text) => postMessage({ type: "log", level, text }),
-        onProgress: (step, steps, time) => postMessage({ type: "progress", step, steps, time }),
+        onStage: (stage, unit, completed, total) => postMessage({ type: "stage", stage, unit, completed, total }),
         onPreview: (width, height, channel, data) => postMessage({ type: "preview", width, height, channel, data }, [data.buffer]),
     });
     return modulePromise;
