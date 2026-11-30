@@ -1,0 +1,638 @@
+<!doctype html>
+<!-- Generated from index.html by tools/build-pl.mjs: edit index.html. -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title translate="no">Brulion</title>
+<meta name="description" content="Generuj obrazy modelami Stable Diffusion, FLUX, Z-Image i innymi na własnej karcie graficznej, w przeglądarce. Prompty i obrazy zostają na Twoim komputerze.">
+<link rel="canonical" href="https://brulion.si/pl/">
+<link rel="alternate" hreflang="en" href="https://brulion.si/">
+<link rel="alternate" hreflang="pl" href="https://brulion.si/pl/">
+<link rel="alternate" hreflang="x-default" href="https://brulion.si/">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a id="skipLink" class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
+<nav class="nav-rail" data-i18n-attr="aria-label:nav.label" aria-label="Sections">
+    <a class="brand" href="#create"><span class="brand-mark" aria-hidden="true">✦</span><span class="brand-name" translate="no">Brulion</span></a>
+    <a href="#create" data-view="create">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 L5 15 L16 4 L20 8 L9 19 Z"/><path d="M13.5 6.5 L17.5 10.5"/></svg>
+        <span data-i18n="nav.create">Create</span></a>
+    <a href="#gallery" data-view="gallery">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 18 L10 12 L14 16 L16 14 L20 18"/><circle cx="16" cy="9" r="1.6"/></svg>
+        <span data-i18n="nav.gallery">Gallery</span><span id="galleryCount" class="count"></span></a>
+    <a href="#models" data-view="models">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 7.5 L12 12 L4 7.5 Z"/><path d="M4 12 L12 16.5 L20 12"/><path d="M4 16.5 L12 21 L20 16.5"/></svg>
+        <span data-i18n="nav.models">Models</span></a>
+    <a class="web-only" href="#benchmarks" data-view="benchmarks">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17 A8 8 0 1 1 20 17"/><path d="M12 16 L16 9"/><circle cx="12" cy="16" r="1.4"/></svg>
+        <span data-i18n="nav.benchmarks">Benchmarks</span></a>
+    <a class="web-only" href="#apps" data-view="apps">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="14" height="10" rx="1.5"/><path d="M6 18 H13"/><rect x="16" y="8" width="6" height="12" rx="1.5"/></svg>
+        <span data-i18n="nav.apps">Desktop &amp; Android</span></a>
+    <a class="web-only" href="#help" data-view="help">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5 A2.5 2.5 0 1 1 13 11.8 C12.3 12.2 12 12.8 12 13.6"/><circle cx="12" cy="17" r=".6"/></svg>
+        <span data-i18n="nav.help">Help</span></a>
+    <a href="#about" data-view="about">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11 V17"/><circle cx="12" cy="7.5" r=".6"/></svg>
+        <span data-i18n="nav.about">About</span></a>
+</nav>
+
+<div class="shell">
+<header class="topbar">
+    <h1 id="viewTitle" class="view-title"></h1>
+    <div class="top-actions">
+        <span id="gpuChip" class="chip web-only" hidden></span>
+        <a id="langToggle" class="btn ghost lang-link" href="pl/" hreflang="pl" title="Language / Język" translate="no">PL</a>
+        <div class="theme-switch" role="group" data-i18n-attr="aria-label:theme.toggle" aria-label="Theme">
+            <button type="button" class="ghost icon" data-theme-choice="auto" data-i18n-attr="title:theme.auto;aria-label:theme.auto" translate="no">◐</button>
+            <button type="button" class="ghost icon" data-theme-choice="light" data-i18n-attr="title:theme.light;aria-label:theme.light" translate="no">☀</button>
+            <button type="button" class="ghost icon" data-theme-choice="dark" data-i18n-attr="title:theme.dark;aria-label:theme.dark" translate="no">☾</button>
+        </div>
+        <a id="coffeeTop" class="btn coffee web-only" href="#support"><span aria-hidden="true">☕</span> <span data-i18n="support.coffee">Buy me a coffee</span></a>
+    </div>
+</header>
+
+<p id="support" class="banner error" hidden></p>
+
+<main id="main" tabindex="-1">
+<div id="langBanner" class="lang-banner web-only" role="region" hidden>
+    <span id="langBannerText"></span>
+    <a id="langBannerLink" class="btn secondary" href="pl/"></a>
+    <button id="langBannerClose" type="button" class="ghost icon">×</button>
+</div>
+<!-- ================= Create ================= -->
+<section id="view-create" class="view" data-view="create">
+    <details id="setupPanel" class="setup-panel card web-only">
+        <summary>
+            <span class="setup-title" data-i18n="setup.title">Before you start: browser and graphics card setup</span>
+            <span id="setupGpu" class="chip" hidden></span>
+            <span class="setup-toggle" aria-hidden="true" data-i18n-attr="data-show:setup.show;data-hide:setup.hide" data-show="Show" data-hide="Hide"></span>
+        </summary>
+        <div class="setup-body">
+            <div class="prose">
+                <p id="setupAdapter" class="setup-adapter"></p>
+                <ol data-i18n-html="help.setup"></ol>
+            </div>
+            <div class="note red tilt-r setup-note">
+                <span class="mark m-yellow" data-i18n="notes.setup">Important to set up!</span>
+                <span class="sub" data-i18n="notes.setupSub">Otherwise Chrome may use the weaker, integrated graphics.</span>
+            </div>
+        </div>
+    </details>
+    <div id="createGrid" class="create-grid">
+        <div class="stage">
+            <div class="status-bar">
+                <p id="status" role="status" data-i18n="status.pickModel">Pick a model to start.</p>
+                <progress id="progress" value="0" max="1"></progress>
+            </div>
+            <div id="queue" class="queue" hidden>
+                <div id="queuePaused" class="queue-paused" hidden>
+                    <span id="queuePausedText"></span>
+                    <button id="queueContinue" type="button" class="primary" data-i18n="queue.continue">Continue</button>
+                    <button id="queueClear" type="button" class="ghost" data-i18n="queue.clear">Clear</button>
+                </div>
+                <ol id="queueList" class="queue-list" data-i18n-attr="aria-label:queue.label" aria-label="Queue"></ol>
+            </div>
+            <div id="frame" class="frame paper">
+                <img id="output" class="output" alt="" hidden>
+                <div id="emptyState" class="empty note pencil">
+                    <svg class="ink" width="96" height="76" viewBox="0 0 100 80" aria-hidden="true">
+                        <rect x="6" y="6" width="88" height="68" rx="3"/><path d="M8 66 L36 38 L56 58 L68 46 L92 68"/><circle cx="72" cy="24" r="7"/>
+                    </svg>
+                    <span data-i18n="stage.empty">Your image will appear here</span>
+                    <span class="sub" data-i18n="stage.emptySub">made on your own computer</span>
+                </div>
+            </div>
+            <p id="funnel" class="funnel web-only" hidden>
+                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">See the desktop app</a>
+                <span id="funnelNote" class="funnel-note"></span>
+            </p>
+            <div class="buttons stage-actions">
+                <button id="download" type="button" class="secondary" disabled data-i18n="stage.download">Download</button>
+                <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
+                <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Open gallery</a>
+            </div>
+            <p class="help ai-note" data-i18n-html="stage.aiNote"></p>
+            <div class="recent-head">
+                <h3 data-i18n="stage.recent">Recent</h3>
+                <span id="folderState" class="help"></span>
+            </div>
+            <div id="recent" class="recent"></div>
+            <details class="log-details">
+                <summary data-i18n="stage.log">Log</summary>
+                <div id="log"></div>
+            </details>
+        </div>
+
+        <aside id="notes" class="notes">
+            <button id="notesHide" type="button" class="ghost icon notes-hide" data-i18n-attr="title:notes.hide;aria-label:notes.hide" translate="no">✕</button>
+            <a id="coffeeNote" class="note red tilt-r coffee-note web-only" href="#apps">
+                <svg class="ink coffee-arrow" width="22" height="96" viewBox="0 0 22 96" aria-hidden="true">
+                    <path d="M3 92 C 15 76, 16 44, 11 6"/><path d="M4 15 L11 6 L19 15"/>
+                </svg>
+                <span class="mark m-yellow" data-i18n="notes.noAds">No ads, no ad trackers</span>
+                <span class="sub" data-i18n="notes.noAdsSub">Please buy me a coffee ☕</span>
+            </a>
+            <div class="note blue tilt-l">
+                <span class="mark m-blue" data-i18n="notes.local">Everything happens locally</span>
+                <span class="sub" data-i18n="notes.localSub">Your prompts and images never leave your computer.</span>
+            </div>
+            <div class="postit web-only">
+                <h2 data-i18n="notes.howTitle">How does it work?</h2>
+                <ol>
+                    <li data-i18n="notes.how1">Pick a model</li>
+                    <li data-i18n="notes.how2">The browser downloads it once</li>
+                    <li data-i18n="notes.how3">Your graphics card draws the image</li>
+                    <li data-i18n="notes.how4">It lands in your gallery</li>
+                </ol>
+            </div>
+            <div class="note red tilt-r web-only">
+                <span class="mark m-green" data-i18n="notes.firstRun">The first run takes a while</span>
+                <span class="sub" data-i18n="notes.firstRunSub">The model downloads and shaders compile. Later starts are much faster.</span>
+            </div>
+            <aside class="promo-slot web-only" data-slot="rail" data-i18n-attr="aria-label:promo.sponsored" aria-label="Sponsored"></aside>
+        </aside>
+        <button id="notesShow" type="button" class="notes-tab" data-i18n-attr="title:notes.showHint" hidden><span data-i18n="notes.show">Notes</span></button>
+    </div>
+
+    <div id="composerDock" class="composer-dock">
+        <div class="composer-grid">
+            <div id="composer" class="composer" role="group" data-i18n-attr="aria-label:composer.label" aria-label="Prompt and settings">
+                <div class="composer-main">
+                    <button id="imageSlot" type="button" class="image-slot" popovertarget="imagePop" data-i18n-attr="title:input.title">
+                        <img id="slotThumb" alt="" hidden>
+                        <svg class="ink slot-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M4 16 L8 12 L11 15 L13 13 L16 16"/><path d="M19.5 3 V9 M16.5 6 H22.5"/></svg>
+                    </button>
+                    <div class="prompt-box">
+                        <textarea id="prompt" rows="2" data-i18n-attr="aria-label:prompt.title;placeholder:prompt.title" translate="no">a lovely cat, highly detailed</textarea>
+                        <div id="negativeBox" class="negative-box" hidden>
+                            <textarea id="negativePrompt" rows="1" data-i18n-attr="placeholder:prompt.negativeHint;aria-label:prompt.negative"></textarea>
+                            <button id="negativeHide" type="button" class="ghost icon" data-i18n-attr="title:prompt.negativeHide;aria-label:prompt.negativeHide" translate="no">✕</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="composer-bar">
+                    <div class="chips">
+                        <button id="chipModel" type="button" class="chip-btn" popovertarget="modelPop" data-focus="presetList"><span id="chipModelDot" class="dot" aria-hidden="true"></span><span id="chipModelText"></span></button>
+                        <button id="chipSize" type="button" class="chip-btn" popovertarget="sizePop" data-focus="width"></button>
+                        <button id="chipSteps" type="button" class="chip-btn" popovertarget="sizePop" data-focus="steps"></button>
+                        <button id="chipCfg" type="button" class="chip-btn" popovertarget="sizePop" data-focus="cfg"></button>
+                        <button id="chipSeed" type="button" class="chip-btn" popovertarget="sizePop" data-focus="seed"></button>
+                        <button id="chipLora" type="button" class="chip-btn" popovertarget="loraPop"><span data-i18n="lora.title">LoRA</span><span id="loraCount" class="count"></span></button>
+                        <button id="chipNegative" type="button" class="chip-btn" aria-controls="negativeBox" aria-expanded="false"><span class="dot" aria-hidden="true"></span><span data-i18n="prompt.negative">Negative prompt</span></button>
+                        <button id="chipAdvanced" type="button" class="chip-btn" popovertarget="advancedPop" data-i18n="adv.title">Advanced</button>
+                    </div>
+                    <div class="actions">
+                        <label class="count-field" data-i18n-attr="title:gen.countHint">
+                            <span aria-hidden="true">×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count">
+                        </label>
+                        <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
+                        <button id="generate" type="button" class="primary" disabled>
+                            <span data-i18n="gen.generate">Generate</span> <kbd translate="no">Ctrl ↵</kbd>
+                        </button>
+                    </div>
+                </div>
+                <div class="diag-row web-only">
+                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
+                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modelPop" class="pop" popover role="dialog" aria-labelledby="modelPopTitle">
+        <h2 id="modelPopTitle" class="pop-title" data-i18n="model.title">Model</h2>
+        <select id="preset" hidden tabindex="-1" aria-hidden="true"></select>
+        <div id="presetList" class="preset-list" role="group" data-i18n-attr="aria-label:model.preset" aria-label="Preset"></div>
+        <div class="preset-meta" hidden>
+            <span id="presetSize" class="badge"></span>
+            <span id="presetSpeed" class="badge"></span>
+            <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">downloaded</span>
+        </div>
+        <div class="buttons">
+            <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
+            <button id="modelLicense" type="button" class="ghost desktop-only" data-i18n="desktop.license">Model license</button>
+        </div>
+        <p id="modelState" class="help"></p>
+        <p id="presetVram" class="help vram" hidden></p>
+        <p id="presetNote" class="help"></p>
+        <p class="pop-foot"><a id="manageModels" class="link" href="#models" data-i18n="model.manage">Manage models</a></p>
+    </div>
+    <div id="sizePop" class="pop" popover role="dialog" aria-labelledby="sizePopTitle">
+        <h2 id="sizePopTitle" class="pop-title" data-i18n="settings.title">Size and steps</h2>
+        <div class="aspect" role="group" data-i18n-attr="aria-label:settings.aspect">
+            <button type="button" data-aspect="1:1">1:1</button>
+            <button type="button" data-aspect="4:3">4:3</button>
+            <button type="button" data-aspect="3:4">3:4</button>
+            <button type="button" data-aspect="16:9">16:9</button>
+            <button type="button" data-aspect="9:16">9:16</button>
+        </div>
+        <div class="grid2">
+            <label><span data-i18n="settings.width">Width</span><input id="width" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.height">Height</span><input id="height" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.steps">Steps</span><input id="steps" type="number" value="20" min="1"></label>
+            <label><span data-i18n="settings.cfg">CFG</span><input id="cfg" type="number" value="7" step="0.5"></label>
+            <label class="seed-field"><span data-i18n="settings.seed">Seed</span>
+                <span class="inline">
+                    <input id="seed" type="number" value="42">
+                    <button id="randomSeedBtn" type="button" class="ghost icon" data-i18n-attr="title:settings.newSeed" title="New seed">🎲</button>
+                </span>
+            </label>
+            <label class="check-field"><input id="randomSeed" type="checkbox"> <span data-i18n="settings.randomSeed">New seed each time</span></label>
+        </div>
+    </div>
+    <div id="imagePop" class="pop" popover role="dialog" aria-labelledby="imagePopTitle">
+        <h2 id="imagePopTitle" class="pop-title" data-i18n="input.title">Start from a picture</h2>
+        <p class="help" data-i18n="input.help">Drop an image here or anywhere on the page. img2img keeps its layout; edit models (FLUX.2 Klein) follow an instruction such as "make it night".</p>
+        <label id="dropZone" class="drop-zone">
+            <input id="inputImage" type="file" accept="image/*">
+            <span data-i18n="input.pick">Choose or drop an image</span>
+        </label>
+        <div id="inputPreview" class="input-preview" hidden>
+            <img id="inputThumb" alt="">
+            <div>
+                <button id="applyInputSettings" type="button" class="secondary" hidden data-i18n="input.applySettings">Use its settings</button>
+                <button id="clearInput" type="button" class="ghost" data-i18n="input.remove">Remove</button>
+            </div>
+        </div>
+        <div class="grid2">
+            <label data-i18n-attr="title:input.modeHint"><span data-i18n="input.mode">Use the image as</span>
+                <select id="inputMode">
+                    <option value="init" data-i18n="input.init">img2img start</option>
+                    <option value="ref" data-i18n="input.ref">edit reference</option>
+                </select></label>
+            <label data-i18n-attr="title:input.strengthHint"><span data-i18n="input.strength">Strength</span>
+                <input id="strength" type="number" value="0.75" step="0.05" min="0" max="1"></label>
+        </div>
+    </div>
+    <div id="loraPop" class="pop" popover role="dialog" aria-labelledby="loraPopTitle">
+        <h2 id="loraPopTitle" class="pop-title" data-i18n="lora.title">LoRA</h2>
+        <p class="help web-only" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
+        <p class="help desktop-only" data-i18n="lora.helpDesktop">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.</p>
+        <div id="loras"></div>
+        <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Add LoRA</button></div>
+    </div>
+    <div id="advancedPop" class="pop" popover role="dialog" aria-labelledby="advancedPopTitle">
+        <h2 id="advancedPopTitle" class="pop-title" data-i18n="adv.title">Advanced</h2>
+        <span id="samplerLabel" class="lbl" data-i18n="adv.sampler">Sampler</span>
+        <div class="pills" role="group" aria-labelledby="samplerLabel" data-select="sampleMethod" translate="no"></div>
+        <select id="sampleMethod" hidden translate="no">
+            <option value="" data-i18n="adv.default">default</option>
+            <option>euler_a</option><option>euler</option><option>dpm++2m</option>
+            <option>dpm++2s_a</option><option>lcm</option><option>ddim_trailing</option>
+        </select>
+        <span id="schedulerLabel" class="lbl" data-i18n="adv.scheduler" data-i18n-attr="title:adv.schedulerHint">Scheduler</span>
+        <div class="pills" role="group" aria-labelledby="schedulerLabel" data-select="scheduler" translate="no"></div>
+        <select id="scheduler" hidden translate="no">
+            <option value="" data-i18n="adv.default">default</option>
+            <option>discrete</option><option>karras</option><option>exponential</option>
+            <option>sgm_uniform</option><option>simple</option>
+        </select>
+        <div class="grid2">
+            <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
+            <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction" translate="no">
+                <option value="" data-i18n="adv.auto">auto-detect</option>
+                <option>eps</option><option>v</option>
+            </select></label>
+            <label class="web-only"><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
+        </div>
+        <label class="check-field web-only"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
+        <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
+    </div>
+</section>
+
+<!-- ================= Gallery ================= -->
+<section id="view-gallery" class="view" data-view="gallery" hidden>
+    <div class="view-head">
+        <div>
+            <p class="lead" data-i18n="gallery.lead">Every image you make is kept in this browser, on this device, with its prompt and settings. Downloaded PNGs carry the settings too: drop one back on the page to reuse them.</p>
+        </div>
+        <div class="note blue tilt-r hide-sm web-only">
+            <span class="mark m-yellow" data-i18n="notes.galleryLocal">Stored only here</span>
+            <span class="sub" data-i18n="notes.galleryLocalSub">Clearing site data deletes it, so export what you want to keep.</span>
+        </div>
+    </div>
+    <div class="toolbar">
+        <input id="gallerySearch" type="search" data-i18n-attr="placeholder:gallery.search;aria-label:gallery.search">
+        <button id="pickFolder" type="button" class="secondary web-only" data-i18n="gallery.folder">Also save to a folder…</button>
+        <button id="openGallery" type="button" class="secondary desktop-only" data-i18n="desktop.openFolder">Open the folder</button>
+        <button id="chooseGallery" type="button" class="secondary desktop-only" data-i18n="desktop.change">Change…</button>
+        <button id="exportZip" type="button" class="secondary" data-i18n="gallery.export">Export all (.zip)</button>
+        <label class="btn secondary"><input id="importImages" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden><span data-i18n="gallery.import">Import images</span></label>
+        <button id="clearGallery" type="button" class="ghost danger" data-i18n="gallery.clear">Delete all</button>
+    </div>
+    <p id="galleryInfo" class="help"></p>
+    <p id="galleryFolder" class="help desktop-only"></p>
+    <div id="galleryGrid" class="gallery-grid"></div>
+    <div id="galleryEmpty" class="empty-card paper" hidden>
+        <div class="note pencil">
+            <span data-i18n="gallery.empty">Nothing here yet</span>
+            <span class="sub" data-i18n="gallery.emptySub">Generate an image and it will show up here.</span>
+        </div>
+    </div>
+    <aside class="promo-slot wide web-only" data-slot="gallery" data-i18n-attr="aria-label:promo.sponsored" aria-label="Sponsored"></aside>
+</section>
+
+<!-- ================= Benchmarks ================= -->
+<section id="view-benchmarks" class="view" data-view="benchmarks" hidden>
+    <div class="view-head">
+        <div>
+            <p class="lead" data-i18n="bench.lead">How long one image takes, measured with the model already loaded. The first image after loading also compiles GPU shaders and takes longer.</p>
+        </div>
+    </div>
+    <div class="bench-grid">
+        <section class="card">
+            <h2 class="card-title" data-i18n="bench.runTitle">Test your GPU</h2>
+            <p class="help" data-i18n="bench.runHelp">Runs SD-Turbo at 512×512 (1.9 GB download the first time): one warm-up image, then three timed ones. Images are not saved to the gallery.</p>
+            <div class="buttons"><button id="runBench" type="button" class="primary" data-i18n="bench.run">Run benchmark</button></div>
+            <p id="benchStatus" class="help" role="status"></p>
+            <div id="benchResult" class="bench-result" hidden></div>
+            <h3 data-i18n="bench.history">Your results</h3>
+            <div id="benchHistory" class="help"></div>
+        </section>
+        <section class="card">
+            <h2 class="card-title" data-i18n="bench.tableTitle">Measured times</h2>
+            <div class="table-wrap"><table id="benchTable" class="table"></table></div>
+            <p class="help" id="benchNote"></p>
+        </section>
+    </div>
+</section>
+
+<!-- ================= Apps ================= -->
+<section id="view-apps" class="view" data-view="apps" hidden>
+    <div class="view-head">
+        <div>
+            <h2 class="hero" data-i18n="apps.title">More than a browser tab</h2>
+            <p class="lead" data-i18n="apps.lead">The web app is free and stays free. Native apps for Windows and Android are in the works: same engine, more speed and bigger models.</p>
+        </div>
+    </div>
+    <div class="apps-grid">
+        <article class="card app-card">
+            <div class="app-icon" aria-hidden="true">🌐</div>
+            <h2 data-i18n="apps.webTitle">Web</h2>
+            <p class="app-tag ok" data-i18n="apps.webTag">Free · available now</p>
+            <ul>
+                <li data-i18n="apps.web1">Runs in Chrome or Edge, nothing to install</li>
+                <li data-i18n="apps.web2">Models up to about 10 GB</li>
+                <li data-i18n="apps.web3">Gallery stored in your browser</li>
+            </ul>
+            <a class="btn secondary" href="#create" data-i18n="apps.webCta">Start creating</a>
+        </article>
+        <article class="card app-card featured">
+            <div class="app-icon" aria-hidden="true">🖥️</div>
+            <h2 data-i18n="apps.desktopTitle">Desktop (Windows)</h2>
+            <p class="app-tag" data-i18n="apps.desktopTag">Coming soon · one-time purchase</p>
+            <ul>
+                <li data-i18n="apps.desktop1">Native GPU access, without the browser's memory limits</li>
+                <li data-i18n="apps.desktop2">Bigger, higher-quality models such as Krea 2</li>
+                <li data-i18n="apps.desktop3">Your own model and LoRA folders, files on disk</li>
+                <li data-i18n="apps.desktop4">Works offline, no account</li>
+            </ul>
+            <button type="button" class="primary interest" data-app="desktop" data-i18n="apps.want">I want this</button>
+        </article>
+        <article class="card app-card">
+            <div class="app-icon" aria-hidden="true">📱</div>
+            <h2 data-i18n="apps.androidTitle">Android</h2>
+            <p class="app-tag" data-i18n="apps.androidTag">In development</p>
+            <ul>
+                <li data-i18n="apps.android1">Uses the phone's NPU on Snapdragon 8 Gen 2 and newer</li>
+                <li data-i18n="apps.android2">About 4 s per SD-Turbo image on a Galaxy S23 Ultra</li>
+                <li data-i18n="apps.android3">Fully offline</li>
+            </ul>
+            <button type="button" class="primary interest" data-app="android" data-i18n="apps.want">I want this</button>
+        </article>
+    </div>
+    <p class="help center" data-i18n="apps.voteNote">"I want this" only counts a vote (no email, no account). It helps decide what ships first.</p>
+
+    <section id="supportSection" class="card support-card paper">
+        <div>
+            <h2 data-i18n="support.title">Support the free web app</h2>
+            <p data-i18n="support.text">The web app has no ads from ad networks and no trackers. If it saves you time, a coffee helps pay for the server and the GPUs it's tested on.</p>
+            <a id="coffeeLink" class="btn coffee" href="#support"><span aria-hidden="true">☕</span> <span data-i18n="support.coffee">Buy me a coffee</span></a>
+            <p id="coffeeSoon" class="help" hidden data-i18n="support.soon">The coffee link is coming soon.</p>
+        </div>
+        <div class="note red tilt-r">
+            <span class="mark m-pink" data-i18n="notes.thanks">Thank you! ♥</span>
+            <span class="sub" data-i18n="notes.thanksSub">Coffee + Stable Diffusion = happiness</span>
+        </div>
+    </section>
+</section>
+
+<!-- ================= Models ================= -->
+<section id="view-models" class="view" data-view="models" hidden>
+    <p id="modelsBusy" class="help models-busy" hidden data-i18n="models.busy">Images are being generated: loading or deleting a model waits until the queue is done.</p>
+    <div class="models-grid">
+        <div id="modelCards" class="model-cards"></div>
+        <div class="models-side">
+            <section class="card web-only">
+                <h2 class="card-title" data-i18n="help.storageTitle">Storage on this device</h2>
+                <div class="storage-bar" aria-hidden="true"><span id="storageFill"></span></div>
+                <p id="storageUsage" class="help"></p>
+                <p id="persistState" class="help"></p>
+            </section>
+            <section id="customCard" class="card web-only">
+                <h2 class="card-title" data-i18n="model.customName">Custom (your own files or URLs)</h2>
+                <details id="customFiles" class="sub-details">
+                    <summary data-i18n="model.files">Model files (custom file or URL)</summary>
+                    <p class="help" data-i18n="model.filesHelp">Pick a file or enter a URL for each part. Use either a single-file checkpoint, or a diffusion model with its text encoder and VAE. Files are copied into browser storage once and reused on later visits.</p>
+                    <div id="components"></div>
+                </details>
+                <div class="buttons"><button id="loadCustom" type="button" class="secondary" data-i18n="model.load">Load model</button></div>
+            </section>
+            <section class="card desktop-only">
+                <h2 class="card-title" data-i18n="models.folderTitle">Models folder</h2>
+                <div class="buttons">
+                    <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
+                </div>
+                <p class="help"><span id="modelsFolder"></span>
+                    <button id="chooseModels" type="button" class="link" data-i18n="desktop.change">Change…</button></p>
+                <p class="help" data-i18n="desktop.modelsHelp"></p>
+            </section>
+            <section id="otherFilesCard" class="card web-only" hidden>
+                <h2 class="card-title" data-i18n="models.otherFiles">Other downloaded files</h2>
+                <p class="help" data-i18n="models.otherFilesHelp">Files of your own models, and of models that are no longer offered.</p>
+                <div id="cachedModels"></div>
+            </section>
+        </div>
+    </div>
+</section>
+
+<!-- ================= Help ================= -->
+<section id="view-help" class="view" data-view="help" hidden>
+    <div class="view-head">
+        <div>
+            <p id="adapter" class="lead"></p>
+        </div>
+        <div class="note red tilt-l hide-sm">
+            <span class="mark m-yellow" data-i18n="notes.setup">Important to set up!</span>
+            <span class="sub" data-i18n="notes.setupSub">Otherwise Chrome may use the weaker, integrated graphics.</span>
+        </div>
+    </div>
+    <div class="help-grid">
+        <section class="card prose">
+            <h2 class="card-title" data-i18n="help.setupTitle">Browser and Windows setup</h2>
+            <ol data-i18n-html="help.setup"></ol>
+        </section>
+        <section class="card">
+            <p class="help" data-i18n-html="help.modelsLink"></p>
+            <h2 class="card-title" data-i18n="help.privacyTitle">Privacy</h2>
+            <p class="help" data-i18n="help.privacy">Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If "Send diagnostics" is on (under the Generate button), the page sends browser and GPU details and timings, and the engine's log only when something fails (with prompts removed).</p>
+        </section>
+    </div>
+</section>
+<!-- ================= About ================= -->
+<section id="view-about" class="view" data-view="about" hidden>
+    <div class="view-head">
+        <div>
+            <h2 class="hero brand-name" translate="no">Brulion</h2>
+            <p class="lead" data-i18n="about.lead">Image generation on your own graphics card, in the browser.</p>
+        </div>
+    </div>
+    <div class="help-grid">
+        <section class="card prose">
+            <h2 class="card-title" data-i18n="about.poweredTitle">Powered by stable-diffusion.cpp + ggml</h2>
+            <p data-i18n-html="about.powered"></p>
+            <p id="copyright" class="copyright"></p>
+            <h3 data-i18n="about.modelsTitle">Models</h3>
+            <p data-i18n="about.models">Model files are downloaded from Hugging Face; Brulion does not host them. Each comes under its own license, which you accept by using it:</p>
+            <ul class="model-licenses">
+                <li translate="no"><b>SD-Turbo</b> (Stability AI): <a href="model-licenses/stability-ai-community-license.md" target="_blank" rel="noopener">Stability AI Community License</a>, <a href="https://stability.ai/use-policy" target="_blank" rel="noopener">Acceptable Use Policy</a>. Powered by Stability AI.<br><span class="dim">This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved</span></li>
+                <li data-i18n-html="about.licKrea"><b>Krea 2 Turbo</b> (Krea): <a href="model-licenses/krea-2-community-license.pdf" target="_blank" rel="noopener">Krea 2 Community License</a>, <a href="https://www.krea.ai/krea-2-use-policy" target="_blank" rel="noopener">Acceptable Use Policy</a>. Its content filter uses <b>Falconsai/nsfw_image_detection</b> (Apache-2.0).<br><span class="dim">Krea 2 is licensed under the Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.</span></li>
+                <li translate="no"><b>SDXL 1.0 base</b> (Stability AI), <b>SDXL-Lightning LoRA</b> (ByteDance): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a></li>
+                <li data-i18n-html="about.licAnimagine"><b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href="model-licenses/hyper-sd.md" target="_blank" rel="noopener">Hyper-SD license</a></li>
+                <li data-i18n-html="about.licIllustrious"><b>Illustrious XL v1.0</b> (OnomaAI): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href="model-licenses/hyper-sd.md" target="_blank" rel="noopener">Hyper-SD license</a></li>
+                <li data-i18n-html="about.licApache"><b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b> and <b>Qwen3-VL-4B</b> text encoders (Qwen), the <b>Wan 2.1</b> VAE (Wan team): <a href="model-licenses/apache-2.0.txt" target="_blank" rel="noopener">Apache-2.0</a></li>
+                <li translate="no"><b>TAESD</b>, <b>SDXL VAE FP16 Fix</b> (madebyollin): MIT</li>
+            </ul>
+            <p class="help"><a href="model-licenses/NOTICE.txt" target="_blank" rel="noopener" data-i18n="about.modelNotices">All model notices as a text file</a></p>
+            <h3 data-i18n="about.termsTitle">Terms of use</h3>
+            <div class="terms" data-i18n-html="about.terms"></div>
+            <p id="termsAcceptedAt" class="help desktop-only"></p>
+        </section>
+        <section class="card">
+            <h2 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h2>
+            <p class="help" data-i18n="about.licensesHelp">This app includes the following open-source software. Their copyright notices and license terms:</p>
+            <div id="licenses" class="licenses"></div>
+            <p class="help"><a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener" data-i18n="about.licensesFile">All notices as a text file</a></p>
+        </section>
+    </div>
+</section>
+<!-- ================= Changelog ================= -->
+<section id="view-changelog" class="view" data-view="changelog" hidden>
+    <div class="view-head">
+        <div>
+            <p class="lead" data-i18n="changelog.lead">Changes to Brulion, newest first.</p>
+        </div>
+    </div>
+    <div id="changelog" class="changelog"></div>
+</section>
+<!-- ================= Check an image ================= -->
+<section id="view-verify" class="view" data-view="verify" hidden>
+    <div class="view-head">
+        <div>
+            <p class="lead" data-i18n="verify.lead">Find out whether an image was made with Brulion. The check runs in your browser; the image is not uploaded.</p>
+        </div>
+    </div>
+    <section class="card verify">
+        <label class="btn secondary"><input id="verifyFile" type="file" accept="image/*" hidden><span data-i18n="verify.pick">Choose an image</span></label>
+        <p class="help" data-i18n="verify.help">Brulion marks every image in three ways: signed Content Credentials (C2PA), an invisible TrustMark watermark that survives screenshots and re-saving, and AI-generated metadata. The first check downloads the 47 MB watermark detector once.</p>
+        <div id="verifyResult" aria-live="polite"></div>
+    </section>
+</section>
+</main>
+
+<footer class="footer">
+    <span class="brand-name" translate="no">Brulion</span>
+    <span aria-hidden="true">·</span>
+    <span data-i18n-html="footer.powered"></span>
+    <span aria-hidden="true">·</span>
+    <span data-i18n="footer.stability">Powered by Stability AI</span>
+    <span aria-hidden="true">·</span>
+    <a href="#about" data-i18n="footer.licenses">About and licenses</a>
+    <span class="web-only" aria-hidden="true">·</span>
+    <a class="web-only" href="#changelog" data-i18n="footer.changelog">What's new</a>
+    <span class="web-only" aria-hidden="true">·</span>
+    <a class="web-only" href="#verify" data-i18n="footer.verify">Check an image</a>
+</footer>
+</div>
+
+<dialog id="viewer" class="viewer">
+    <div class="viewer-body">
+        <div class="viewer-image"><img id="viewerImg" alt=""></div>
+        <div class="viewer-side">
+            <div class="viewer-nav">
+                <button id="viewerPrev" type="button" class="ghost icon" data-i18n-attr="title:viewer.prev">←</button>
+                <button id="viewerNext" type="button" class="ghost icon" data-i18n-attr="title:viewer.next">→</button>
+                <button id="viewerClose" type="button" class="ghost icon" data-i18n-attr="title:viewer.close">✕</button>
+            </div>
+            <p id="viewerPrompt" class="viewer-prompt"></p>
+            <dl id="viewerMeta" class="meta"></dl>
+            <div class="viewer-actions">
+                <button id="viewerReuse" type="button" class="primary" data-i18n="viewer.reuse">Reuse settings</button>
+                <button id="viewerInput" type="button" class="secondary" data-i18n="viewer.useAsInput">Use as input image</button>
+                <button id="viewerDownload" type="button" class="secondary" data-i18n="stage.download">Download</button>
+                <button id="viewerCopy" type="button" class="secondary" data-i18n="viewer.copyPrompt">Copy prompt</button>
+                <button id="viewerDelete" type="button" class="ghost danger" data-i18n="viewer.delete">Delete</button>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="confirmDialog" class="confirm">
+    <form method="dialog">
+        <p id="confirmText"></p>
+        <div class="buttons">
+            <button value="cancel" class="secondary" data-i18n="common.cancel">Cancel</button>
+            <button value="ok" class="primary danger-bg" data-i18n="common.ok">OK</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="termsDialog" class="diag">
+    <form method="dialog">
+        <h2 data-i18n="terms.title">Before your first image</h2>
+        <p data-i18n="terms.lead">Brulion runs AI models that come under their own licenses. To use it, please read and accept the terms of use:</p>
+        <div class="terms terms-scroll" data-i18n-html="about.terms"></div>
+        <p class="help" data-i18n-html="terms.licensesLink"></p>
+        <label class="check-field"><input id="termsAgree" type="checkbox"> <span data-i18n="terms.agree">I have read and accept the terms of use, including the model licenses and their use restrictions.</span></label>
+        <div class="buttons">
+            <button value="cancel" class="secondary" data-i18n="terms.cancel">Not now</button>
+            <button id="termsAccept" value="agree" disabled data-i18n="terms.accept">Accept and continue</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="diagDialog" class="diag">
+    <form method="dialog">
+        <h2 data-i18n="diag.title">Help make it work on every graphics card</h2>
+        <p data-i18n="diag.text">Running AI models in a browser is new, and every GPU, driver and browser version behaves a bit differently. When something breaks on your computer, diagnostics are often the only way I can find out what went wrong and fix it.</p>
+        <div class="diag-lists">
+            <div>
+                <h3 data-i18n="diag.sentTitle">What is sent</h3>
+                <ul data-i18n-html="diag.sent"></ul>
+            </div>
+            <div>
+                <h3 data-i18n="diag.neverTitle">Never sent</h3>
+                <ul data-i18n-html="diag.never"></ul>
+            </div>
+        </div>
+        <p class="help" data-i18n="diag.change">You can change this any time with the checkbox under the Generate button.</p>
+        <div class="diag-foot">
+            <div class="note blue tilt-l">
+                <span class="mark m-green" data-i18n="diag.thanks">Thanks for helping!</span>
+            </div>
+            <div class="buttons">
+                <button value="off" class="secondary" data-i18n="diag.off">Turn off</button>
+                <button value="on" class="primary" data-i18n="diag.on">Keep diagnostics on</button>
+            </div>
+        </div>
+    </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<!-- c2pa-web (vendor/c2pa) imports its one dependency by bare name. -->
+<script type="importmap">{ "imports": { "highgain": "./vendor/c2pa/highgain.js" } }</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

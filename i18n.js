@@ -5,6 +5,10 @@ export const STRINGS = {
     en: {
         "nav.create": "Create",
         "nav.gallery": "Gallery",
+        "meta.description": "Generate images with Stable Diffusion, FLUX, Z-Image and more on your own GPU, in the browser. Prompts and images stay on your computer.",
+        "lang.bannerText": "This page is also in English.",
+        "lang.bannerSwitch": "Switch to English",
+        "lang.bannerClose": "Close",
         "funnel.cuda": "You can generate this up to {n}× faster in the desktop app, with CUDA on an NVIDIA GPU.",
         "funnel.vulkan": "You can generate this up to {n}× faster in the desktop app, with Vulkan on any GPU.",
         "funnel.link": "See the desktop app",
@@ -247,7 +251,7 @@ export const STRINGS = {
         "meta.time": "Took",
         "meta.date": "Made",
 
-        "confirm.clearGallery": "Delete all {count} images from this browser? Export them first if you want to keep them.",
+        "confirm.clearGallery": { one: "Delete the image from this browser? Export it first if you want to keep it.", other: "Delete all {n} images from this browser? Export them first if you want to keep them." },
         "confirm.deleteImage": "Delete this image?",
         "confirm.deleteModel": "Delete {name} ({size}) from browser storage? It will be downloaded again when needed.",
         "confirm.bench": "The benchmark loads SD-Turbo (1.9 GB download the first time) in place of the current model. Continue?",
@@ -265,7 +269,7 @@ export const STRINGS = {
         "toast.modelInUse": "This file is in use by the loaded model. Load another model first, or reload the page.",
         "toast.noFolderApi": "This browser can't save to folders; use Download or Export instead.",
         "toast.markFailed": "This image could not be marked as AI-generated, so it can't be downloaded. See the log.",
-        "toast.exportSkipped": "{n} images could not be marked as AI-generated and were left out of the zip.",
+        "toast.exportSkipped": { one: "{n} image could not be marked as AI-generated and was left out of the zip.", other: "{n} images could not be marked as AI-generated and were left out of the zip." },
 
         "bench.title": "Benchmarks",
         "bench.lead": "How long one image takes, measured with the model already loaded. The first image after loading also compiles GPU shaders and takes longer.",
@@ -419,6 +423,10 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
     pl: {
         "nav.create": "Twórz",
         "nav.gallery": "Galeria",
+        "meta.description": "Generuj obrazy modelami Stable Diffusion, FLUX, Z-Image i innymi na własnej karcie graficznej, w przeglądarce. Prompty i obrazy zostają na Twoim komputerze.",
+        "lang.bannerText": "Ta strona jest też po polsku.",
+        "lang.bannerSwitch": "Przejdź na polski",
+        "lang.bannerClose": "Zamknij",
         "funnel.cuda": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z CUDA na karcie NVIDIA.",
         "funnel.vulkan": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z Vulkanem na dowolnej karcie graficznej.",
         "funnel.link": "Zobacz aplikację na komputer",
@@ -661,7 +669,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "meta.time": "Czas",
         "meta.date": "Utworzono",
 
-        "confirm.clearGallery": "Usunąć wszystkie obrazy ({count}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.",
+        "confirm.clearGallery": "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.",
         "confirm.deleteImage": "Usunąć ten obraz?",
         "confirm.deleteModel": "Usunąć {name} ({size}) z pamięci przeglądarki? W razie potrzeby pobierze się ponownie.",
         "confirm.bench": "Test wczyta SD-Turbo (1,9 GB do pobrania za pierwszym razem) w miejsce bieżącego modelu. Kontynuować?",
@@ -853,7 +861,7 @@ export const DESKTOP = {
         "desktop.galleryFolder": "Every image is also saved as a Brulion-….png file in {path}. Such files put there show up here, and deleting here moves the file to the Recycle Bin. Other files in the folder are left alone.",
         "desktop.change": "Change…",
         "desktop.openFolder": "Open the folder",
-        "confirm.clearGallery": "Move all {count} images to the Recycle Bin?",
+        "confirm.clearGallery": { one: "Move the image to the Recycle Bin?", other: "Move all {n} images to the Recycle Bin?" },
         "confirm.deleteImage": "Move this image to the Recycle Bin?",
     },
     pl: {
@@ -874,7 +882,7 @@ export const DESKTOP = {
         "desktop.galleryFolder": "Każdy obraz jest też zapisywany jako plik Brulion-….png w {path}. Takie pliki wrzucone tam pojawią się tutaj, a usunięcie tutaj przenosi plik do Kosza. Innych plików w folderze aplikacja nie rusza.",
         "desktop.change": "Zmień…",
         "desktop.openFolder": "Otwórz folder",
-        "confirm.clearGallery": "Przenieść wszystkie obrazy ({count}) do Kosza?",
+        "confirm.clearGallery": "Przenieść wszystkie obrazy ({n}) do Kosza?",
         "confirm.deleteImage": "Przenieść ten obraz do Kosza?",
     },
 };
@@ -886,10 +894,26 @@ export function setVariant(value) {
 }
 
 const STORAGE_KEY = "sd-web.lang";
-let lang = "en";
-try {
-    lang = localStorage.getItem(STORAGE_KEY) ?? "";
-} catch {}
+// On the web the address names the language: /pl/ is Polish, any other page English (FR-L2). The
+// desktop app has no addresses, so it keeps the saved choice, or else the system's language.
+export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && typeof window.sdInfo !== "function"
+    ? (/\/pl\/(index\.html)?$/.test(location.pathname) ? "pl" : "en") : null;
+
+export function savedLang() {
+    try {
+        return localStorage.getItem(STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+export function saveLang(value) {
+    try {
+        localStorage.setItem(STORAGE_KEY, value);
+    } catch {}
+}
+
+let lang = PAGE_LANG ?? savedLang() ?? "";
 if (!STRINGS[lang]) {
     lang = navigator.languages?.some((l) => l.toLowerCase().startsWith("pl")) ? "pl" : "en";
 }
@@ -945,10 +969,9 @@ export function applyTranslations(root = document) {
     }
 }
 
+// The desktop app switches in place; the web page goes to the other language's address instead.
 export function setLang(value) {
     lang = STRINGS[value] ? value : "en";
-    try {
-        localStorage.setItem(STORAGE_KEY, lang);
-    } catch {}
+    saveLang(lang);
     applyTranslations();
 }

@@ -93,8 +93,8 @@ SD_WEB_BUILD=<build-wasm64> node --test   # also checks that C++ exceptions are 
 
 `check.mjs` fails when a text exists in one language only, a plural form is missing, a key used
 by the page or a script doesn't exist, `index.html` holds text outside `data-i18n` (mark names
-and symbols `translate="no"`), or a module a shipped file imports is missing from
-`ui-files.cmake`.
+and symbols `translate="no"`), a module a shipped file imports is missing from
+`ui-files.cmake`, or `pl/index.html` differs from what `tools/build-pl.mjs` writes.
 
 ## Page
 
@@ -141,10 +141,17 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
   files (your own models, models no longer offered). The desktop app shows its models folder
   there instead. The model chip's panel lists the same models and links here.
 - **Help**: the Chrome and Windows setup steps, and privacy.
-- English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it.
-  `tp()` reads a text's plural forms ("2 kroki", "5 kroków") and `formatNumber()` writes numbers
-  the language's way ("0,58"); the page's existing counts and numbers move to them in a later
-  change, so some still show "0.58" in Polish.
+- English and Polish (`i18n.js`). On the web the address names the language: `/pl/` is Polish,
+  `/` English. The top bar's language link goes to the same view in the other language and
+  keeps the choice. A dismissible banner offers the kept choice, or else the browser's language,
+  when the page is in the other one; it never redirects. The desktop app has no addresses: its
+  button switches in place and the choice is kept. `tp()` reads a text's plural forms ("2 kroki",
+  "5 kroków") and `formatNumber()` writes every number shown the language's way ("0,58").
+- `pl/index.html`, the page at `/pl/`, is generated from `index.html` by
+  `node tools/build-pl.mjs`: it differs only in `lang`, the canonical link and the description
+  (`meta.description`). Edit `index.html` and run the generator; `check.mjs` fails when the
+  copy is out of date. The server sends `/pl/` that file and every other `/pl/<path>` the root's
+  `<path>` (`tools/serve.py` does the same).
 
 The build writes `THIRD_PARTY_LICENSES.txt` next to the page with the notices of everything
 compiled into `sd-web.wasm` (stable-diffusion.cpp, ggml, the bundled `thirdparty/` code,
