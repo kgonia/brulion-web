@@ -56,9 +56,12 @@ try {
     problems.push(e.message);
 }
 const shippedLicenses = new Set(read("ui-files.cmake").match(/set\(SD_WEB_MODEL_LICENSES([^)]*)\)/)[1].split(/\s+/).filter(Boolean));
-for (const url of JSON.stringify(catalogJson).match(/"(?:url|model|diffusionModel|uncondDiffusionModel|llm|vae|taesd|clipL)":\s*"[^"]*"/g) ?? []) {
-    const value = url.slice(url.indexOf(":") + 1).trim().slice(1, -1);
-    if (!value.startsWith("https://")) problems.push(`catalog.json: ${value} is not an https URL`);
+for (const [key, model] of Object.entries(catalogJson.models ?? {})) {
+    for (const entry of [model, ...(model.versions ?? [])]) {
+        for (const url of [...Object.values(entry.urls ?? {}), ...(entry.loras ?? []).map((lora) => lora.url)]) {
+            if (!String(url).startsWith("https://")) problems.push(`catalog.json: ${key}: ${url} is not an https URL`);
+        }
+    }
 }
 for (const [key, model] of Object.entries(CATALOG)) {
     if (!model.platforms.includes("web")) continue;
