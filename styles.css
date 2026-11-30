@@ -257,7 +257,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .coffee-note { position: relative; display: block; text-decoration: none; }
 .coffee-note:hover .mark { filter: brightness(.95); }
 /* Drawn in the page margin, pointing up at the coffee button in the top bar. */
-.coffee-arrow { position: absolute; right: -23px; top: -72px; }
+.coffee-arrow { position: absolute; right: -20px; top: -72px; }
 .mark { padding: 0 .22em; border-radius: .35em .7em .45em .6em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
         background: linear-gradient(100deg, transparent 1%, var(--h) 3%, var(--h) 97%, transparent 99%); }
 .m-yellow { --h: var(--h-yellow); } .m-pink { --h: var(--h-pink); } .m-green { --h: var(--h-green); } .m-blue { --h: var(--h-blue); }
