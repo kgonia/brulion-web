@@ -71,7 +71,7 @@ function presetSeconds(key) {
 
 // ---------- phones (web only): recommend the app before anything downloads ----------
 
-// "android", "iphone" or null (a computer or a tablet: the normal page). FR-W1, FR-W5.
+// "android", "iphone" or null (a computer or a tablet: the normal page).
 const PHONE = HOST ? null : detectPhone({
     userAgentData: navigator.userAgentData, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0,
     screen: { width: screen.width, height: screen.height }, coarsePointer: matchMedia("(pointer: coarse)").matches,
@@ -88,8 +88,8 @@ const stored = (storage) => {
 let phoneAnswered = !PHONE || stored(localStorage) === "hidden" || stored(sessionStorage) === "run";
 let phoneQuestion = null;
 
-// Resolves true once the page may download and run models here; the notice asks first on a phone
-// (NFR-P1). Closing it without an answer, or leaving for the app, asks again next time.
+// Resolves true once the page may download and run models here; the notice asks first on a phone,
+// before any download. Closing it without an answer, or leaving for the app, asks again next time.
 function phoneNoticeAnswered() {
     if (phoneAnswered) return Promise.resolve(true);
     phoneQuestion ??= new Promise((resolve) => {
@@ -124,7 +124,7 @@ function renderPhoneNotice() {
     app.target = SITE.playUrl ? "_blank" : "";
     app.rel = SITE.playUrl ? "noopener" : "";
     $("phoneComputer").textContent = t("phone.computer", { site: location.host || "Brulion" });
-    // The waiting list needs both addresses (decision 45); until then the vote stands in for it.
+    // The waiting list needs both addresses; until then the vote stands in for it.
     $("waitlist").hidden = !WAITLIST_ON;
     $("phoneVoteBox").hidden = WAITLIST_ON;
 }
@@ -515,8 +515,8 @@ function showStage(msg) {
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
-// Choosing a model only prepares it; its weights load with the first image (decision "No preload"),
-// lazily, also mid-sampling, so only a finished first image proves them loaded: a cancelled or
+// Choosing a model only prepares it; its weights load with the first image, lazily, also
+// mid-sampling, so only a finished first image proves them loaded: a cancelled or
 // failed one leaves the dot neutral.
 let weightsReady = false;
 // The queue (queue.js): the waiting jobs and the running one, in order.
@@ -1243,7 +1243,7 @@ $("generate").onclick = async () => {
     pumpQueue();
 };
 
-// One job per seed, each a snapshot of `snapshot`; saved at once, so a reload brings them back (B6).
+// One job per seed, each a snapshot of `snapshot`; saved at once, so a reload brings them back.
 function addJobs(snapshot, seeds, extra = {}) {
     const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId }).map((job) => ({ ...job, ...extra }));
     jobs.push(...added);
@@ -1270,7 +1270,7 @@ async function pumpQueue() {
     let outcome = null;
     try {
         if (!(await phoneNoticeAnswered()) || !(await ensureTermsAccepted())) {
-            // Not an answer yet, not a failure: the job waits, held, with the others (B6).
+            // Not an answer yet, not a failure: the job waits, held, with the others.
             keep = true;
             stop = true;
             setStatus(phoneAnswered ? "status.termsNeeded" : "status.phoneNotice");
@@ -1430,7 +1430,7 @@ function settleAgentJob(job, outcome) {
     resolve(outcome);
 }
 
-// While an agent's images wait or run the user sees it and can cancel them (FR-A5).
+// While an agent's images wait or run the user sees it and can cancel them.
 function renderAgentBar() {
     const active = jobs.filter((job) => job.agent && !job.held);
     $("agentBar").hidden = !active.length;
@@ -1465,7 +1465,7 @@ const blobAsDataUrl = (blob) => new Promise((resolve, reject) => {
     reader.readAsDataURL(blob);
 });
 
-// What the tools may do: the same as the form and the gallery view, nothing that deletes (NFR-S3).
+// What the tools may do: the same as the form and the gallery view, nothing that deletes.
 const agentPage = {
     models() {
         return Object.entries(PRESETS).filter(([key, preset]) => key !== "custom" && Object.keys(preset.urls ?? {}).length)
@@ -1498,7 +1498,7 @@ const agentPage = {
         return agentSettings();
     },
     // Through the queue, with the user's own rules: terms, the phone notice, the content filter,
-    // marking and the gallery (FR-A4). Waits for the images and returns their gallery ids.
+    // marking and the gallery. Waits for the images and returns their gallery ids.
     async generate({ prompt, negativePrompt, width, height, steps, cfg, seed, count, strength, inputImage }) {
         if (deviceLost) return { error: "The graphics device was lost; the user has to reload the page." };
         if (benchRunning) return { error: "The benchmark is running; try again when it has finished." };
@@ -1555,8 +1555,8 @@ const agentPage = {
     },
 };
 
-// Jobs saved by a tab that closed or crashed come back held, with Continue and Clear (decision
-// B6); those of another tab still open stay with it.
+// Jobs saved by a tab that closed or crashed come back held, with Continue and Clear; those of
+// another tab still open stay with it.
 async function restoreQueue() {
     let records = [];
     try {
@@ -2809,7 +2809,7 @@ const roomObserver = new ResizeObserver(() => {
 for (const [id] of ROOM) roomObserver.observe($(id));
 
 // Offers the saved language, or else the browser's first supported one, when it isn't this page's;
-// a dismissal is remembered for that pair. Never redirects (FR-L1).
+// a dismissal is remembered for that pair. Never redirects.
 function renderLanguageBanner() {
     if (HOST) return;
     const page = getLang();
@@ -2916,7 +2916,7 @@ setRunning(false);
 refreshCached();
 restoreQueue();
 // AI agents (WebMCP): only when switched on in config.js and the browser offers it; the page is the
-// same without (FR-A1).
+// same without.
 if (!HOST && SITE.webmcp) {
     if (SITE.webmcpTrialToken) {
         document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "origin-trial", content: SITE.webmcpTrialToken }));

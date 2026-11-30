@@ -1,4 +1,4 @@
-// Machine-readable AI-generation marking for the EU AI Act, Article 50(2). See wiki/ai-act.md.
+// Machine-readable AI-generation marking for the EU AI Act, Article 50(2).
 
 // ---------- invisible watermark: TrustMark (Adobe, MIT), variant Q ----------
 //
