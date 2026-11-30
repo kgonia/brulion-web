@@ -1033,6 +1033,16 @@ export function formatNumber(value, options = {}, language = lang) {
     return new Intl.NumberFormat(language, options).format(value);
 }
 
+// A short hash of a text (FNV-1a, 32 bits): the version of a text people agree to (the terms, the
+// waiting list's consent).
+export function textHash(text) {
+    let h = 0x811c9dc5;
+    for (const c of text) {
+        h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+}
+
 // Picks the current language from a { en, pl } object or returns a plain string as is.
 export function pick(value) {
     return typeof value === "object" && value ? value[lang] ?? value.en : value;

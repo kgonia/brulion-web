@@ -233,13 +233,15 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
     progress:indeterminate { animation: none; background: color-mix(in srgb, var(--accent) 40%, var(--surface-2)); }
 }
-/* The frame leaves room for the bars above it and the actions under it, so those stay above the
-   pinned composer; --banner-h is the language banner while it shows (main.js). */
+/* The frame leaves room for the bars above it and the actions and desktop line under it, so those
+   stay above the pinned composer; --banner-h and --funnel-h are set while they show (main.js). */
 .frame { display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius);
-         min-height: 240px; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--composer-h, 0px) - 260px - var(--banner-h, 0px));
+         min-height: 240px; aspect-ratio: 1 / 1;
+         max-height: calc(100vh - var(--composer-h, 0px) - 260px - var(--banner-h, 0px) - var(--funnel-h, 0px));
          width: 100%; overflow: hidden; }
 .frame.has-image { aspect-ratio: auto; background: var(--surface-2); }
-.frame .output { max-width: 100%; max-height: calc(100vh - var(--composer-h, 0px) - 262px - var(--banner-h, 0px)); display: block; }
+.frame .output { max-width: 100%; display: block;
+                 max-height: calc(100vh - var(--composer-h, 0px) - 262px - var(--banner-h, 0px) - var(--funnel-h, 0px)); }
 .stage-actions { margin-top: 10px; }
 .recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
