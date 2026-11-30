@@ -1160,7 +1160,7 @@ async function saveToGallery(params, image, input) {
         }
     }
     await refreshGallery();
-    return true;
+    return record;
 }
 
 // ---------- queue ----------
@@ -1203,16 +1203,22 @@ $("generate").onclick = async () => {
         $("seed").value = seeds[0];
         renderComposer();
     }
-    const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId });
-    jobs.push(...added);
-    tabLocked.then(() => queueStore.saveJobs(added.map((job) => ({ ...toStored(job), owner: TAB }))))
-        .catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
-    renderQueue();
+    addJobs(snapshot, seeds);
     if (matchMedia("(max-width: 900px)").matches) {
         $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
     }
     pumpQueue();
 };
+
+// One job per seed, each a snapshot of `snapshot`; saved at once, so a reload brings them back (B6).
+function addJobs(snapshot, seeds, extra = {}) {
+    const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId }).map((job) => ({ ...job, ...extra }));
+    jobs.push(...added);
+    tabLocked.then(() => queueStore.saveJobs(added.map((job) => ({ ...toStored(job), owner: TAB }))))
+        .catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
+    renderQueue();
+    return added;
+}
 
 // Runs the next job, then the one after. A failed or cancelled model load, a failed generation
 // and a lost device hold the jobs waiting then (they would most likely fail the same way) until
@@ -1228,6 +1234,7 @@ async function pumpQueue() {
     renderQueue();
     let stop = false;
     let keep = false;
+    let outcome = null;
     try {
         if (!(await phoneNoticeAnswered()) || !(await ensureTermsAccepted())) {
             // Not an answer yet, not a failure: the job waits, held, with the others (B6).
@@ -1238,19 +1245,26 @@ async function pumpQueue() {
             stop = true;
         } else if (cancelRequested) {
             setStatus("status.cancelled");
+            outcome = { cancelled: true };
         } else {
             const result = await runGeneration(job.params, { job });
             if (result) {
-                const saved = await saveToGallery({ ...job.params, width: result.image.width, height: result.image.height,
-                                                    seconds: +result.seconds.toFixed(2) }, result.image, result.input);
+                const seconds = +result.seconds.toFixed(2);
+                const saved = await saveToGallery({ ...job.params, width: result.image.width, height: result.image.height, seconds },
+                                                  result.image, result.input);
                 if (saved) {
                     setStatus("status.done", { s: fixed(result.seconds, 1) });
                     showFunnel(job.params.preset);
+                    outcome = { id: saved.id, seed: job.params.seed, width: result.image.width, height: result.image.height, seconds };
                 } else {
                     stop = true;
                 }
             } else {
                 stop = !cancelRequested && !["status.blockedPrompt", "status.blockedImage"].includes(status.key);
+                outcome = cancelRequested ? { cancelled: true }
+                    : status.key === "status.blockedPrompt" ? { blocked: "prompt", reason: "the model's content filter refused the prompt" }
+                    : status.key === "status.blockedImage" ? { blocked: "image", reason: "the model's content filter withheld the image" }
+                    : null;
             }
         }
     } catch (e) {
@@ -1260,11 +1274,16 @@ async function pumpQueue() {
         if (!keep) {
             jobs = jobs.filter((other) => other !== job);
             queueStore.deleteJob(job.id).catch(() => {});
+            settleAgentJob(job, outcome ?? { error: $("status").textContent });
         }
         currentJob = null;
         batch = null;
         if ((stop || deviceLost) && jobs.length) {
-            for (const other of jobs) other.held = true;
+            for (const other of jobs) {
+                other.held = true;
+                // The agent hears why; its jobs stay in the queue for the user to continue or clear.
+                settleAgentJob(other, { held: true, reason: $("status").textContent });
+            }
             queueRestored = false;
         }
         setRunning(false);
@@ -1278,7 +1297,10 @@ async function pumpQueue() {
 function removeJobs(list) {
     const removed = list.filter((job) => job !== currentJob);
     jobs = jobs.filter((job) => !removed.includes(job));
-    for (const job of removed) queueStore.deleteJob(job.id).catch(() => {});
+    for (const job of removed) {
+        queueStore.deleteJob(job.id).catch(() => {});
+        settleAgentJob(job, { cancelled: true });
+    }
     renderQueue();
 }
 
@@ -1319,8 +1341,10 @@ function renderGroup({ jobs: members }) {
         const label = document.createElement("span");
         label.textContent = [t("chip.seed", { n: job.params.seed }), runningNow ? t("queue.running") : ""].filter(Boolean).join(" · ");
         const full = [job.count > 1 ? t("status.batch", { i: job.index, n: job.count }) : "", t("chip.seed", { n: job.params.seed }),
-                      t(runningNow ? "queue.running" : job.held ? "queue.held" : "queue.waiting")].filter(Boolean).join(" · ");
+                      t(runningNow ? "queue.running" : job.held ? "queue.held" : "queue.waiting"), job.agent ? t("queue.byAgent") : ""]
+            .filter(Boolean).join(" · ");
         if (job.held) row.classList.add("held");
+        if (job.agent) row.classList.add("agent");
         row.title = full;
         row.append(label, runningNow
             ? queueButton(t("gen.cancel"), `${t("gen.cancel")}: ${full}`, () => $("cancel").click(), "ghost")
@@ -1332,6 +1356,7 @@ function renderGroup({ jobs: members }) {
 }
 
 function renderQueue() {
+    renderAgentBar();
     const label = $("generate").querySelector("[data-i18n]");
     label.dataset.i18n = currentJob || jobs.length ? "gen.addToQueue" : "gen.generate";
     label.textContent = t(label.dataset.i18n);
@@ -1359,6 +1384,143 @@ $("queueContinue").onclick = async () => {
     pumpQueue();
 };
 $("queueClear").onclick = () => removeJobs(held());
+
+// ---------- AI agents (WebMCP, web only): the page's side of webmcp.js ----------
+
+// An agent's generate call waits on its jobs: job id → resolve(outcome).
+const agentWaiters = new Map();
+
+function settleAgentJob(job, outcome) {
+    const resolve = agentWaiters.get(job.id);
+    if (!resolve) return;
+    agentWaiters.delete(job.id);
+    resolve(outcome);
+}
+
+// While an agent's images wait or run the user sees it and can cancel them (FR-A5).
+function renderAgentBar() {
+    const active = jobs.filter((job) => job.agent && !job.held);
+    $("agentBar").hidden = !active.length;
+    if (active.length) $("agentBarText").textContent = tp("agent.working", active.length);
+}
+
+$("agentCancel").onclick = () => {
+    if (currentJob?.agent && running) {
+        cancelRequested = true;
+        worker.postMessage({ type: "cancel" });
+    }
+    removeJobs(jobs.filter((job) => job.agent && !job.held));
+};
+
+function termsAcceptedNow() {
+    try {
+        termsAccepted ||= JSON.parse(localStorage.getItem(TERMS_KEY))?.version === TERMS_VERSION;
+    } catch {}
+    return HOST || termsAccepted;
+}
+
+function agentSettings() {
+    return { model: $("preset").value, negativePrompt: $("negativePrompt").value, width: Number($("width").value),
+             height: Number($("height").value), steps: Number($("steps").value), cfg: Number($("cfg").value), seed: Number($("seed").value),
+             randomSeed: $("randomSeed").checked, count: Number($("count").value) || 1 };
+}
+
+const blobAsDataUrl = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+});
+
+// What the tools may do: the same as the form and the gallery view, nothing that deletes (NFR-S3).
+const agentPage = {
+    models() {
+        return Object.entries(PRESETS).filter(([key, preset]) => key !== "custom" && Object.keys(preset.urls ?? {}).length)
+            .map(([id, preset]) => ({
+                id, name: pick(preset.name), note: pick(preset.note) ?? "", downloadGb: preset.gb ?? null, gpuMemoryGb: preset.vramGb ?? null,
+                defaults: { width: preset.gen?.width, height: preset.gen?.height, steps: preset.gen?.steps, cfg: preset.gen?.cfg },
+                inputImage: preset.gen?.inputMode || null, contentFilter: !!preset.contentFilter,
+                state: presetState(id), chosen: $("preset").value === id,
+            }));
+    },
+    chooseModel(id) {
+        choosePreset(id);
+        renderComposer();
+        toast(t("agent.chose", { name: presetName(id) }));
+        return { model: id, settings: agentSettings() };
+    },
+    setSettings(values) {
+        for (const [key, value] of Object.entries(values)) {
+            const field = $(key);
+            if (key === "randomSeed") {
+                field.checked = value;
+                field.dispatchEvent(new Event("change"));
+            } else {
+                field.value = String(value);
+                field.dispatchEvent(new Event("input"));
+            }
+        }
+        renderComposer();
+        toast(t("agent.settings"));
+        return agentSettings();
+    },
+    // Through the queue, with the user's own rules: terms, the phone notice, the content filter,
+    // marking and the gallery (FR-A4). Waits for the images and returns their gallery ids.
+    async generate({ prompt, negativePrompt, width, height, steps, cfg, seed, count, strength, inputImage }) {
+        if (deviceLost) return { error: "The graphics device was lost; the user has to reload the page." };
+        if (benchRunning) return { error: "The benchmark is running; try again when it has finished." };
+        if (!phoneAnswered) {
+            phoneNoticeAnswered();
+            return { error: "This is a phone: the user has to choose \"Run in the browser anyway\" in the page first. The page is asking now." };
+        }
+        if (!termsAcceptedNow()) {
+            ensureTermsAccepted();
+            return { error: "The user has to accept the terms of use in the page first. The page is asking now; try again after that." };
+        }
+        const snapshot = formSnapshot();
+        if (!(snapshot.sources.model ?? snapshot.sources.diffusionModel)) return { error: "No model is chosen: use choose_model first." };
+        const preset = PRESETS[snapshot.params.preset];
+        if (preset?.contentFilter && !promptAllowed(prompt)) {
+            return { blocked: "prompt", reason: "the model's content filter refused the prompt" };
+        }
+        const params = { ...snapshot.params, prompt };
+        for (const [key, value] of Object.entries({ negativePrompt, width, height, steps, cfg, strength })) {
+            if (value !== undefined) params[key] = value;
+        }
+        if (inputImage) {
+            if (!preset?.gen?.inputMode) return { error: `${presetName(snapshot.params.preset)} takes no input image.` };
+            try {
+                (await createImageBitmap(inputImage)).close();
+            } catch {
+                return { error: "inputImage could not be decoded as an image." };
+            }
+            params.inputMode = preset.gen.inputMode;
+        } else {
+            params.inputMode = "";
+        }
+        const seeds = groupSeeds(count, { seed: seed ?? Number($("seed").value), newSeedEach: seed === undefined && $("randomSeed").checked,
+                                          draw: randomSeed });
+        const added = addJobs({ ...snapshot, params, input: inputImage }, seeds, { agent: true });
+        const outcomes = added.map((job) => new Promise((resolve) => agentWaiters.set(job.id, resolve)));
+        pumpQueue();
+        return { images: await Promise.all(outcomes) };
+    },
+    async readGallery({ limit, offset, withImages }) {
+        const all = await gallery.listImages();
+        const records = all.slice(offset, offset + limit);
+        const images = [];
+        for (const record of records) {
+            const p = record.params ?? {};
+            const item = { id: record.id, created: new Date(record.created).toISOString(), prompt: p.prompt ?? "", negativePrompt: p.negativePrompt ?? "",
+                           model: p.presetName ?? "", width: record.width, height: record.height, steps: p.steps, cfg: p.cfg, seed: p.seed,
+                           seconds: p.seconds };
+            if (withImages) item.image = await blobAsDataUrl((await gallery.getImage(record.id)).blob);
+            images.push(item);
+        }
+        toast(tp("agent.readGallery", images.length));
+        return { total: all.length, images };
+    },
+};
 
 // Jobs saved by a tab that closed or crashed come back held, with Continue and Clear (decision
 // B6); those of another tab still open stay with it.
@@ -2690,6 +2852,18 @@ if (HOST) {
 setRunning(false);
 refreshCached();
 restoreQueue();
+// AI agents (WebMCP): only where the browser offers it; the page is the same without (FR-A1).
+if (!HOST) {
+    if (SITE.webmcpTrialToken) {
+        document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "origin-trial", content: SITE.webmcpTrialToken }));
+    }
+    const modelContext = document.modelContext ?? navigator.modelContext;
+    if (modelContext?.registerTool) {
+        import("./webmcp.js").then(({ registerTools }) => registerTools(modelContext, agentPage))
+            .then((names) => appendLog(2, `WebMCP tools: ${names.join(", ")}`))
+            .catch((e) => appendLog(3, `WebMCP: ${e.message}`));
+    }
+}
 gallery.persistStorage().then((value) => { persisted = value; });
 gallery.savedFolder().then((handle) => {
     folderHandle = HOST ? null : handle;

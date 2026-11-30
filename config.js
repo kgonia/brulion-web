@@ -26,4 +26,8 @@ export const SITE = {
     // a same-origin path such as "/api/waitlist", proxied like /api/log, needs no CORS.
     waitlistUrl: "",
     privacyUrl: "",
+    // The WebMCP origin-trial token for this page's origin. While it is empty the page adds no trial
+    // tag; WebMCP then works only where the browser has it on (a flag), and the page is the same
+    // without it.
+    webmcpTrialToken: "",
 };
