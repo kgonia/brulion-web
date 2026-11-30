@@ -5,9 +5,9 @@
 The page files that ship (ui-files.cmake, worker.js, pl/index.html) come from examples/web, so
 edits show on reload; anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/,
 model-licenses/, models/) comes from the engine folder. Nothing outside those two folders is
-served. /pl/ is routed like the deployment's nginx rule: /pl and /pl/index.html redirect to /pl/,
-/pl/ is pl/index.html (index.html until that file exists), and every other /pl/<path> is
-/<path>. POST /api/log answers 204 and prints its size, so diagnostics can be watched without a
+served. /pl/ is routed like the deployment's nginx rule (stage 5's nginx-pl-rule.conf): /pl and
+/pl/index.html redirect to /pl/, /pl/ is pl/index.html (index.html until that file exists),
+/pl/pl/<anything> is 404, and every other /pl/<path> is matched again as /<path>. POST /api/log answers 204 and prints its size, so diagnostics can be watched without a
 collector.
 
 At start it checks that the engine was built from the same sd_web.cpp and worker.js as this
@@ -91,12 +91,23 @@ def main() -> None:
 
         def route(self):
             path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
-            if path in ("/pl", "/pl/index.html"):
-                return None, "/pl/"
-            if path == "/pl/":
-                return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
+
+            def exact(path):
+                if path in ("/pl", "/pl/index.html"):
+                    return None, "/pl/"
+                if path == "/pl/":
+                    return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
+                return None
+
+            if found := exact(path):
+                return found
+            if path.startswith("/pl/pl/"):
+                return None, None
             if path.startswith("/pl/"):
+                # nginx's "rewrite … last" matches the shortened path again, exact locations first.
                 path = path[3:]
+                if found := exact(path):
+                    return found
             return ("index.html" if path == "/" else safe_relative(path)), None
 
         def resolve(self, relative):
