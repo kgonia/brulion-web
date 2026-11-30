@@ -76,6 +76,10 @@ a { color: var(--accent); }
 code { font-family: var(--mono); font-size: .88em; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
 kbd { font: 11px var(--mono); opacity: .7; margin-left: 6px; }
 [hidden] { display: none !important; }
+.skip-link { position: fixed; left: 8px; top: -60px; z-index: 60; padding: 10px 14px; border-radius: var(--radius-field);
+             background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
 /* The desktop app (host.js) hides what only applies in a browser. */
 html.desktop .web-only, html:not(.desktop) .desktop-only { display: none !important; }
 /* Controls aren't text to select in a native app. */
@@ -138,7 +142,6 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .chip.warn::before { content: "● "; color: var(--warn); }
 
 /* ---------- rail and top bar ---------- */
-/* The rail only switches views (UX-4): an icon and a short label each, never expanding. */
 .nav-rail { position: sticky; top: 0; height: 100vh; width: var(--rail-w); flex: none; z-index: 11; overflow-y: auto;
             display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px 8px;
             background: color-mix(in srgb, var(--surface) 92%, transparent); border-right: 1px solid var(--line); }
@@ -161,11 +164,12 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .brand-name { font-family: var(--hand); font-weight: 700; }
 .nav-rail .brand-name { font-size: 1.05rem; color: var(--note-red); }
 
-.topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; min-height: var(--topbar-h);
+.topbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: var(--topbar-h);
           padding: 8px 24px; background: color-mix(in srgb, var(--surface) 88%, transparent);
           backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.view-title { flex: 1; min-width: 0; margin: 0; font-size: 1.25rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-actions { display: flex; align-items: center; gap: 6px; }
+/* The title never shrinks below its text: when the actions don't fit beside it, they wrap below. */
+.view-title { flex: 1 0 auto; max-width: 100%; margin: 0; font-size: 1.25rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .theme-switch { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-field); background: var(--surface); }
 .theme-switch button { padding: 4px 8px; border-radius: 7px; font-size: .95rem; line-height: 1.2; color: var(--muted); }
 .theme-switch button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
@@ -176,13 +180,12 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 /* ---------- create ---------- */
 .create-grid { display: grid; gap: 20px; align-items: start;
                grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(220px, 260px); }
-.create-grid.notes-hidden { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+.create-grid.notes-hidden { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); padding-right: 12px; }
 .controls { display: flex; flex-direction: column; gap: 12px; }
 .stage { position: sticky; top: calc(var(--topbar-h) + 18px); min-width: 0; }
 .notes { display: flex; flex-direction: column; gap: 30px; padding-top: 8px; }
-/* In the flow, not positioned: the wide-screen coffee note is placed against the window (see the 1990 px rule). */
+/* In the flow, not positioned: the wide-screen coffee note is placed against the window (see the 2020 px rule). */
 .notes-hide { align-self: flex-end; margin: -8px -6px -30px 0; color: var(--muted); }
-/* Hidden notes leave a tab on the window's right edge (UX-6). */
 .notes-tab { position: fixed; right: 0; top: 40%; z-index: 9; writing-mode: vertical-rl; padding: 14px 7px;
              border: 1px solid var(--line); border-right: 0; border-radius: var(--radius-field) 0 0 var(--radius-field);
              background: var(--postit); color: var(--postit-ink); font-family: var(--hand); font-size: 1rem; font-weight: 700;
@@ -195,7 +198,7 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .generate-row { display: flex; gap: 8px; margin-top: 12px; align-items: stretch; }
 .generate-row .primary { flex: 1; padding: 11px 14px; font-size: 1rem; }
 .count-field { display: flex; align-items: center; gap: 2px; width: 74px; border: 1px solid var(--line);
-               border-radius: 8px; padding-left: 8px; background: var(--surface); }
+               border-radius: var(--radius-field); padding-left: 8px; background: var(--surface); }
 .count-field span { margin: 0 !important; display: inline !important; }
 .count-field input { border: 0; padding: 6px 4px; box-shadow: none !important; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -211,7 +214,7 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .lora .source { grid-column: 1 / -1; }
 .lora button.source { grid-column: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .drop-zone { display: grid; place-items: center; gap: 6px; padding: 14px; border: 2px dashed var(--line);
-             border-radius: 8px; text-align: center; cursor: pointer; color: var(--muted); }
+             border-radius: var(--radius-field); text-align: center; cursor: pointer; color: var(--muted); }
 .drop-zone input { max-width: 100%; }
 .drop-zone input + span { display: none; }
 body.dragging .drop-zone, .drop-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -240,7 +243,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .log-details { margin-top: 16px; }
 .log-details summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
 #log { font: 12px/1.45 var(--mono); height: 220px; overflow: auto; white-space: pre-wrap; margin-top: 8px;
-       background: var(--surface-2); border-radius: 8px; padding: 8px; }
+       background: var(--surface-2); border-radius: var(--radius-field); padding: 8px; }
 #log .debug, #log .verbose { opacity: .7; }
 
 /* ---------- notebook accents ---------- */
@@ -274,7 +277,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 /* setup panel */
 .setup-panel { margin-bottom: 20px; padding: 0; border-left: 4px solid var(--note-red); }
-.setup-panel > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
+.setup-panel > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 14px; font-size: .9rem; }
 .setup-panel > summary::-webkit-details-marker { display: none; }
 details.setup-panel > summary::after { content: none; }
 details.setup-panel[open] > summary { margin-bottom: 0; }
@@ -300,7 +303,7 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
 .verify-yes { color: var(--ok, #1a7f37); font-weight: 600; margin: 4px 0; }
 .verify-no { color: var(--muted); margin: 4px 0; }
 .terms-scroll { max-height: 40vh; overflow: auto; margin-bottom: 10px; padding-right: 6px; }
-.diag-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 14px; border-radius: 8px; background: var(--surface-2); margin-bottom: 10px; }
+.diag-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 12px 14px; border-radius: var(--radius-field); background: var(--surface-2); margin-bottom: 10px; }
 .diag-lists h3 { margin: 0 0 4px; font-size: .9rem; }
 .diag-lists ul { margin: 0; padding-left: 1.1em; font-size: .88rem; }
 .diag-lists li { margin: 3px 0; }
@@ -332,7 +335,7 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
 .empty-card { border: 1px solid var(--line); border-radius: var(--radius); display: grid; place-items: center; min-height: 260px; margin-top: 14px; }
 
 .bench-grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
-.bench-result { margin-top: 14px; padding: 14px; border-radius: 8px; background: var(--accent-soft); }
+.bench-result { margin-top: 14px; padding: 14px; border-radius: var(--radius-field); background: var(--accent-soft); }
 .bench-result .big { font-size: 2rem; font-weight: 750; line-height: 1.1; }
 .table-wrap { overflow-x: auto; }
 .table { border-collapse: collapse; width: 100%; font-size: .88rem; }
@@ -380,7 +383,7 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
 .footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 16px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }
 
 /* ---------- dialogs ---------- */
-dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 0; }
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 0; }
 dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .viewer { width: min(1200px, 96vw); max-height: 94vh; }
 .viewer-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; max-height: 94vh; }
@@ -398,11 +401,11 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .confirm p { margin: 0; }
 .confirm .buttons { justify-content: flex-end; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
-         padding: 10px 16px; border-radius: 8px; font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
+         padding: 10px 16px; border-radius: var(--radius-field); font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
 
 /* ---------- responsive ---------- */
 /* Wide enough for an empty margin beside the rail and the 1560 px page: the note sits in it, under the coffee button. */
-@media (min-width: 1990px) {
+@media (min-width: 2020px) {
     .coffee-note { position: absolute; top: 116px; right: 16px; width: 176px; }
     .coffee-arrow { right: 64px; top: -54px; height: 48px; }
 }
@@ -413,7 +416,6 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .stage { position: static; }
     .notes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; gap: 24px; }
     .notes-hide { grid-column: 1 / -1; justify-self: end; margin: 0 0 -16px; }
-    /* Below the stage, the notes tab is an ordinary button at the end of the view. */
     .notes-tab { position: static; grid-column: 1 / -1; justify-self: end; writing-mode: horizontal-tb; padding: 6px 12px;
                  border: 1px solid var(--line); border-radius: var(--radius-field); }
 }
@@ -433,7 +435,6 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
     kbd { display: none; }
 }
-/* On a narrow screen the rail wraps into a row above the content. */
 @media (max-width: 760px) {
     body { flex-direction: column; }
     .nav-rail { position: static; height: auto; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
@@ -448,9 +449,13 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     #coffeeTop span:last-child { display: none; }
     .grid2 { gap: 8px; }
     .view-title { font-size: 1.05rem; }
-    .topbar { flex-wrap: wrap; }
 }
-/* Touch screens get 44 px targets (NFR-A1). */
+/* Links inside a sentence keep their size; WCAG's target-size rule makes the same exception. */
 @media (pointer: coarse) {
     button, .btn, .nav-rail a, .theme-switch button { min-height: 44px; min-width: 44px; }
+    summary { padding-block: 12px; }
+    .check-field { min-height: 44px; }
+    input, select { min-height: 44px; }
+    input[type=checkbox] { width: 20px; height: 20px; min-height: 0; }
+    .footer a, .nav-rail .brand { display: inline-flex; align-items: center; min-height: 44px; }
 }

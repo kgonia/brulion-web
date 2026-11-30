@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a id="skipLink" class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
 <nav class="nav-rail" data-i18n-attr="aria-label:nav.label" aria-label="Sections">
     <a class="brand" href="#create"><span class="brand-mark" aria-hidden="true">✦</span><span class="brand-name" translate="no">Brulion</span></a>
     <a href="#create" data-view="create">
@@ -47,7 +48,7 @@
 
 <p id="support" class="banner error" hidden></p>
 
-<main id="main">
+<main id="main" tabindex="-1">
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
     <details id="setupPanel" class="setup-panel card web-only">
