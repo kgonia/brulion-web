@@ -11,9 +11,10 @@ const v1 = read("./fixtures/catalog-v1.json");
 
 // vramGb is new; an explicit "loras": [] (a version turning the model's LoRA off) means the same as
 // the old entry's absent loras.
+// gb is compared with the files instead (see below): the old values weren't decimal GB.
 function comparable(catalog) {
     return Object.fromEntries(Object.entries(catalog).map(([key, entry]) => {
-        const { vramGb, ...rest } = entry;
+        const { vramGb, gb, ...rest } = entry;
         if (rest.loras?.length === 0) delete rest.loras;
         return [key, rest];
     }));
@@ -23,7 +24,8 @@ function comparable(catalog) {
 const MEMORY = / (Needs a GPU with about (\d+) GB of free memory|Potrzebuje karty z około (\d+) GB wolnej pamięci)\./;
 function withoutMemory(entry) {
     const note = Object.fromEntries(Object.entries(entry.note).map(([lang, text]) => [lang, text.replace(MEMORY, "")]));
-    return { ...entry, note };
+    const { gb, ...rest } = entry;
+    return { ...rest, note };
 }
 
 test("catalog.json gives today's CATALOG, field by field", () => {
@@ -31,6 +33,13 @@ test("catalog.json gives today's CATALOG, field by field", () => {
     assert.deepEqual(Object.keys(catalog).sort(), Object.keys(v1).sort());
     for (const key of Object.keys(v1)) {
         assert.deepEqual(comparable(catalog)[key], withoutMemory(v1[key]), key);
+    }
+});
+
+test("gb is the decimal size of the entry's files", () => {
+    for (const [key, entry] of Object.entries(adaptCatalog(json))) {
+        const bytes = Object.values(entry.files).reduce((sum, [size]) => sum + size, 0);
+        assert.ok(Math.abs(entry.gb - bytes / 1e9) <= 0.05, `${key}: gb ${entry.gb}, files ${(bytes / 1e9).toFixed(3)} GB`);
     }
 });
 

@@ -22,7 +22,7 @@
         "vaeTileSize": 0,
         "inputMode": "init"
       },
-      "gb": 6.4,
+      "gb": 6.7,
       "vramGb": 8,
       "urls": {
         "diffusionModel": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf",
@@ -55,7 +55,7 @@
         "vaeTileSize": 0,
         "inputMode": "ref"
       },
-      "gb": 4.9,
+      "gb": 5.1,
       "urls": {
         "diffusionModel": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf",
         "llm": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
@@ -93,7 +93,7 @@
         "contentFilter": "The Krea 2 Community License (section 4.2) requires content filtering; see safety.js.",
         "gen": "vaeTileSize: untiled, the full-resolution 3D convs need multi-GB im2col buffers and fall back to the CPU."
       },
-      "gb": 9.5,
+      "gb": 10,
       "vramGb": 12,
       "urls": {
         "diffusionModel": "https://huggingface.co/realrebelai/KREA-2_GGUFs/resolve/main/TURBO/Krea-2-Turbo-Q4_K_M.gguf",
@@ -138,7 +138,7 @@
         "urls": "vae: SDXL's own VAE overflows in F16; this one is fine-tuned not to.",
         "gen": "vaeTileSize: untiled, the 1024x1024 decode needs multi-GB im2col buffers and falls back to the CPU."
       },
-      "gb": 3.4,
+      "gb": 3.5,
       "urls": {
         "model": "https://huggingface.co/kostakoff/stable-diffusion-xl-base-1.0-GGUF/resolve/main/sd_xl_base_1.0_0_Q4_K.gguf",
         "vae": "https://huggingface.co/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors"
@@ -182,7 +182,7 @@
           "id": "opt",
           "label": "F16",
           "platforms": ["web"],
-          "gb": 8,
+          "gb": 8.1,
           "vramGb": 8,
           "urls": {
             "model": "https://huggingface.co/cagliostrolab/animagine-xl-4.0/resolve/main/animagine-xl-4.0-opt.safetensors",
@@ -194,7 +194,7 @@
           "id": "hyper4-q8_0",
           "label": "Q8_0",
           "platforms": ["desktop"],
-          "gb": 4.2,
+          "gb": 4.5,
           "vramGb": 8,
           "urls": {
             "model": "https://huggingface.co/SearchingMan/animagine-xl-4.0-opt-hyper4-GGUF/resolve/main/animagine-xl-4.0-opt-hyper4-Q8_0.gguf",
@@ -261,7 +261,7 @@
           "id": "hyper8cfg-q8_0",
           "label": "Q8_0",
           "platforms": ["desktop"],
-          "gb": 4.2,
+          "gb": 4.5,
           "vramGb": 8,
           "urls": {
             "model": "https://huggingface.co/SearchingMan/illustrious-xl-v1.0-hyper8cfg-GGUF/resolve/main/illustrious-xl-v1.0-hyper8cfg-Q8_0.gguf",
@@ -304,7 +304,7 @@
         "sampleMethod": "",
         "vaeTileSize": 0
       },
-      "gb": 1.9,
+      "gb": 2,
       "urls": {
         "model": "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf"
       },
@@ -332,7 +332,7 @@
         "sampleMethod": "",
         "vaeTileSize": 0
       },
-      "gb": 1.9,
+      "gb": 2,
       "urls": {
         "model": "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf",
         "taesd": "https://huggingface.co/madebyollin/taesd/resolve/main/diffusion_pytorch_model.safetensors"

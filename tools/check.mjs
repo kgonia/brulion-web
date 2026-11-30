@@ -63,6 +63,11 @@ for (const [key, model] of Object.entries(catalogJson.models ?? {})) {
         }
     }
 }
+// The download size the apps show is gb: it must match the files (decimal GB, one decimal).
+for (const [key, model] of Object.entries(CATALOG)) {
+    const bytes = Object.values(model.files).reduce((sum, [size]) => sum + size, 0);
+    if (Math.abs(model.gb - bytes / 1e9) > 0.05) problems.push(`catalog ${key}: gb ${model.gb} but its files are ${(bytes / 1e9).toFixed(2)} GB`);
+}
 for (const [key, model] of Object.entries(CATALOG)) {
     if (!model.platforms.includes("web")) continue;
     checkInline(`catalog ${key} name`, model.name);
