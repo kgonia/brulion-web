@@ -2852,8 +2852,9 @@ if (HOST) {
 setRunning(false);
 refreshCached();
 restoreQueue();
-// AI agents (WebMCP): only where the browser offers it; the page is the same without (FR-A1).
-if (!HOST) {
+// AI agents (WebMCP): only when switched on in config.js and the browser offers it; the page is the
+// same without (FR-A1).
+if (!HOST && SITE.webmcp) {
     if (SITE.webmcpTrialToken) {
         document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "origin-trial", content: SITE.webmcpTrialToken }));
     }
