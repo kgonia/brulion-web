@@ -125,8 +125,9 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
   stays as the visitor last left it (`sd-web.setupOpen`).
 - **Models**: a card per model with its state (loaded, downloaded, not downloaded), download size,
   space on this device, browser speed and licences, with Load ("Download and load" when needed)
-  and Delete. Delete keeps files another downloaded model uses and is refused for the loaded
-  model. Beside them: storage use, the form for your own files or URLs, and the other downloaded
+  and Delete. Load also downloads the model's LoRAs. Delete keeps files another downloaded model
+  uses, and is refused while the engine holds a file of the model open (the loaded model's files,
+  and the last image's LoRAs until another model loads). Beside them: storage use, the form for your own files or URLs, and the other downloaded
   files (your own models, models no longer offered). The desktop app shows its models folder
   there instead. The model chip's panel lists the same models and links here.
 - **Help**: the Chrome and Windows setup steps, and privacy.
