@@ -47,6 +47,11 @@ endforeach()
 # The Polish page at /pl/ (tools/build-pl.mjs). Web only: the desktop app has no addresses.
 configure_file(pl/index.html ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/pl/index.html COPYONLY)
 list(APPEND SD_WEB_DEPLOY_FILES pl/index.html)
+# The privacy policy, served by nginx at /privacy and /pl/privacy. Web only too.
+foreach(page privacy.html pl/privacy.html)
+    configure_file(${page} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${page} COPYONLY)
+    list(APPEND SD_WEB_DEPLOY_FILES ${page})
+endforeach()
 
 # License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})

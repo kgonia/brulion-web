@@ -19,13 +19,13 @@ export const SITE = {
     // The Brulion app on Google Play. Until it is set, the phone notice and the line under a new
     // image on an Android phone link to the Desktop & Android page and say it is coming.
     playUrl: "",
-    // The iPhone waiting list. Its form shows only when both are set; until then the notice offers
-    // the "I want this" vote. The form POSTs `email` and `lang`, form-encoded; any 2xx is success.
-    // Another origin must answer with `Access-Control-Allow-Origin: https://brulion.si`, or the
-    // browser delivers the address but the page reads a failure (and the user may send it again);
-    // a same-origin path such as "/api/waitlist", proxied like /api/log, needs no CORS.
-    waitlistUrl: "",
-    privacyUrl: "",
+    // The waiting lists: the iPhone notice and "Notify me" on the Desktop & Android page. The forms
+    // show only when both are set; until then the iPhone notice offers the "I want this" vote. The
+    // request and its answers are documented in waitlist.js; sd-web-deploy's collector serves this
+    // same-origin path (another origin would need CORS).
+    waitlistUrl: "/api/waitlist",
+    // The privacy policy per language: privacy.html and pl/privacy.html, which nginx serves here.
+    privacyUrl: { en: "/privacy", pl: "/pl/privacy" },
     // The tools for AI agents (WebMCP, webmcp.js). Off: the page never offers them, even where the
     // browser has WebMCP. Parked by the owner until the site has more visitors; stage 7 review r1
     // findings are open (reports/web-s7.md).

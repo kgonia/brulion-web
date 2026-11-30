@@ -108,15 +108,16 @@
                     <span class="sub" data-i18n="stage.emptySub">made on your own computer</span>
                 </div>
             </div>
-            <p id="funnel" class="funnel web-only" hidden>
-                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">See the desktop app</a>
-                <span id="funnelNote" class="funnel-note"></span>
-            </p>
+            <!-- The actions come first, so the desktop line can't push them under the pinned composer. -->
             <div class="buttons stage-actions">
                 <button id="download" type="button" class="secondary" disabled data-i18n="stage.download">Download</button>
                 <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
                 <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Open gallery</a>
             </div>
+            <p id="funnel" class="funnel web-only" hidden>
+                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">See the desktop app</a>
+                <span id="funnelNote" class="funnel-note"></span>
+            </p>
             <p class="help ai-note" data-i18n-html="stage.aiNote"></p>
             <div class="recent-head">
                 <h3 data-i18n="stage.recent">Recent</h3>
@@ -394,6 +395,10 @@
                 <li data-i18n="apps.desktop4">Works offline, no account</li>
             </ul>
             <button type="button" class="primary interest" data-app="desktop" data-i18n="apps.want">I want this</button>
+            <details class="notify web-only" data-source="desktop" hidden>
+                <summary data-i18n="waitlist.notify">Notify me when it's available</summary>
+                <div class="waitlist-slot"></div>
+            </details>
         </article>
         <article class="card app-card">
             <div class="app-icon" aria-hidden="true">📱</div>
@@ -405,6 +410,10 @@
                 <li data-i18n="apps.android3">Fully offline</li>
             </ul>
             <button type="button" class="primary interest" data-app="android" data-i18n="apps.want">I want this</button>
+            <details class="notify web-only" data-source="android" hidden>
+                <summary data-i18n="waitlist.notify">Notify me when it's available</summary>
+                <div class="waitlist-slot"></div>
+            </details>
         </article>
     </div>
     <p class="help center" data-i18n="apps.voteNote">"I want this" only counts a vote (no email, no account). It helps decide what ships first.</p>
@@ -558,7 +567,24 @@
     <a class="web-only" href="#changelog" data-i18n="footer.changelog">What's new</a>
     <span class="web-only" aria-hidden="true">·</span>
     <a class="web-only" href="#verify" data-i18n="footer.verify">Check an image</a>
+    <span id="footerPrivacySep" class="web-only" aria-hidden="true" hidden>·</span>
+    <a id="footerPrivacy" class="web-only" data-i18n="footer.privacy" hidden>Privacy</a>
 </footer>
+<!-- One waiting-list form (waitlist.js), cloned into the phone notice and the app cards. -->
+<template id="waitlistTemplate">
+    <div class="waitlist">
+        <label class="field"><span data-i18n="waitlist.email">E-mail address</span>
+            <input class="waitlist-email" type="email" autocomplete="email" maxlength="254"></label>
+        <label class="check-field"><input class="waitlist-consent" type="checkbox">
+            <span data-i18n="waitlist.consent">Send me one e-mail when this app is available. CodeLoom keeps my address only for that, for at most 2 years, and I can withdraw at any time.</span></label>
+        <label class="waitlist-trap" aria-hidden="true"><span data-i18n="waitlist.trap">Leave this field empty</span>
+            <input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+        <button type="button" class="secondary waitlist-join" data-i18n="waitlist.join">Notify me</button>
+        <p class="waitlist-status" role="status"></p>
+        <p class="help waitlist-links"><a class="waitlist-undo" target="_blank" rel="noopener" data-i18n="waitlist.undo" hidden>Changed your mind? Remove the address</a>
+            <a class="waitlist-privacy" target="_blank" rel="noopener" data-i18n="waitlist.privacy">How the address is used (privacy policy)</a></p>
+    </div>
+</template>
 </div>
 
 <dialog id="viewer" class="viewer">
@@ -594,7 +620,7 @@
 </dialog>
 
 <dialog id="phoneNotice" class="diag phone-notice web-only" aria-labelledby="phoneTitle">
-    <form method="dialog">
+    <form method="dialog" novalidate>
         <h2 id="phoneTitle" data-i18n="phone.title">Brulion on a phone</h2>
         <p data-i18n="phone.weak">A phone's browser doesn't have enough GPU power for these models: images take very long or fail.</p>
         <div id="phoneAndroid" hidden>
@@ -608,13 +634,7 @@
                 <button id="phoneVote" type="button" class="secondary interest" data-app="iphone" data-i18n="apps.want">I want this</button>
                 <p class="help" data-i18n="apps.voteNote">"I want this" only counts a vote (no email, no account). It helps decide what ships first.</p>
             </div>
-            <div id="waitlist" class="waitlist" hidden>
-                <label class="field"><span data-i18n="phone.waitlistLabel">Email for the waiting list</span>
-                    <input id="waitlistEmail" type="email" autocomplete="email"></label>
-                <button id="waitlistJoin" type="button" class="secondary" data-i18n="phone.waitlistJoin">Join the waiting list</button>
-                <p id="waitlistStatus" class="waitlist-status" role="status"></p>
-                <p class="help"><a id="waitlistPrivacy" target="_blank" rel="noopener" data-i18n="phone.waitlistPrivacy">How the address is used (privacy policy)</a></p>
-            </div>
+            <div id="waitlist" hidden></div>
         </div>
         <label class="check-field"><input id="phoneDontShow" type="checkbox"> <span data-i18n="phone.dontShow">Don't show again on this device</span></label>
         <div class="buttons">

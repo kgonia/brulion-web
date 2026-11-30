@@ -7,8 +7,10 @@ edits show on reload; anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/
 model-licenses/, models/) comes from the engine folder. Nothing outside those two folders is
 served. /pl/ is routed like the deployment's nginx rule (stage 5's nginx-pl-rule.conf): /pl and
 /pl/index.html redirect to /pl/, /pl/ is pl/index.html (index.html until that file exists),
-/pl/pl/<anything> is 404, and every other /pl/<path> is matched again as /<path>. POST /api/log answers 204 and prints its size, so diagnostics can be watched without a
-collector.
+/pl/pl/<anything> is 404, and every other /pl/<path> is matched again as /<path>. /privacy and
+/pl/privacy are privacy.html and pl/privacy.html, as in the deployment. POST /api/log answers 204
+and prints its size, so diagnostics can be watched without a collector; POST /api/waitlist answers
+{"status": "subscribed"} and prints the field names and the source, never the address.
 
 At start it checks that the engine was built from the same sd_web.cpp and worker.js as this
 folder, and prints the engine's date and hash, so a newer or older engine build is not taken
@@ -36,7 +38,7 @@ UNSAFE_SEGMENT = re.compile(r'^\.|[. ]$|[\\/:*?"<>|\x00-\x1f]|^(con|prn|aux|nul|
 def page_files() -> set:
     cmake = (PAGE / "ui-files.cmake").read_text(encoding="utf-8")
     listed = re.search(r"set\(SD_WEB_UI_FILES([^)]*)\)", cmake).group(1).split()
-    return {*listed, "worker.js", "pl/index.html"}
+    return {*listed, "worker.js", "pl/index.html", "privacy.html", "pl/privacy.html"}
 
 
 def safe_relative(path: str):
@@ -95,6 +97,10 @@ def main() -> None:
             def exact(path):
                 if path in ("/pl", "/pl/index.html"):
                     return None, "/pl/"
+                if path in ("/privacy", "/pl/privacy"):
+                    return path[1:] + ".html", None
+                if path in ("/privacy.html", "/pl/privacy.html"):
+                    return None, path[:-5]
                 if path == "/pl/":
                     return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
                 return None
@@ -150,8 +156,17 @@ def main() -> None:
                 self.send_error(403)
                 return
             relative, _ = self.route()
-            self.rfile.read(size)
-            if relative == "api/log":
+            body = self.rfile.read(size)
+            if relative == "api/waitlist":
+                form = urllib.parse.parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True)
+                print(f"api/waitlist: {sorted(form)} source={form.get('source', ['?'])[0]}")
+                answer = b'{"status": "subscribed"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(answer)))
+                self.end_headers()
+                self.wfile.write(answer)
+            elif relative == "api/log":
                 print(f"api/log: {size} bytes")
                 self.send_response(204)
                 self.end_headers()
