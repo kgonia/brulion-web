@@ -5,7 +5,7 @@ import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
-import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, orphaned, ownerLock, toStored } from "./queue.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, ownedBy, ownerLock, ownersOf, toStored } from "./queue.js";
 import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
@@ -1222,24 +1222,44 @@ $("queueContinue").onclick = async () => {
 $("queueClear").onclick = () => removeJobs(held());
 
 // Jobs saved by a tab that closed or crashed come back held, with Continue and Clear (decision
-// B6); those of another tab still open stay with it. A picked file is found again in the page's
-// model storage; a job whose file is gone is dropped.
+// B6); those of another tab still open stay with it.
 async function restoreQueue() {
     let records = [];
     try {
         await tabLocked;
-        // One tab at a time takes over the jobs of closed tabs.
-        const adopt = async () => {
-            const heldLocks = new Set(navigator.locks ? (await navigator.locks.query()).held.map((lock) => lock.name) : []);
-            const left = orphaned(await queueStore.loadJobs(), heldLocks);
-            await queueStore.saveJobs(left.map((record) => ({ ...record, owner: TAB })));
-            return left;
-        };
-        records = navigator.locks ? await navigator.locks.request("sd-web-queue-restore", adopt) : await adopt();
+        records = await queueStore.loadJobs();
     } catch (e) {
         appendLog(3, `could not read the saved queue: ${e.message}`);
         return;
     }
+    await Promise.all(ownersOf(records).map(adoptJobsOf));
+}
+
+// A page that reloads or navigates away releases its lock a moment after the new page starts, so
+// an owner's lock is waited for briefly; holding it, this tab takes that owner's jobs, so no other
+// tab takes them too. A tab still open after the wait keeps its jobs.
+const OWNER_RELEASE_MS = 5000;
+
+async function adoptJobsOf(owner) {
+    const take = async () => {
+        const left = ownedBy(await queueStore.loadJobs(), owner);
+        await queueStore.saveJobs(left.map((record) => ({ ...record, owner: TAB })));
+        return left;
+    };
+    let records;
+    try {
+        records = navigator.locks
+            ? await navigator.locks.request(ownerLock(owner), { signal: AbortSignal.timeout(OWNER_RELEASE_MS) }, take)
+            : await take();
+    } catch (e) {
+        if (e.name !== "TimeoutError") appendLog(3, `could not restore the saved queue: ${e.message}`);
+        return;
+    }
+    await addRestoredJobs(records);
+}
+
+// A picked file is found again in the page's model storage; a job whose file is gone is dropped.
+async function addRestoredJobs(records) {
     if (!records.length) return;
     const names = new Set(records.flatMap((record) => [...Object.values(record.sources), ...record.loraSources.map(({ source }) => source)])
         .filter((source) => typeof source !== "string").map((source) => source.file));

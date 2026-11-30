@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromStored, groupSeeds, groupsOf, makeJobs, MAX_COUNT, neededFiles, nextWaiting, orphaned, ownerLock, toStored } from "../queue.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, MAX_COUNT, neededFiles, nextWaiting, ownedBy, ownerLock, ownersOf, toStored } from "../queue.js";
 
 const ids = () => {
     let id = 0;
@@ -47,11 +47,13 @@ test("order, groups and the next job", () => {
     assert.equal(nextWaiting(jobs).id, 3, "held jobs wait for Continue; a later job runs");
 });
 
-test("saved jobs are taken over only from tabs that are gone", () => {
-    const records = [{ id: 1, owner: "a" }, { id: 2, owner: "b" }, { id: 3 }];
-    assert.deepEqual(orphaned(records, new Set([ownerLock("a")])).map((r) => r.id), [2, 3],
-                     "tab a still holds its lock; tab b is gone; a job saved before owners counts as left");
-    assert.deepEqual(orphaned(records, new Set([ownerLock("a"), ownerLock("b")])).map((r) => r.id), [3]);
+test("saved jobs are grouped by the tab that owns them", () => {
+    const records = [{ id: 1, owner: "a" }, { id: 2, owner: "b" }, { id: 3 }, { id: 4, owner: "a" }];
+    assert.deepEqual(ownersOf(records), ["a", "b", null], "a job saved before owners has none");
+    assert.deepEqual(ownedBy(records, "a").map((r) => r.id), [1, 4]);
+    assert.deepEqual(ownedBy(records, null).map((r) => r.id), [3]);
+    assert.notEqual(ownerLock("a"), ownerLock("b"));
+    assert.equal(ownerLock(undefined), ownerLock(null));
 });
 
 test("files queued jobs need are named", () => {
