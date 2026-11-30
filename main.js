@@ -101,6 +101,8 @@ function renderPresetOptions() {
 
 let cachedNames = new Set();
 const GB = 1e9;
+// A number with exactly `digits` decimals, as the page's language writes it ("0,58" in Polish).
+const fixed = (value, digits) => formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 // A size with its unit: MB below 0.1 GB, where one decimal of a GB would read 0.0.
 const formatSize = (bytes) => bytes < GB / 10 ? `${formatNumber(Math.max(1, Math.round(bytes / 1e6)))} MB`
     : `${formatNumber(bytes / GB, { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10 * GB ? 1 : 0 })} GB`;
@@ -131,7 +133,7 @@ function renderPresetMeta() {
     $("presetVram").hidden = !preset.vramGb;
     $("presetVram").textContent = preset.vramGb ? t("models.vram", { gb: formatNumber(preset.vramGb) }) : "";
     $("presetSize").hidden = !preset.gb;
-    $("presetSize").textContent = preset.gb ? t("model.size", { gb: preset.gb.toLocaleString(getLang()) }) : "";
+    $("presetSize").textContent = preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "";
     const bench = presetSeconds(key);
     $("presetSpeed").hidden = !bench?.web;
     if (bench?.web) {
@@ -375,8 +377,8 @@ worker.onmessage = ({ data: msg }) => {
         case "download":
             $("progress").max = msg.total > 0 ? msg.total : 1;
             $("progress").value = msg.total > 0 ? msg.done : 0;
-            setStatus("status.downloading", { name: msg.name, done: Math.round(msg.done / 2 ** 20),
-                                              total: msg.total > 0 ? Math.round(msg.total / 2 ** 20) : "?" });
+            setStatus("status.downloading", { name: msg.name, done: formatNumber(Math.round(msg.done / 1e6)),
+                                              total: msg.total > 0 ? formatNumber(Math.round(msg.total / 1e6)) : "?" });
             break;
         // The web engine's stages. The desktop host still sends "progress" (sampling steps only).
         case "stage":
@@ -392,7 +394,7 @@ worker.onmessage = ({ data: msg }) => {
                     markWeightsReady();
                     if (msg.completed === 0) samplingStarted = performance.now();
                     const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
-                    const rate = seconds > 0 && seconds < 1000 ? seconds.toFixed(seconds < 10 ? 2 : 1) : "";
+                    const rate = seconds > 0 && seconds < 1000 ? fixed(seconds, seconds < 10 ? 2 : 1) : "";
                     setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
                 } else {
                     // A stage the page has no name for says "Working…" rather than keep the last status.
@@ -406,7 +408,7 @@ worker.onmessage = ({ data: msg }) => {
             if (phase === "generate") {
                 markWeightsReady();
                 const done = msg.step >= msg.steps;
-                const rate = msg.time > 0 && msg.time < 1000 ? msg.time.toFixed(msg.time < 10 ? 2 : 1) : "";
+                const rate = msg.time > 0 && msg.time < 1000 ? fixed(msg.time, msg.time < 10 ? 2 : 1) : "";
                 setStatus(done ? "status.decoding" : rate ? "status.stepRate" : "status.step",
                           { step: msg.step, steps: msg.steps, rate });
             }
@@ -786,7 +788,7 @@ async function ensureLoaded(job = formSnapshot()) {
         loadedKey = ok ? key : "";
         loadedName = job.params.presetName;
         loadedPreset = ok ? job.params.preset : "";
-        setStatus(ok ? "status.ready" : "status.loadFailed", { s: seconds.toFixed(1) });
+        setStatus(ok ? "status.ready" : "status.loadFailed", { s: fixed(seconds, 1) });
         (ok ? track : trackFailure)("load_end", { ok, seconds, phases: takePhases() });
     } catch (e) {
         if (cancelRequested) {
@@ -1106,7 +1108,7 @@ async function pumpQueue() {
                 const saved = await saveToGallery({ ...job.params, width: result.image.width, height: result.image.height,
                                                     seconds: +result.seconds.toFixed(2) }, result.image, result.input);
                 if (saved) {
-                    setStatus("status.done", { s: result.seconds.toFixed(1) });
+                    setStatus("status.done", { s: fixed(result.seconds, 1) });
                     showFunnel(job.params.preset);
                 } else {
                     stop = true;
@@ -1440,9 +1442,9 @@ function renderGallery() {
         return button;
     }));
     $("galleryEmpty").hidden = galleryItems.length > 0;
-    const size = (galleryItems.reduce((n, item) => n + (item.bytes ?? 0), 0) / 2 ** 20).toFixed(1);
-    const info = query ? t("gallery.infoFiltered", { shown: filteredItems.length, count: galleryItems.length })
-                       : t("gallery.info", { count: galleryItems.length, size });
+    const size = fixed(galleryItems.reduce((n, item) => n + (item.bytes ?? 0), 0) / 1e6, 1);
+    const info = query ? tp("gallery.infoFiltered", galleryItems.length, { shown: formatNumber(filteredItems.length) })
+                       : tp("gallery.info", galleryItems.length, { size });
     $("galleryInfo").textContent = `${info} · ${persisted ? t("gallery.persisted") : t("gallery.notPersisted")}`;
     $("pickFolder").textContent = folderHandle ? t("gallery.folderStop", { name: folderHandle.name }) : t("gallery.folder");
     $("exportZip").disabled = $("clearGallery").disabled = galleryItems.length === 0;
@@ -1562,7 +1564,7 @@ async function showViewerItem() {
         ["meta.negative", p.negativePrompt],
         ["meta.input", p.inputMode === "init" ? `${t("input.init")} (${p.strength})` : p.inputMode === "ref" ? t("input.ref") : ""],
         ["meta.loras", (p.loras ?? []).map((l) => `${l.name} ×${l.multiplier}`).join(", ")],
-        ["meta.time", p.seconds ? `${p.seconds} s` : ""],
+        ["meta.time", p.seconds ? `${formatNumber(p.seconds)} s` : ""],
         ["meta.date", new Date(viewerRecord.created).toLocaleString(getLang())],
     ].filter(([, v]) => v !== undefined && v !== null && v !== "");
     $("viewerMeta").replaceChildren(...rows.flatMap(([key, value]) => {
@@ -1668,17 +1670,17 @@ function renderBench() {
     $("benchHistory").replaceChildren(...(history.length ? history : [null]).map((run) => {
         const line = document.createElement("div");
         line.textContent = run
-            ? `${new Date(run.date).toLocaleString(getLang())} · ${run.seconds.toFixed(2)} s · ${run.gpu || "?"}`
+            ? `${new Date(run.date).toLocaleString(getLang())} · ${fixed(run.seconds, 2)} s · ${run.gpu || "?"}`
             : t("bench.noHistory");
         return line;
     }));
     const last = history[0];
     $("benchResult").hidden = !last;
     if (last) {
-        const x = (BENCH_REFERENCE_SECONDS / last.seconds).toFixed(2);
+        const x = fixed(BENCH_REFERENCE_SECONDS / last.seconds, 2);
         $("benchResult").innerHTML = `<div class="help">${t("bench.result")}</div>` +
-            `<div class="big">${last.seconds.toFixed(2)} <small>${t("bench.perImage")}</small></div>` +
-            `<div class="help">${t("bench.compare", { x, ref: BENCH_REFERENCE_SECONDS })}</div>`;
+            `<div class="big">${fixed(last.seconds, 2)} <small>${t("bench.perImage")}</small></div>` +
+            `<div class="help">${t("bench.compare", { x, ref: formatNumber(BENCH_REFERENCE_SECONDS) })}</div>`;
     }
 }
 
@@ -1729,7 +1731,7 @@ $("runBench").onclick = async () => {
             track("benchmark", { preset: BENCH_PRESET, seconds, times });
             benchLabel = null;
             $("benchStatus").textContent = "";
-            setStatus("bench.done", { s: seconds.toFixed(2) });
+            setStatus("bench.done", { s: fixed(seconds, 2) });
             renderBench();
         }
     } finally {
