@@ -129,13 +129,20 @@ async function mountSources(Module, mountPoint, sources) {
     const blobs = [];
     const handles = [];
     const paths = {};
-    for (const [key, source] of Object.entries(sources)) {
-        const name = typeof source === "string" ? cacheName(source) : source.name;
-        const fileHandle = await cacheInOpfs(dir, name, source);
-        const syncHandle = await fileHandle.createSyncAccessHandle();
-        handles.push(syncHandle);
-        blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
-        paths[key] = `${mountPoint}/${name}`;
+    try {
+        for (const [key, source] of Object.entries(sources)) {
+            const name = typeof source === "string" ? cacheName(source) : source.name;
+            const fileHandle = await cacheInOpfs(dir, name, source);
+            const syncHandle = await fileHandle.createSyncAccessHandle();
+            handles.push(syncHandle);
+            blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
+            paths[key] = `${mountPoint}/${name}`;
+        }
+    } catch (e) {
+        // A sync access handle locks its file: one left open by a failed or cancelled later file
+        // would make the next load of the same model, and Delete, fail until the page reloads.
+        for (const handle of handles) handle.close();
+        throw e;
     }
 
     FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
