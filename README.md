@@ -88,6 +88,7 @@ Before committing, from this folder:
 ```shell
 node tools/check.mjs   # text in both languages, keys, untranslated HTML, shipped modules
 node --test            # unit tests in tests/
+SD_WEB_BUILD=<build-wasm64> node --test   # also checks that C++ exceptions are caught in that wasm build
 ```
 
 `check.mjs` fails when a text exists in one language only, a plural form is missing, a key used
