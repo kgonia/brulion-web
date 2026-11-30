@@ -62,7 +62,7 @@
 
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
-html { background: var(--bg); }
+html { background: var(--bg); scroll-padding: var(--topbar-h) 0 var(--composer-h, 0px); }
 body { margin: 0; color: var(--ink); font: 15px/1.5 var(--ui); min-height: 100vh; display: flex;
        background-color: var(--bg);
        background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
@@ -396,7 +396,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .confirm form { padding: 18px; }
 .confirm p { margin: 0; }
 .confirm .buttons { justify-content: flex-end; }
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
+.toast { position: fixed; bottom: calc(var(--composer-h, 0px) + 12px); left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
          padding: 10px 16px; border-radius: var(--radius-field); font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
 
 /* ---------- composer (UX-1, UX-2, UX-3, UX-13) ---------- */
@@ -420,10 +420,10 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .slot-icon { width: 28px; height: 28px; }
 .prompt-box { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .prompt-box textarea { border: 0; background: transparent; box-shadow: none; resize: none; field-sizing: content;
-                       padding: 6px 4px; min-height: 2.8em; max-height: 9.5em; }
+                       padding: 6px 4px; min-height: 2.8em; max-height: min(9.5em, 15vh); }
 #prompt { font-size: 1rem; }
 .negative-box { display: flex; gap: 4px; align-items: flex-start; border-top: 1px dashed var(--line); padding-top: 4px; }
-.negative-box textarea { font-size: .9rem; min-height: 2em; }
+.negative-box textarea { font-size: .9rem; min-height: 2em; max-height: min(4.5em, 7vh); }
 .negative-box button { color: var(--muted); }
 .composer-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 6px; }
 /* The chips keep one row while they fit; the count and buttons move under them first. */
@@ -505,10 +505,20 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .composer-dock { left: 0; }
     .composer-grid { padding: 0 6px 6px; }
     .composer { padding: 8px; }
-    /* A phone has no room beside a chip: the popover is a panel above the composer. */
-    .pop { position-area: none; inset: auto 6px calc(var(--composer-h, 0px) + 4px); width: auto; margin: 0; }
-    /* One row of chips that scrolls sideways, so the composer stays short on a phone. */
+    /* A phone has no room beside a chip: the popover is a panel above the composer, never taller
+       than the space between the composer and the top of the screen. */
+    .pop { position-area: none; inset: auto 6px calc(var(--composer-h, 0px) + 4px); width: auto; margin: 0;
+           max-height: calc(100dvh - var(--composer-h, 0px) - 12px); }
+    /* One row of chips that scrolls sideways, so the composer stays short on a phone. The chips keep
+       their width: the touch rule's min-width would otherwise let them shrink to 44 px. */
     .chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .chips > * { flex: none; }
+    /* Pinned space is scarce on a phone: the diagnostics line keeps to one 44 px row. */
+    .composer-dock { padding-top: 10px; background: linear-gradient(to bottom, transparent, var(--bg) 10px); }
+    .composer-bar { margin-top: 4px; }
+    .composer .diag-row { flex-wrap: nowrap; gap: 8px; margin-top: 4px; padding-top: 2px; }
+    .composer .diag-row .check-field { flex: 1; min-width: 0; font-size: .78rem; line-height: 1.25; }
+    #diagWhy { flex: none; max-width: 32%; font-size: .78rem; white-space: normal; text-align: right; }
     .actions { flex: 1; }
     .actions .primary { flex: 1; }
 }

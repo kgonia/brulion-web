@@ -250,13 +250,20 @@ function addLora(url = "", multiplier = 1, path = "") {
         row.querySelector(".url").value = url;
     }
     row.querySelector(".multiplier").value = multiplier;
-    row.querySelector(".remove").onclick = () => { row.remove(); renderLoraCount(); };
+    row.querySelector(".remove").onclick = () => {
+        const next = row.nextElementSibling ?? row.previousElementSibling;
+        row.remove();
+        renderLoraCount();
+        // The removed button had the focus; a keyboard user keeps their place in the popover.
+        (next?.querySelector(".remove") ?? $("addLora")).focus();
+    };
     $("loras").append(row);
     renderLoraCount();
 }
 
 function renderLoraCount() {
     $("loraCount").textContent = $("loras").children.length || "";
+    renderComposer();
 }
 
 function loraSources() {
@@ -754,6 +761,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
         track("generate_start", { ...rest, promptLength: prompt.length, negativePromptLength: negativePrompt.length,
                                   inputMode: params.inputMode, loraCount: loras.length });
     }
+    const started = performance.now();
     try {
         const { image, seconds, blocked } = await call("generate", { options });
         if (blocked) {
@@ -785,7 +793,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
         // The engine ends a cancelled generation by throwing, since the opaque C API merge.
         if (cancelRequested) {
             setStatus("status.cancelled");
-            if (telemetry) track("generate_end", { ok: false, cancelled: true });
+            if (telemetry) track("generate_end", { ok: false, cancelled: true, seconds: (performance.now() - started) / 1000 });
             return null;
         }
         setStatus("status.genFailedMsg", { msg: e.message });

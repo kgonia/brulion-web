@@ -111,8 +111,10 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
 - **Gallery**: every image is stored in IndexedDB on this device with its settings, and the page
   asks for persistent storage. Each PNG carries the settings in text chunks (`parameters` in the
   A1111 format, `sd-web` as JSON), so a downloaded image dropped back on the page restores them.
-  The file names no folder of the user's disk: a LoRA picked from disk in the desktop app keeps
-  only its file name there (the gallery's own record keeps the path for "Reuse settings").
+  The page writes these chunks itself from what the browser knows, which is file names, never a
+  folder of the disk; `shareableParams()` also drops any absolute path, as a defence. The desktop
+  app's images are different: the host writes the whole PNG (`encode_image_to_vector`) and the page
+  saves it as it is.
   Chrome and Edge can also write every new image to a folder on disk (File System Access API).
   "Export all" builds an uncompressed zip in the page.
 - **Benchmarks**: a table of measured times and a button that times SD-Turbo on the visitor's GPU.
