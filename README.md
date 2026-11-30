@@ -131,6 +131,11 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
   marking, the gallery); a bar says an agent is making images and its Cancel stops them, and a
   toast says when an agent changes the model or settings or reads the gallery. Without WebMCP
   nothing loads and the page is the same.
+- **Waiting lists** (`waitlist.js`, web only): the iPhone notice and "Notify me when it's available"
+  on the Desktop & Android cards post to `SITE.waitlistUrl` with an unticked consent box, the
+  consent text's version, the page and a honeypot. `waitlist.js` documents the request and the
+  answers, the one contract with sd-web-deploy's collector. The privacy policy is `privacy.html` and
+  `pl/privacy.html` (`SITE.privacyUrl` per language), linked from the forms and the footer.
 - **Phones** (`device.js`, web only): Client Hints' `mobile` where the browser has them, the user
   agent elsewhere, and a small touch screen for a phone asking for the desktop site; tablets get
   the normal page. On a phone a notice asks first, before anything downloads: Android gets the
