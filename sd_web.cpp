@@ -10,22 +10,30 @@
 
 using emscripten::val;
 
-// Number(): with -sMEMORY64 the pointer arrives as a BigInt.
+// Number(): with -sMEMORY64 the pointer arrives as a BigInt. The engine's callbacks must not
+// throw (the tensor loader calls the stage callback from its monitor loop while its worker threads
+// run), so a page handler's exception stops here.
 EM_JS(void, sd_web_emit_log, (int level, const char* text), {
-    if (Module.onLog)
-        Module.onLog(level, UTF8ToString(Number(text)));
+    try {
+        if (Module.onLog)
+            Module.onLog(level, UTF8ToString(Number(text)));
+    } catch (e) {}
 });
 
 // A stage of a generation: "loading" (tensors), "sampling" (steps), "vae_decode" and others.
 EM_JS(void, sd_web_emit_stage, (const char* stage, const char* unit, double completed, double total), {
-    if (Module.onStage)
-        Module.onStage(UTF8ToString(Number(stage)), UTF8ToString(Number(unit)), completed, total);
+    try {
+        if (Module.onStage)
+            Module.onStage(UTF8ToString(Number(stage)), UTF8ToString(Number(unit)), completed, total);
+    } catch (e) {}
 });
 
 EM_JS(void, sd_web_emit_preview, (int width, int height, int channel, const uint8_t* data), {
-    const start = Number(data);
-    if (Module.onPreview)
-        Module.onPreview(width, height, channel, HEAPU8.slice(start, start + width * height * channel));
+    try {
+        const start = Number(data);
+        if (Module.onPreview)
+            Module.onPreview(width, height, channel, HEAPU8.slice(start, start + width * height * channel));
+    } catch (e) {}
 });
 
 namespace {
