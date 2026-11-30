@@ -57,7 +57,9 @@ endforeach()
 # provenance.js: the invisible watermark runs Adobe's TrustMark Q models with ONNX Runtime Web, and
 # c2pa-web builds the signed Content Credentials. All are MIT or ISC; they are downloaded once,
 # pinned by hash, and served from our own origin. ONNX Runtime's third-party notices, for the
-# libraries its WebAssembly compiles in, are pinned to the same release.
+# libraries its WebAssembly compiles in, are vendored in licenses/: the v1.30.0 file (sha256
+# 143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3), kept since its
+# github.com/microsoft/onnxruntime address started answering 404 and a new build folder stopped here.
 set(SD_WEB_ORT_VERSION 1.30.0)
 set(SD_WEB_DOWNLOADS
     "vendor/ort/ort.wasm.min.mjs|https://cdn.jsdelivr.net/npm/onnxruntime-web@${SD_WEB_ORT_VERSION}/dist/ort.wasm.min.mjs|219e6a1fc8a9938268d18efca3c91d310bd2f4a59bbd13744df5b2b7fc6cee3b"
@@ -72,9 +74,6 @@ set(SD_WEB_DOWNLOADS
     "vendor/trustmark/bch_ecc.min.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/deps/bch_ecc.min.js|b7344949753e4ee67e201e7c98e211c8f1ec8ead10bf419ee18746662d5fb5b4"
     "vendor/trustmark/tm_datalayer.js|https://raw.githubusercontent.com/adobe/trustmark/59bde8b41c973d2fac3be7ef89e3ac0fea2254fa/js/tm_datalayer.js|0c01d9ef18ebaf0bc1955802be80d864a1c646a65beab325bf7507c0c15c2a8a"
 )
-set(SD_WEB_LICENSE_DOWNLOADS
-    "onnxruntime-ThirdPartyNotices.txt|https://raw.githubusercontent.com/microsoft/onnxruntime/v${SD_WEB_ORT_VERSION}/ThirdPartyNotices.txt|143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3"
-)
 foreach(entry ${SD_WEB_DOWNLOADS})
     string(REPLACE "|" ";" fields "${entry}")
     list(GET fields 0 path)
@@ -87,16 +86,9 @@ endforeach()
 # page file reaches the site without editing the deploy script.
 list(JOIN SD_WEB_DEPLOY_FILES "\n" SD_WEB_DEPLOY_TEXT)
 file(WRITE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/web-files.txt "${SD_WEB_DEPLOY_TEXT}\n")
-foreach(entry ${SD_WEB_LICENSE_DOWNLOADS})
-    string(REPLACE "|" ";" fields "${entry}")
-    list(GET fields 0 path)
-    list(GET fields 1 url)
-    list(GET fields 2 hash)
-    file(DOWNLOAD ${url} ${CMAKE_CURRENT_BINARY_DIR}/licenses/${path} EXPECTED_HASH SHA256=${hash})
-endforeach()
 
 # License notices for everything compiled into sd-web.js / sd-web.wasm, shown on the About page.
-# Texts that are not in this repository are kept in licenses/ or downloaded above.
+# Texts that are not in this repository are kept in licenses/.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/third-party-licenses.cmake)
 sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICENSES.txt
     "Third-party software in this web app"
@@ -105,8 +97,8 @@ sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICE
     "Emscripten|https://github.com/emscripten-core/emscripten|${CMAKE_CURRENT_SOURCE_DIR}/licenses/emscripten.txt"
     "musl libc|https://musl.libc.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/musl.txt"
     "LLVM runtime libraries|https://llvm.org|${CMAKE_CURRENT_SOURCE_DIR}/licenses/llvm-runtime.txt"
-    "ONNX Runtime Web|https://github.com/microsoft/onnxruntime|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime.txt"
-    "ONNX Runtime ${SD_WEB_ORT_VERSION} third-party notices (Eigen, abseil, protobuf, flatbuffers, onnx, SafeInt and others)|https://github.com/microsoft/onnxruntime/blob/v${SD_WEB_ORT_VERSION}/ThirdPartyNotices.txt|${CMAKE_CURRENT_BINARY_DIR}/licenses/onnxruntime-ThirdPartyNotices.txt"
+    "ONNX Runtime Web|https://onnxruntime.ai/|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime.txt"
+    "ONNX Runtime ${SD_WEB_ORT_VERSION} third-party notices (Eigen, abseil, protobuf, flatbuffers, onnx, SafeInt and others)|https://onnxruntime.ai/|${CMAKE_CURRENT_SOURCE_DIR}/licenses/onnxruntime-ThirdPartyNotices.txt"
     "TrustMark (code and models)|https://github.com/adobe/trustmark|${CMAKE_CURRENT_SOURCE_DIR}/licenses/trustmark.txt"
     "c2pa-web (Content Credentials in the browser)|https://github.com/contentauth/c2pa-js|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-js.txt"
     "c2pa-rs (compiled into c2pa-web's WebAssembly)|https://github.com/contentauth/c2pa-rs|${CMAKE_CURRENT_SOURCE_DIR}/licenses/c2pa-rs.txt"
