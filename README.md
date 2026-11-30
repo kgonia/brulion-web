@@ -122,6 +122,14 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
   counts show and every part loads before sampling. The page would show a share ("… 45%") and,
   after a load inside a stage, that stage again, if an engine reported them. The model chip's dot
   turns green only when an image finishes; a cancelled or failed first image leaves it neutral.
+- **Phones** (`device.js`, web only): Client Hints' `mobile` where the browser has them, the user
+  agent elsewhere, and a small touch screen for a phone asking for the desktop site; tablets get
+  the normal page. On a phone a notice asks first, before anything downloads: Android gets the
+  app (the Desktop & Android page and "coming to Google Play" until `SITE.playUrl` is set),
+  iPhone "coming soon", the "I want this" vote (the waiting-list form once `SITE.waitlistUrl` and
+  `SITE.privacyUrl` are set) and the web on a computer. "Run in the browser anyway" holds for the
+  visit, "Don't show again on this device" for good. On an Android phone the line under a new
+  image recommends the app instead of the desktop line; on an iPhone there is none.
 - **Desktop line** (`funnel.js`, web only): under each new image, how much faster the desktop app
   makes it, from the benchmark table (web time ÷ desktop time, rounded down), CUDA and Vulkan in
   turn, linking to `SITE.landingUrl`.

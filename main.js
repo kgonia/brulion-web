@@ -6,6 +6,7 @@ import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
 import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, ownedBy, ownerLock, ownersOf, toStored } from "./queue.js";
+import { detectPhone } from "./device.js";
 import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
@@ -67,24 +68,119 @@ function presetSeconds(key) {
     return benchRow(BENCH_ROWS, key);
 }
 
+// ---------- phones (web only): recommend the app before anything downloads ----------
+
+// "android", "iphone" or null (a computer or a tablet: the normal page). FR-W1, FR-W5.
+const PHONE = HOST ? null : detectPhone({
+    userAgentData: navigator.userAgentData, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    screen: { width: screen.width, height: screen.height }, coarsePointer: matchMedia("(pointer: coarse)").matches,
+});
+const PHONE_KEY = "sd-web.phoneNotice";
+const stored = (storage) => {
+    try {
+        return storage.getItem(PHONE_KEY);
+    } catch {
+        return null;
+    }
+};
+// "Don't show again" is kept on the device; "Run in the browser anyway" for this tab's visit.
+let phoneAnswered = !PHONE || stored(localStorage) === "hidden" || stored(sessionStorage) === "run";
+let phoneQuestion = null;
+
+// Resolves true once the page may download and run models here; the notice asks first on a phone
+// (NFR-P1). Closing it without an answer, or leaving for the app, asks again next time.
+function phoneNoticeAnswered() {
+    if (phoneAnswered) return Promise.resolve(true);
+    phoneQuestion ??= new Promise((resolve) => {
+        const dialog = $("phoneNotice");
+        renderPhoneNotice();
+        $("phoneDontShow").checked = false;
+        dialog.returnValue = "";
+        dialog.showModal();
+        dialog.addEventListener("close", () => {
+            const remember = $("phoneDontShow").checked;
+            try {
+                if (remember) localStorage.setItem(PHONE_KEY, "hidden");
+                if (dialog.returnValue === "run") sessionStorage.setItem(PHONE_KEY, "run");
+            } catch {}
+            phoneAnswered = remember || dialog.returnValue === "run";
+            phoneQuestion = null;
+            resolve(phoneAnswered);
+        }, { once: true });
+    });
+    return phoneQuestion;
+}
+
+function renderPhoneNotice() {
+    if (!PHONE) return;
+    $("phoneAndroid").hidden = PHONE !== "android";
+    $("phoneIphone").hidden = PHONE !== "iphone";
+    $("phoneAndroidSoon").hidden = !!SITE.playUrl;
+    const app = $("phoneAppLink");
+    app.hidden = PHONE !== "android";
+    app.textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
+    app.href = SITE.playUrl || "#apps";
+    app.target = SITE.playUrl ? "_blank" : "";
+    app.rel = SITE.playUrl ? "noopener" : "";
+    $("phoneComputer").textContent = t("phone.computer", { site: location.host || "Brulion" });
+    // The waiting list needs both addresses (decision 45); until then the vote stands in for it.
+    const waitlist = !!(SITE.waitlistUrl && SITE.privacyUrl);
+    $("waitlist").hidden = !waitlist;
+    $("phoneVote").hidden = waitlist;
+    if (waitlist) $("waitlistPrivacy").href = SITE.privacyUrl;
+}
+
+$("phoneAppLink").onclick = () => $("phoneNotice").close("app");
+$("waitlistJoin").onclick = async () => {
+    const email = $("waitlistEmail");
+    if (!email.value || !email.checkValidity()) {
+        email.reportValidity();
+        return;
+    }
+    try {
+        const response = await fetch(SITE.waitlistUrl, { method: "POST", body: new URLSearchParams({ email: email.value, lang: getLang() }) });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        email.value = "";
+        $("waitlist").hidden = true;
+        toast(t("toast.waitlistThanks"));
+    } catch (e) {
+        appendLog(3, `waiting list: ${e.message}`);
+        toast(t("toast.waitlistFailed"));
+    }
+};
+
 // ---------- the desktop app's speed-up, under each new image (web only) ----------
 
 let funnelShown = 0;
 let funnel = null;
 
 function showFunnel(preset) {
-    const figures = HOST ? null : speedUp(BENCH_ROWS, preset);
-    funnel = figures && { figures, backend: backendFor(figures, funnelShown++) };
+    if (PHONE) {
+        funnel = PHONE === "android" ? { android: true } : null;
+    } else {
+        const figures = HOST ? null : speedUp(BENCH_ROWS, preset);
+        funnel = figures && { figures, backend: backendFor(figures, funnelShown++) };
+    }
     renderFunnel();
 }
 
 function renderFunnel() {
     $("funnel").hidden = !funnel;
     if (!funnel) return;
+    if (funnel.android) {
+        // No speed figure until the web is measured on a phone.
+        $("funnelText").textContent = t("funnel.android");
+        $("funnelLink").textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
+        $("funnelLink").href = SITE.playUrl || "#apps";
+        $("funnelNote").textContent = "";
+        return;
+    }
+    $("funnelLink").textContent = t("funnel.link");
     const { figures, backend } = funnel;
     $("funnelText").textContent = t(backend === "cuda" ? "funnel.cuda" : "funnel.vulkan",
                                     { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
     $("funnelLink").href = SITE.landingUrl || "#apps";
+    $("funnelLink").removeAttribute("target");
     const date = new Date(`${BENCH_SOURCE.date}T12:00:00`).toLocaleDateString(getLang(), { year: "numeric", month: "long", day: "numeric" });
     $("funnelNote").textContent = BENCH_SOURCE.gpu ? t("funnel.note", { date, gpu: BENCH_SOURCE.gpu }) : t("funnel.noteNoGpu", { date });
 }
@@ -774,6 +870,10 @@ $("termsAgree").onchange = () => {
 
 // Loads the model described by the form unless it is already loaded. Callers own setRunning.
 async function ensureLoaded(job = formSnapshot()) {
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
+        return false;
+    }
     if (!(await ensureTermsAccepted())) {
         setStatus("status.termsNeeded");
         return false;
@@ -1076,6 +1176,10 @@ async function askFolderPermission() {
 // Generate adds "× N" jobs with every setting as it is now, while one may be running.
 $("generate").onclick = async () => {
     if (benchRunning || deviceLost) return;
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
+        return;
+    }
     if (PRESETS[$("preset").value]?.contentFilter && !promptAllowed($("prompt").value)) {
         setStatus("status.blockedPrompt"); // before queueing a multi-GB model for nothing
         return;
@@ -2428,6 +2532,7 @@ for (const [button, shown] of [[$("notesHide"), false], [$("notesShow"), true]])
 function translateAll() {
     applyTranslations();
     renderLanguageLinks();
+    renderPhoneNotice();
     translateComponents();
     renderPresetOptions();
     renderPresetMeta();
@@ -2559,9 +2664,10 @@ if (HOST) {
     }
 } else {
     initTelemetry($("telemetry"), !optIn);
+    const notice = phoneNoticeAnswered();
     if (!telemetryChoiceMade()) {
         holdTelemetry(true);
-        showDiagnostics();
+        notice.then(() => showDiagnostics());
     }
     checkSupport();
 }
