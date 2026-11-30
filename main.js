@@ -1,6 +1,6 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, pick, setLang, setVariant, t } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
@@ -75,10 +75,21 @@ function renderPresetOptions() {
 }
 
 let cachedNames = new Set();
+const GB = 1e9;
+const formatGb = (bytes) => formatNumber(bytes / GB, { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10 * GB ? 1 : 0 });
+// The files a preset downloads, by their cache name.
+const presetFiles = (preset) => [...Object.values(preset.urls), ...(preset.loras ?? []).map((lora) => lora.url)]
+    .filter((url) => !/^desktop/.test(url)).map(cacheName);
+const sizeOf = new Map();
+let loadedPreset = "";
 
 async function refreshCached() {
-    cachedNames = new Set((await listCachedModels()).map((f) => f.name));
+    const files = await listCachedModels();
+    cachedNames = new Set(files.map((f) => f.name));
+    sizeOf.clear();
+    for (const { name, size } of files) sizeOf.set(name, size);
     renderPresetMeta();
+    if (currentView === "models") renderModelsView();
 }
 
 function renderPresetMeta() {
@@ -97,6 +108,7 @@ function renderPresetMeta() {
     $("customFiles").open ||= key === "custom";
     $("modelLicense").hidden = !preset.hasLicense;
     renderModelState();
+    renderPresetList();
 }
 
 function applyPreset(name) {
@@ -397,6 +409,9 @@ function setRunning(value) {
     $("generate").disabled = value || deviceLost;
     $("cancel").disabled = !value;
     $("runBench").disabled = value || deviceLost;
+    for (const button of document.querySelectorAll("#modelCards button[data-state]")) {
+        button.disabled = value || deviceLost || button.dataset.state === "loaded";
+    }
 }
 
 // Luminance mean and spread, plus the mean difference between horizontal neighbours:
@@ -690,6 +705,7 @@ async function ensureLoaded() {
         modelLoaded = ok;
         loadedKey = ok ? key : "";
         loadedName = $("preset").value === "custom" ? (main.name ?? cacheName(main)) : presetName($("preset").value);
+        loadedPreset = ok ? $("preset").value : "";
         setStatus(ok ? "status.loaded" : "status.loadFailed", { s: seconds.toFixed(1) });
         (ok ? track : trackFailure)("load_end", { ok, seconds, phases: takePhases() });
     } catch (e) {
@@ -1518,42 +1534,230 @@ function renderPromos() {
 async function renderStorage() {
     try {
         const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-        $("storageUsage").textContent = t("help.storageUsage", { used: (usage / 2 ** 30).toFixed(1), quota: (quota / 2 ** 30).toFixed(0) });
+        $("storageUsage").textContent = t("help.storageUsage", { used: formatNumber(usage / 2 ** 30, { maximumFractionDigits: 1 }),
+                                                               quota: formatNumber(quota / 2 ** 30, { maximumFractionDigits: 0 }) });
+        $("storageFill").style.width = quota ? `${Math.min(100, (100 * usage) / quota)}%` : "0";
     } catch {}
     $("persistState").textContent = persisted ? t("gallery.persisted") : t("gallery.notPersisted");
-    const files = await listCachedModels();
-    cachedNames = new Set(files.map((f) => f.name));
-    if (!files.length) {
-        const p = document.createElement("p");
-        p.className = "help";
-        p.textContent = t("help.noCached");
-        $("cachedModels").replaceChildren(p);
-        return;
-    }
+    // Files no preset downloads: the user's own models, and models no longer offered.
+    const owned = new Set(Object.values(PRESETS).flatMap(presetFiles));
+    const files = (await listCachedModels()).filter(({ name }) => !owned.has(name));
+    $("otherFilesCard").hidden = !files.length;
     $("cachedModels").replaceChildren(...files.map(({ name, size }) => {
         const row = document.createElement("div");
         row.className = "cached-row";
         const label = document.createElement("span");
         const mb = Math.round(size / 2 ** 20);
-        label.textContent = `${name} · ${mb.toLocaleString(getLang())} MB`;
+        label.textContent = `${name} · ${formatNumber(mb)} MB`;
         label.title = name;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "ghost danger";
         button.textContent = t("common.delete");
         button.onclick = async () => {
-            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: mb }), t("common.delete")))) return;
+            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: formatNumber(mb) }), t("common.delete")))) return;
             try {
                 await deleteCachedModel(name);
             } catch {
                 toast(t("toast.modelInUse"));
             }
-            renderStorage();
-            renderPresetMeta();
+            await refreshCached();
         };
         row.append(label, button);
         return row;
     }));
+}
+
+// ---------- models (the panel's list and the Models view) ----------
+
+function presetState(key) {
+    const preset = PRESETS[key];
+    if (modelLoaded && loadedPreset === key) return "loaded";
+    if (HOST) return preset.urls.model?.startsWith("desktop-install:") ? "absent" : "downloaded";
+    const files = presetFiles(preset);
+    return files.length && files.every((name) => cachedNames.has(name)) ? "downloaded" : "absent";
+}
+
+function speedText(key) {
+    const bench = presetSeconds(key);
+    if (!bench?.web) return "";
+    return `~${formatNumber(bench.web, { maximumFractionDigits: bench.web < 10 ? 2 : 0 })} s · ${bench.size}²`;
+}
+
+// The panel lists the presets as buttons; the hidden #preset select stays the source of truth
+// (bench.py and the desktop host set it and dispatch change).
+function renderPresetList() {
+    const list = $("presetList");
+    const keys = Object.keys(PRESETS);
+    if (list.children.length !== keys.length || [...list.children].some((el, i) => el.dataset.preset !== keys[i])) {
+        list.replaceChildren(...keys.map((key) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "preset-option";
+            button.dataset.preset = key;
+            button.innerHTML = '<span class="preset-name"></span><span class="preset-facts"></span>';
+            button.onclick = () => {
+                if (key === "custom") {
+                    openCustomModel();
+                } else if ($("preset").value !== key) {
+                    choosePreset(key);
+                }
+            };
+            return button;
+        }));
+    }
+    for (const button of list.children) {
+        const key = button.dataset.preset;
+        const preset = PRESETS[key];
+        const state = key === "custom" ? "" : presetState(key);
+        button.setAttribute("aria-pressed", String($("preset").value === key));
+        button.querySelector(".preset-name").textContent = presetName(key);
+        button.querySelector(".preset-facts").textContent = [
+            preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "",
+            speedText(key),
+            state === "loaded" ? t("models.loaded") : state === "downloaded" ? t("model.cached") : "",
+        ].filter(Boolean).join(" · ");
+    }
+}
+
+// "Your own files or URLs" is a form in the Models view.
+function openCustomModel() {
+    if ($("preset").value !== "custom") choosePreset("custom");
+    $("modelPop").hidePopover?.();
+    showView("models");
+    $("customFiles").open = true;
+    $("customCard").scrollIntoView({ block: "start" });
+    $("customFiles").querySelector("input")?.focus();
+}
+
+$("manageModels").onclick = () => $("modelPop").hidePopover?.();
+$("loadCustom").onclick = () => {
+    if ($("preset").value !== "custom") choosePreset("custom");
+    $("load").click();
+};
+
+// What a preset holds on this device, and what deleting it would free: files another downloaded
+// preset uses stay, and nothing of the loaded model can go (the worker holds it open).
+function presetStorage(key) {
+    const files = presetFiles(PRESETS[key]).filter((name) => cachedNames.has(name));
+    const sharedWith = {};
+    for (const [other, preset] of Object.entries(PRESETS)) {
+        if (other === key || other === "custom" || presetState(other) === "absent") continue;
+        for (const name of presetFiles(preset)) {
+            if (files.includes(name)) (sharedWith[name] ??= []).push(presetName(other));
+        }
+    }
+    const free = files.filter((name) => !sharedWith[name]);
+    return { files, sharedWith, free, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
+             freeBytes: free.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0) };
+}
+
+function renderModelCards() {
+    const keys = Object.keys(PRESETS).filter((key) => key !== "custom");
+    $("modelCards").replaceChildren(...keys.map((key) => {
+        const preset = PRESETS[key];
+        const state = presetState(key);
+        const card = document.createElement("article");
+        card.className = "card model-card";
+        card.dataset.preset = key;
+        const head = document.createElement("div");
+        head.className = "model-head";
+        const title = document.createElement("h2");
+        title.className = "card-title";
+        title.textContent = presetName(key);
+        const badge = document.createElement("span");
+        badge.className = state === "absent" ? "badge" : "badge ok";
+        badge.textContent = t(state === "loaded" ? "models.loaded" : state === "downloaded" ? "models.downloaded" : "models.absent");
+        head.append(title, badge);
+        const note = document.createElement("p");
+        note.className = "help";
+        note.textContent = pick(preset.note) ?? "";
+
+        const facts = document.createElement("ul");
+        facts.className = "model-facts";
+        const fact = (text) => {
+            const li = document.createElement("li");
+            li.textContent = text;
+            facts.append(li);
+            return li;
+        };
+        // A model not downloaded counts only what it holds alone: a part-finished download.
+        const storage = HOST ? null : presetStorage(key);
+        const holds = storage && (state === "absent" ? storage.free.length > 0 : storage.files.length > 0);
+        if (preset.gb) fact(t("models.download", { gb: formatNumber(preset.gb) }));
+        if (holds) fact(t("models.onDisk", { gb: formatGb(state === "absent" ? storage.freeBytes : storage.bytes) }));
+        if (!HOST) {
+            const speed = speedText(key);
+            fact(speed ? t("models.speed", { speed }) : t("models.noSpeed"));
+        }
+        for (const [file, others] of Object.entries(storage?.sharedWith ?? {})) {
+            fact(t("models.shared", { file, models: others.join(", ") })).className = "shared";
+        }
+
+        card.append(head, note, facts);
+        if (!HOST && preset.licenses?.length) {
+            const licenses = document.createElement("p");
+            licenses.className = "help model-licenses";
+            licenses.append(`${t("models.licenses")} `);
+            preset.licenses.forEach((file, i) => {
+                const link = document.createElement("a");
+                link.href = `model-licenses/${file}`;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = file;
+                licenses.append(...(i ? [", ", link] : [link]));
+            });
+            card.append(licenses);
+        }
+
+        const buttons = document.createElement("div");
+        buttons.className = "buttons";
+        const load = document.createElement("button");
+        load.type = "button";
+        load.className = state === "loaded" ? "secondary" : "primary";
+        load.textContent = t(state === "absent" ? "models.downloadLoad" : "model.load");
+        load.dataset.state = state;
+        load.disabled = running || deviceLost || state === "loaded";
+        load.onclick = () => {
+            choosePreset(key);
+            $("load").click();
+        };
+        buttons.append(load);
+        if (holds) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "ghost danger";
+            remove.textContent = t("common.delete");
+            const reason = document.createElement("span");
+            reason.className = "help";
+            if (state === "loaded") {
+                remove.disabled = true;
+                reason.textContent = t("models.inUse");
+            } else if (!storage.free.length) {
+                remove.disabled = true;
+                reason.textContent = t("models.allShared");
+            }
+            remove.onclick = async () => {
+                if (!(await confirmDialog(t("confirm.deletePreset", { name: presetName(key), size: formatGb(storage.freeBytes) }), t("common.delete")))) return;
+                for (const name of storage.free) {
+                    try {
+                        await deleteCachedModel(name);
+                    } catch {
+                        toast(t("toast.modelInUse"));
+                    }
+                }
+                await refreshCached();
+            };
+            buttons.append(remove, reason);
+        }
+        card.append(buttons);
+        return card;
+    }));
+}
+
+function renderModelsView() {
+    renderModelCards();
+    renderStorage();
 }
 
 // ---------- desktop folders ----------
@@ -1604,8 +1808,8 @@ function toast(text) {
 
 // ---------- views, theme and language ----------
 
-const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog", "verify"];
-const VIEW_TITLES = { create: "nav.create", gallery: "gallery.title", benchmarks: "bench.title", apps: "nav.apps",
+const VIEWS = ["create", "gallery", "models", "benchmarks", "apps", "help", "about", "changelog", "verify"];
+const VIEW_TITLES = { create: "nav.create", gallery: "gallery.title", models: "nav.models", benchmarks: "bench.title", apps: "nav.apps",
                       help: "help.title", about: "nav.about", changelog: "changelog.title", verify: "verify.title" };
 let currentView = "";
 
@@ -1629,7 +1833,7 @@ function showView(name) {
     renderViewTitle();
     if (name === "gallery") renderGallery();
     if (name === "benchmarks") renderBench();
-    if (name === "help") renderStorage();
+    if (name === "models") refreshCached();
     if (name === "apps") renderVotes();
     if (name === "about") renderLicenses();
     if (name === "changelog") renderChangelog();
@@ -1853,7 +2057,7 @@ function translateAll() {
     renderRecent();
     if (currentView === "gallery") renderGallery();
     if (currentView === "benchmarks") renderBench();
-    if (currentView === "help") renderStorage();
+    if (currentView === "models") renderModelsView();
     if (currentView === "changelog") renderChangelog();
     renderBranding();
     if (HOST) {
