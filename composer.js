@@ -46,6 +46,9 @@ export function renderComposer() {
     const aspect = document.querySelector("[data-aspect][aria-pressed=true]")?.dataset.aspect;
     // Pixel sizes are written without grouping in every language ("1024 × 1024").
     $("chipSize").textContent = `${aspect ? `${aspect} · ` : ""}${width} × ${height}`;
+    $("chipSize").setAttribute("aria-label", t("chip.size", { value: $("chipSize").textContent }));
+    const loras = $("loras").children.length;
+    $("chipLora").setAttribute("aria-label", loras ? t("chip.loras", { n: formatNumber(loras) }) : t("lora.title"));
     $("chipSteps").textContent = t("chip.steps", { n: $("steps").value });
     const cfg = Number($("cfg").value);
     $("chipCfg").textContent = t("chip.cfg", { n: Number.isFinite(cfg) ? formatNumber(cfg) : $("cfg").value });
@@ -61,6 +64,7 @@ export function renderComposer() {
     if (thumb) $("slotThumb").src = thumb;
     else $("slotThumb").removeAttribute("src");
     $("imageSlot").classList.toggle("has-image", !!thumb);
+    $("imageSlot").setAttribute("aria-label", thumb ? t("input.slotSet") : t("input.title"));
 
     renderPills();
 }
@@ -76,11 +80,23 @@ export function showNegative(shown, focus = false) {
 // popover opened by popovertarget closes.
 function wirePopovers() {
     let opener = null;
+    const anchor = (chip) => {
+        opener = chip;
+        for (const other of document.querySelectorAll(".anchored")) other.classList.remove("anchored");
+        chip.classList.add("anchored");
+    };
     for (const chip of document.querySelectorAll("[popovertarget]")) {
-        chip.addEventListener("click", () => {
-            opener = chip;
-            for (const other of document.querySelectorAll(".anchored")) other.classList.remove("anchored");
-            chip.classList.add("anchored");
+        chip.addEventListener("click", (e) => {
+            const pop = $(chip.getAttribute("popovertarget"));
+            // The size, steps, CFG and seed chips look like four controls: while their shared
+            // popover is open, another of them moves it to itself and its field instead of closing it.
+            if (pop.matches(":popover-open") && opener && opener !== chip) {
+                e.preventDefault();
+                anchor(chip);
+                (chip.dataset.focus ? $(chip.dataset.focus) : pop.querySelector("button, input, select, textarea"))?.focus();
+                return;
+            }
+            anchor(chip);
         });
     }
     for (const pop of document.querySelectorAll(".pop[popover]")) {
