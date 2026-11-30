@@ -3,6 +3,7 @@
 // the models are folders the host loads (and downloads from the catalog into its models folder),
 // and the host filters and marks images natively.
 import { desktopInstallables } from "./catalog-schema.js";
+import { STRINGS, t } from "./i18n.js";
 
 export const HOST = typeof window.sdInfo === "function";
 
@@ -72,8 +73,9 @@ const installable = {};
 export function hostPresets(models) {
     const presets = Object.fromEntries(hostInfo.models.map((model) => [model.key, {
         name: model.name,
-        note: [model.notice, model.contentFilter ? "A content filter checks every prompt and image, as this model's license requires." : ""]
-            .filter(Boolean).join(" "),
+        // The host's notice is the model folder's own text; the filter sentence is the page's.
+        note: Object.fromEntries(Object.keys(STRINGS).map((language) => [language,
+            [model.notice, model.contentFilter ? t("model.filterNote", {}, language) : ""].filter(Boolean).join(" ")])),
         urls: { model: `desktop:${model.key}` },
         load: {},
         gen: model.defaults,

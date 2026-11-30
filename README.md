@@ -123,7 +123,13 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
 - **Setup panel** at the top of Create: the detected GPU and the Chrome and Windows setup steps.
   It is a slim bar that opens by itself when the browser or GPU needs attention, and otherwise
   stays as the visitor last left it (`sd-web.setupOpen`).
-- **Help**: setup steps, storage use, and the downloaded model files with a delete button.
+- **Models**: a card per model with its state (loaded, downloaded, not downloaded), download size,
+  space on this device, browser speed and licences, with Load ("Download and load" when needed)
+  and Delete. Delete keeps files another downloaded model uses and is refused for the loaded
+  model. Beside them: storage use, the form for your own files or URLs, and the other downloaded
+  files (your own models, models no longer offered). The desktop app shows its models folder
+  there instead. The model chip's panel lists the same models and links here.
+- **Help**: the Chrome and Windows setup steps, and privacy.
 - English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it.
   `tp()` reads a text's plural forms ("2 kroki", "5 kroków") and `formatNumber()` writes numbers
   the language's way ("0,58"); the page's existing counts and numbers move to them in a later

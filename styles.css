@@ -463,6 +463,27 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 /* Ink text on the soft accent: accent text on it would be under 4.5:1. */
 .pill[aria-pressed="true"], .aspect button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
 
+/* ---------- models (the panel's list and the Models view) ---------- */
+.preset-list { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.preset-option { flex-direction: column; align-items: flex-start; gap: 0; padding: 4px 10px; line-height: 1.3;
+                 text-align: left; white-space: normal;
+                 color: var(--ink); background: var(--surface); border-color: var(--line); }
+.preset-option:hover { border-color: var(--accent); }
+.preset-option[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.preset-facts { font-size: .78rem; font-weight: 400; color: var(--muted); }
+.pop-foot { margin: 10px 0 0; text-align: right; }
+.models-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 20px; align-items: start; }
+.model-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.models-side { display: flex; flex-direction: column; gap: 14px; }
+.model-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.model-head .card-title { margin: 0; }
+.model-facts { margin: 8px 0 0; padding-left: 18px; font-size: .85rem; }
+.model-facts .shared { color: var(--muted); }
+.model-licenses a, #modelsFolder { overflow-wrap: anywhere; }
+.model-card .buttons { align-items: center; }
+.storage-bar { height: 8px; margin: 4px 0 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.storage-bar span { display: block; width: 0; height: 100%; background: var(--accent); }
+
 /* ---------- responsive ---------- */
 /* Wide enough for an empty margin beside the rail and the 1560 px page: the note sits in it, under the coffee button. */
 @media (min-width: 2020px) {
@@ -481,7 +502,8 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     main { padding: 16px; }
     .topbar { padding: 8px 16px; gap: 8px; }
     .chip { display: none; }
-    .create-grid, .bench-grid, .help-grid, .setup-body, .diag-lists { grid-template-columns: 1fr; }
+    .create-grid, .bench-grid, .help-grid, .setup-body, .diag-lists, .models-grid { grid-template-columns: 1fr; }
+    .models-side { order: -1; }
     .setup-note { display: none; }
     .composer-grid { padding: 0 12px 10px; }
     .frame { min-height: 0; max-height: none; }

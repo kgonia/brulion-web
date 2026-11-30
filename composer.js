@@ -76,10 +76,17 @@ export function showNegative(shown, focus = false) {
 }
 
 // The size, steps, CFG and seed chips share one popover, so each moves the focus to its own field;
-// other chips focus the popover's first control. The browser returns the focus to the chip when a
-// popover opened by popovertarget closes.
+// the model chip focuses the chosen preset, other chips the popover's first control. When a popover
+// closes, the browser returns the focus to the chip that opened it; the chip it was moved to since
+// takes it instead.
 function wirePopovers() {
     let opener = null;
+    const focusTarget = (chip, pop) => {
+        const target = chip?.dataset.focus && $(chip.dataset.focus);
+        const field = target?.querySelector('[aria-pressed="true"]') ?? target;
+        return field || [...pop.querySelectorAll("button, input, select, textarea, summary, [tabindex]")]
+            .find((el) => el.tabIndex >= 0 && el.getClientRects().length);
+    };
     const anchor = (chip) => {
         opener = chip;
         for (const other of document.querySelectorAll(".anchored")) other.classList.remove("anchored");
@@ -93,7 +100,7 @@ function wirePopovers() {
             if (pop.matches(":popover-open") && opener && opener !== chip) {
                 e.preventDefault();
                 anchor(chip);
-                (chip.dataset.focus ? $(chip.dataset.focus) : pop.querySelector("button, input, select, textarea"))?.focus();
+                focusTarget(chip, pop)?.focus();
                 return;
             }
             anchor(chip);
@@ -101,10 +108,12 @@ function wirePopovers() {
     }
     for (const pop of document.querySelectorAll(".pop[popover]")) {
         pop.addEventListener("toggle", (e) => {
-            if (e.newState !== "open") return;
-            const field = opener?.dataset.focus && $(opener.dataset.focus);
-            const first = pop.querySelector("button:not([hidden]), input:not([hidden]), select:not([hidden]), textarea, summary, [tabindex]");
-            (field || first)?.focus();
+            if (e.newState !== "open") {
+                // Only where the browser put the focus back: a click elsewhere keeps it there.
+                if (opener && document.activeElement?.getAttribute("popovertarget") === pop.id) opener.focus();
+                return;
+            }
+            focusTarget(opener, pop)?.focus();
         });
     }
 }
