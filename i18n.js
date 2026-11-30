@@ -9,6 +9,8 @@ export const STRINGS = {
         "lang.bannerText": "This page is also in English.",
         "lang.bannerSwitch": "Switch to English",
         "lang.bannerClose": "Close",
+        "lang.switchBusy": "Switching the language opens the page again. The image being made now stops; it and the waiting images come back held, to continue when you choose. A download in progress starts over. Switch now?",
+        "lang.switchAnyway": "Switch language",
         "funnel.cuda": "You can generate this up to {n}× faster in the desktop app, with CUDA on an NVIDIA GPU.",
         "funnel.vulkan": "You can generate this up to {n}× faster in the desktop app, with Vulkan on any GPU.",
         "funnel.link": "See the desktop app",
@@ -36,7 +38,7 @@ export const STRINGS = {
         "model.manage": "Manage models",
         "model.filterNote": "A content filter checks every prompt and image, as this model's license requires.",
         "models.loaded": "Loaded",
-        "models.vram": "Needs a GPU with about {gb} GB of free memory.",
+        "models.vram": "Needs at least about {gb} GB of free GPU memory.",
         "models.downloaded": "Downloaded",
         "models.absent": "Not downloaded",
         "models.download": "Download: {gb} GB",
@@ -261,7 +263,7 @@ export const STRINGS = {
         "common.delete": "Delete",
 
         "toast.copied": "Prompt copied.",
-        "toast.imported": "Imported {n} images.",
+        "toast.imported": { one: "Imported {n} image.", other: "Imported {n} images." },
         "toast.settingsApplied": "Settings applied.",
         "toast.voteThanks": "Thanks! Your vote is counted.",
         "toast.exporting": "Preparing the zip…",
@@ -428,6 +430,8 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "lang.bannerText": "Ta strona jest też po polsku.",
         "lang.bannerSwitch": "Przejdź na polski",
         "lang.bannerClose": "Zamknij",
+        "lang.switchBusy": "Zmiana języka otworzy stronę ponownie. Obraz, który teraz powstaje, zostanie przerwany; on i czekające obrazy wrócą wstrzymane, do wznowienia, kiedy zechcesz. Trwające pobieranie zacznie się od nowa. Zmienić teraz?",
+        "lang.switchAnyway": "Zmień język",
         "funnel.cuda": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z CUDA na karcie NVIDIA.",
         "funnel.vulkan": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z Vulkanem na dowolnej karcie graficznej.",
         "funnel.link": "Zobacz aplikację na komputer",
@@ -455,7 +459,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "model.manage": "Zarządzaj modelami",
         "model.filterNote": "Filtr treści sprawdza każdy prompt i obraz, jak wymaga licencja tego modelu.",
         "models.loaded": "Wczytany",
-        "models.vram": "Potrzebuje karty graficznej z około {gb} GB wolnej pamięci.",
+        "models.vram": "Wymaga co najmniej ok. {gb} GB wolnej pamięci GPU.",
         "models.downloaded": "Pobrany",
         "models.absent": "Niepobrany",
         "models.download": "Do pobrania: {gb} GB",
@@ -671,7 +675,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "meta.time": "Czas",
         "meta.date": "Utworzono",
 
-        "confirm.clearGallery": "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.",
+        "confirm.clearGallery": { one: "Usunąć obraz z tej przeglądarki? Jeśli chcesz go zachować, najpierw go wyeksportuj.", few: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.", many: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.", other: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj." },
         "confirm.deleteImage": "Usunąć ten obraz?",
         "confirm.deleteModel": "Usunąć {name} ({size}) z pamięci przeglądarki? W razie potrzeby pobierze się ponownie.",
         "confirm.bench": "Test wczyta SD-Turbo (1,9 GB do pobrania za pierwszym razem) w miejsce bieżącego modelu. Kontynuować?",
@@ -884,7 +888,7 @@ export const DESKTOP = {
         "desktop.galleryFolder": "Każdy obraz jest też zapisywany jako plik Brulion-….png w {path}. Takie pliki wrzucone tam pojawią się tutaj, a usunięcie tutaj przenosi plik do Kosza. Innych plików w folderze aplikacja nie rusza.",
         "desktop.change": "Zmień…",
         "desktop.openFolder": "Otwórz folder",
-        "confirm.clearGallery": "Przenieść wszystkie obrazy ({n}) do Kosza?",
+        "confirm.clearGallery": { one: "Przenieść obraz do Kosza?", few: "Przenieść wszystkie obrazy ({n}) do Kosza?", many: "Przenieść wszystkie obrazy ({n}) do Kosza?", other: "Przenieść wszystkie obrazy ({n}) do Kosza?" },
         "confirm.deleteImage": "Przenieść ten obraz do Kosza?",
     },
 };
@@ -900,6 +904,15 @@ const STORAGE_KEY = "sd-web.lang";
 // desktop app has no addresses, so it keeps the saved choice, or else the system's language.
 export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && typeof window.sdInfo !== "function"
     ? (/\/pl\/(index\.html)?$/.test(location.pathname) ? "pl" : "en") : null;
+
+// The language the banner offers, or null: the saved choice when it isn't the page's language, or
+// else (nothing saved) the browser's first supported language when it isn't; a dismissed
+// page>offer pair is not offered again.
+export function languageOffer(page, saved, browserLanguages = [], dismissed = []) {
+    const browser = browserLanguages.map((tag) => tag.toLowerCase().slice(0, 2)).find((tag) => Object.hasOwn(STRINGS, tag));
+    const offered = Object.hasOwn(STRINGS, saved ?? "") ? (saved !== page ? saved : null) : (browser && browser !== page ? browser : null);
+    return offered && !dismissed.includes(`${page}>${offered}`) ? offered : null;
+}
 
 export function savedLang() {
     try {

@@ -117,10 +117,11 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
   takes its jobs over, held, while a tab that is still running its queue keeps it; a reloaded
   page gets its own jobs back.
 - **Model state:** Load model downloads and checks a model ("Ready, loads with the first
-  image"). The weights load with the first image, part by part as each is needed (the diffusion
-  model when sampling starts, the VAE when decoding starts): every load shows "Loading the
-  model… 45%" and its bar, then the stage it interrupted again. The model chip's dot turns green
-  only when an image finishes; a cancelled or failed first image leaves it neutral.
+  image"). The weights load with the first image: each load shows "Loading the model…" with a
+  moving bar. In the browser the engine reports a load only when it has finished, so no tensor
+  counts show and every part loads before sampling. The page would show a share ("… 45%") and,
+  after a load inside a stage, that stage again, if an engine reported them. The model chip's dot
+  turns green only when an image finishes; a cancelled or failed first image leaves it neutral.
 - **Desktop line** (`funnel.js`, web only): under each new image, how much faster the desktop app
   makes it, from the benchmark table (web time ÷ desktop time, rounded down), CUDA and Vulkan in
   turn, linking to `SITE.landingUrl`.
@@ -148,13 +149,14 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
 - **Help**: the Chrome and Windows setup steps, and privacy.
 - English and Polish (`i18n.js`). On the web the address names the language: `/pl/` is Polish,
   `/` English. The top bar's language link goes to the same view in the other language and
-  keeps the choice. A dismissible banner offers the kept choice, or else the browser's language,
-  when the page is in the other one; it never redirects. The desktop app has no addresses: its
+  keeps the choice; while an image, a download or the queue runs it asks first, since the other
+  page starts over (waiting images come back held). A dismissible banner offers the kept choice,
+  or else the browser's language, when the page is in the other one; it never redirects. The desktop app has no addresses: its
   button switches in place and the choice is kept. `tp()` reads a text's plural forms ("2 kroki",
   "5 kroków") and `formatNumber()` writes every number shown the language's way ("0,58").
 - `pl/index.html`, the page at `/pl/`, is generated from `index.html` by
-  `node tools/build-pl.mjs`: it differs only in `lang`, the canonical link and the description
-  (`meta.description`). Edit `index.html` and run the generator; `check.mjs` fails when the
+  `node tools/build-pl.mjs`: it differs only in `lang`, the canonical link, the description
+  (`meta.description`) and the links to the English page. Edit `index.html` and run the generator; `check.mjs` fails when the
   copy is out of date. The server sends `/pl/` that file and every other `/pl/<path>` the root's
   `<path>` (`tools/serve.py` does the same).
 
