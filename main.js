@@ -340,9 +340,39 @@ let cancelRequested = false;
 let deviceLost = false;
 let previewStats = null;
 let phase = "";
-let samplingStarted = 0;
+// Where the step rate counts from: a lazy load in the middle of sampling restarts it.
+let samplingFrom = { time: 0, step: 0 };
+// The stage a lazy load interrupted: the engine loads weights inside a stage (the diffusion model
+// at sampling's first event, the VAE in its decode) and doesn't send that stage again afterwards.
+let resumeStage = null;
 const STAGE_STATUS = { loading: "status.loadingModel", preparing: "status.preparing", vae_encode: "status.encoding",
                        vae_decode: "status.decoding" };
+
+// A stage's bar and, while generating, its status. Weights load whenever a part of the model is
+// first needed, also during sampling, and every such load shows "Loading the model…" with its
+// share of the tensors.
+function showStage(msg) {
+    // A stage without a count shows a moving bar, not one stuck at 0.
+    if (msg.total > 0) {
+        $("progress").max = msg.total;
+        $("progress").value = msg.completed;
+    } else {
+        $("progress").removeAttribute("value");
+    }
+    if (phase !== "generate") return;
+    if (msg.stage === "sampling" && msg.total > 0) {
+        if (msg.completed === 0) samplingFrom = { time: performance.now(), step: 0 };
+        const steps = msg.completed - samplingFrom.step;
+        const seconds = steps > 0 ? (performance.now() - samplingFrom.time) / 1000 / steps : 0;
+        const rate = seconds > 0 && seconds < 1000 ? fixed(seconds, seconds < 10 ? 2 : 1) : "";
+        setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
+    } else if (msg.stage === "loading" && msg.total > 0) {
+        setStatus("status.loadingShare", { share: formatNumber(msg.completed / msg.total, { style: "percent" }) });
+    } else {
+        // A stage the page has no name for says "Working…" rather than keep the last status.
+        setStatus(STAGE_STATUS[msg.stage] ?? "status.working");
+    }
+}
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
@@ -384,23 +414,13 @@ worker.onmessage = ({ data: msg }) => {
             break;
         // The web engine's stages. The desktop host still sends "progress" (sampling steps only).
         case "stage":
-            // A stage without a count (loading the weights) shows a moving bar, not one stuck at 0.
-            if (msg.total > 0) {
-                $("progress").max = msg.total;
-                $("progress").value = msg.completed;
-            } else {
-                $("progress").removeAttribute("value");
-            }
-            if (phase === "generate") {
-                if (msg.stage === "sampling" && msg.total > 0) {
-                    if (msg.completed === 0) samplingStarted = performance.now();
-                    const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
-                    const rate = seconds > 0 && seconds < 1000 ? fixed(seconds, seconds < 10 ? 2 : 1) : "";
-                    setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
-                } else {
-                    // A stage the page has no name for says "Working…" rather than keep the last status.
-                    setStatus(STAGE_STATUS[msg.stage] ?? "status.working");
-                }
+            showStage(msg);
+            if (phase !== "generate") break;
+            if (msg.stage !== "loading" && msg.stage !== "preparing") {
+                resumeStage = msg;
+            } else if (msg.stage === "loading" && msg.total > 0 && msg.completed >= msg.total && resumeStage) {
+                if (resumeStage.stage === "sampling") samplingFrom = { time: performance.now(), step: resumeStage.completed };
+                showStage(resumeStage);
             }
             break;
         case "progress":
@@ -897,6 +917,7 @@ async function runGeneration(params, { telemetry = true, job = null } = {}) {
         }
     }
     phase = "generate";
+    resumeStage = null;
     $("progress").value = 0;
     setStatus("status.generating");
     setPrompts([params.prompt, options.prompt, options.negativePrompt]);
