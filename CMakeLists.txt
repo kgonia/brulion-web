@@ -20,13 +20,20 @@ target_link_options(${TARGET} PRIVATE
     -sEXPORTED_RUNTIME_METHODS=FS
 )
 
-# A C++ catch must work in this build's configuration (tests/eh.test.mjs runs it in Node).
+# A C++ catch must work in this build's configuration: every engine link runs tests/eh/check.mjs
+# in Node on a small program built the same way, so a toolchain or flag change that drops the
+# catches fails the build instead of breaking Cancel in the browser.
 if(GGML_WEBGPU_JSPI)
     add_executable(sd-web-eh-check tests/eh/eh_check.cpp)
     target_link_options(sd-web-eh-check PRIVATE
         -fwasm-exceptions -sJSPI -lembind -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=node)
     set_target_properties(sd-web-eh-check PROPERTIES SUFFIX ".mjs"
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+    add_dependencies(sd-web sd-web-eh-check)
+    add_custom_command(TARGET sd-web POST_BUILD
+        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} ${CMAKE_CURRENT_SOURCE_DIR}/tests/eh/check.mjs
+                $<TARGET_FILE:sd-web-eh-check>
+        VERBATIM)
 endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/ui-files.cmake)
