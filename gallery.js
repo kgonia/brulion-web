@@ -167,6 +167,29 @@ export async function pngChunkTypes(blob) {
     return types;
 }
 
+// A shared image must not reveal a folder on the user's disk, which names their account: a LoRA
+// picked from disk in the desktop app, or a local path typed in place of a URL, keeps only its file
+// name. The gallery's own record keeps the full settings, so "Reuse settings" still finds the file.
+// A URL starting with "/" stays: the page fetches it from its own site, so it is no disk path.
+const isDiskUrl = (value) => typeof value === "string" && /^([A-Za-z]:|file:)|\\/i.test(value);
+const isLocalPath = (value) => isDiskUrl(value) || (typeof value === "string" && value.startsWith("/"));
+const fileOnly = (value) => isLocalPath(value)
+    ? value.slice(Math.max(value.lastIndexOf("/"), value.lastIndexOf("\\")) + 1)
+    : value;
+
+export function shareableParams(params) {
+    const { loras, presetName, ...rest } = params;
+    return {
+        ...rest,
+        presetName: fileOnly(presetName),
+        loras: (loras ?? []).map(({ name, url, multiplier }) => ({
+            name: fileOnly(name),
+            url: isDiskUrl(url) ? undefined : url,
+            multiplier,
+        })),
+    };
+}
+
 export function a1111Parameters(p) {
     const fields = [
         ["Steps", p.steps], ["Sampler", p.sampleMethod || "default"], ["Schedule type", p.scheduler],

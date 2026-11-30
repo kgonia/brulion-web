@@ -69,139 +69,6 @@
         </div>
     </details>
     <div id="createGrid" class="create-grid">
-        <div class="controls">
-            <section class="card">
-                <h2 class="card-title"><span class="step">1</span> <span data-i18n="model.title">Model</span></h2>
-                <label class="lbl" for="preset" data-i18n="model.preset">Preset</label>
-                <select id="preset"></select>
-                <div class="preset-meta">
-                    <span id="presetSize" class="badge"></span>
-                    <span id="presetSpeed" class="badge"></span>
-                    <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">downloaded</span>
-                </div>
-                <p id="presetNote" class="help"></p>
-                <details id="customFiles" class="sub-details web-only">
-                    <summary data-i18n="model.files">Model files (custom file or URL)</summary>
-                    <p class="help" data-i18n="model.filesHelp">Pick a file or enter a URL for each part. Use either a single-file checkpoint, or a diffusion model with its text encoder and VAE. Files are copied into browser storage once and reused on later visits.</p>
-                    <div id="components"></div>
-                </details>
-                <div class="buttons desktop-only">
-                    <button id="modelLicense" type="button" class="secondary" data-i18n="desktop.license">Model license</button>
-                    <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
-                </div>
-                <p class="help desktop-only"><span id="modelsFolder"></span>
-                    <button id="chooseModels" type="button" class="link" data-i18n="desktop.change">Change…</button></p>
-                <p class="help desktop-only" data-i18n="desktop.modelsHelp"></p>
-                <div class="buttons">
-                    <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
-                </div>
-                <p id="modelState" class="help"></p>
-            </section>
-
-            <section class="card">
-                <h2 class="card-title"><span class="step">2</span> <span data-i18n="prompt.title">Describe the image</span></h2>
-                <textarea id="prompt" rows="4" data-i18n-attr="aria-label:prompt.title" translate="no">a lovely cat, highly detailed</textarea>
-                <details class="sub-details">
-                    <summary data-i18n="prompt.negative">Negative prompt</summary>
-                    <textarea id="negativePrompt" rows="2" data-i18n-attr="placeholder:prompt.negativeHint"></textarea>
-                </details>
-                <div class="generate-row">
-                    <button id="generate" type="button" class="primary" disabled>
-                        <span data-i18n="gen.generate">Generate</span> <kbd translate="no">Ctrl ↵</kbd>
-                    </button>
-                    <label class="count-field" data-i18n-attr="title:gen.countHint">
-                        <span>×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count">
-                    </label>
-                    <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
-                </div>
-                <div class="diag-row web-only">
-                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
-                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
-                </div>
-            </section>
-
-            <details class="card" open>
-                <summary class="card-title"><span data-i18n="settings.title">Size and steps</span></summary>
-                <div class="aspect" role="group" data-i18n-attr="aria-label:settings.aspect">
-                    <button type="button" data-aspect="1:1">1:1</button>
-                    <button type="button" data-aspect="4:3">4:3</button>
-                    <button type="button" data-aspect="3:4">3:4</button>
-                    <button type="button" data-aspect="16:9">16:9</button>
-                    <button type="button" data-aspect="9:16">9:16</button>
-                </div>
-                <div class="grid2">
-                    <label><span data-i18n="settings.width">Width</span><input id="width" type="number" value="512" step="64" min="64"></label>
-                    <label><span data-i18n="settings.height">Height</span><input id="height" type="number" value="512" step="64" min="64"></label>
-                    <label><span data-i18n="settings.steps">Steps</span><input id="steps" type="number" value="20" min="1"></label>
-                    <label><span data-i18n="settings.cfg">CFG</span><input id="cfg" type="number" value="7" step="0.5"></label>
-                    <label class="seed-field"><span data-i18n="settings.seed">Seed</span>
-                        <span class="inline">
-                            <input id="seed" type="number" value="42">
-                            <button id="randomSeedBtn" type="button" class="ghost icon" data-i18n-attr="title:settings.newSeed" title="New seed">🎲</button>
-                        </span>
-                    </label>
-                    <label class="check-field"><input id="randomSeed" type="checkbox"> <span data-i18n="settings.randomSeed">New seed each time</span></label>
-                </div>
-            </details>
-
-            <details class="card">
-                <summary class="card-title"><span data-i18n="input.title">Start from a picture</span></summary>
-                <p class="help" data-i18n="input.help">Drop an image here or anywhere on the page. img2img keeps its layout; edit models (FLUX.2 Klein) follow an instruction such as "make it night".</p>
-                <label id="dropZone" class="drop-zone">
-                    <input id="inputImage" type="file" accept="image/*">
-                    <span data-i18n="input.pick">Choose or drop an image</span>
-                </label>
-                <div id="inputPreview" class="input-preview" hidden>
-                    <img id="inputThumb" alt="">
-                    <div>
-                        <button id="applyInputSettings" type="button" class="secondary" hidden data-i18n="input.applySettings">Use its settings</button>
-                        <button id="clearInput" type="button" class="ghost" data-i18n="input.remove">Remove</button>
-                    </div>
-                </div>
-                <div class="grid2">
-                    <label data-i18n-attr="title:input.modeHint"><span data-i18n="input.mode">Use the image as</span>
-                        <select id="inputMode">
-                            <option value="init" data-i18n="input.init">img2img start</option>
-                            <option value="ref" data-i18n="input.ref">edit reference</option>
-                        </select></label>
-                    <label data-i18n-attr="title:input.strengthHint"><span data-i18n="input.strength">Strength</span>
-                        <input id="strength" type="number" value="0.75" step="0.05" min="0" max="1"></label>
-                </div>
-            </details>
-
-            <details class="card">
-                <summary class="card-title"><span data-i18n="lora.title">LoRA</span> <span id="loraCount" class="count"></span></summary>
-                <p class="help web-only" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
-                <p class="help desktop-only" data-i18n="lora.helpDesktop">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.</p>
-                <div id="loras"></div>
-                <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Add LoRA</button></div>
-            </details>
-
-            <details class="card">
-                <summary class="card-title"><span data-i18n="adv.title">Advanced</span></summary>
-                <div class="grid2">
-                    <label><span data-i18n="adv.sampler">Sampler</span><select id="sampleMethod" translate="no">
-                        <option value="" data-i18n="adv.default">default</option>
-                        <option>euler_a</option><option>euler</option><option>dpm++2m</option>
-                        <option>dpm++2s_a</option><option>lcm</option><option>ddim_trailing</option>
-                    </select></label>
-                    <label data-i18n-attr="title:adv.schedulerHint"><span data-i18n="adv.scheduler">Scheduler</span><select id="scheduler" translate="no">
-                        <option value="" data-i18n="adv.default">default</option>
-                        <option>discrete</option><option>karras</option><option>exponential</option>
-                        <option>sgm_uniform</option><option>simple</option>
-                    </select></label>
-                    <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
-                    <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction" translate="no">
-                        <option value="" data-i18n="adv.auto">auto-detect</option>
-                        <option>eps</option><option>v</option>
-                    </select></label>
-                    <label class="web-only"><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
-                </div>
-                <label class="check-field web-only"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
-                <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
-            </details>
-        </div>
-
         <div class="stage">
             <div class="status-bar">
                 <p id="status" role="status" data-i18n="status.pickModel">Pick a model to start.</p>
@@ -263,6 +130,160 @@
             <aside class="promo-slot web-only" data-slot="rail" data-i18n-attr="aria-label:promo.sponsored" aria-label="Sponsored"></aside>
         </aside>
         <button id="notesShow" type="button" class="notes-tab" data-i18n-attr="title:notes.showHint" hidden><span data-i18n="notes.show">Notes</span></button>
+    </div>
+
+    <div id="composerDock" class="composer-dock">
+        <div class="composer-grid">
+            <div id="composer" class="composer" role="group" data-i18n-attr="aria-label:composer.label" aria-label="Prompt and settings">
+                <div class="composer-main">
+                    <button id="imageSlot" type="button" class="image-slot" popovertarget="imagePop" data-i18n-attr="title:input.title;aria-label:input.title">
+                        <img id="slotThumb" alt="" hidden>
+                        <svg class="ink slot-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M4 16 L8 12 L11 15 L13 13 L16 16"/><path d="M19.5 3 V9 M16.5 6 H22.5"/></svg>
+                    </button>
+                    <div class="prompt-box">
+                        <textarea id="prompt" rows="2" data-i18n-attr="aria-label:prompt.title;placeholder:prompt.title" translate="no">a lovely cat, highly detailed</textarea>
+                        <div id="negativeBox" class="negative-box" hidden>
+                            <textarea id="negativePrompt" rows="1" data-i18n-attr="placeholder:prompt.negativeHint;aria-label:prompt.negative"></textarea>
+                            <button id="negativeHide" type="button" class="ghost icon" data-i18n-attr="title:prompt.negativeHide;aria-label:prompt.negativeHide" translate="no">✕</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="composer-bar">
+                    <div class="chips">
+                        <button id="chipModel" type="button" class="chip-btn" popovertarget="modelPop"><span id="chipModelDot" class="dot" aria-hidden="true"></span><span id="chipModelText"></span></button>
+                        <button id="chipSize" type="button" class="chip-btn" popovertarget="sizePop" data-focus="width"></button>
+                        <button id="chipSteps" type="button" class="chip-btn" popovertarget="sizePop" data-focus="steps"></button>
+                        <button id="chipCfg" type="button" class="chip-btn" popovertarget="sizePop" data-focus="cfg"></button>
+                        <button id="chipSeed" type="button" class="chip-btn" popovertarget="sizePop" data-focus="seed"></button>
+                        <button id="chipLora" type="button" class="chip-btn" popovertarget="loraPop"><span data-i18n="lora.title">LoRA</span><span id="loraCount" class="count"></span></button>
+                        <button id="chipNegative" type="button" class="chip-btn" aria-controls="negativeBox" aria-expanded="false"><span class="dot" aria-hidden="true"></span><span data-i18n="prompt.negative">Negative prompt</span></button>
+                        <button id="chipAdvanced" type="button" class="chip-btn" popovertarget="advancedPop" data-i18n="adv.title">Advanced</button>
+                    </div>
+                    <div class="actions">
+                        <label class="count-field" data-i18n-attr="title:gen.countHint">
+                            <span aria-hidden="true">×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count">
+                        </label>
+                        <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
+                        <button id="generate" type="button" class="primary" disabled>
+                            <span data-i18n="gen.generate">Generate</span> <kbd translate="no">Ctrl ↵</kbd>
+                        </button>
+                    </div>
+                </div>
+                <div class="diag-row web-only">
+                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
+                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modelPop" class="pop" popover role="dialog" aria-labelledby="modelPopTitle">
+        <h2 id="modelPopTitle" class="pop-title" data-i18n="model.title">Model</h2>
+        <label class="lbl" for="preset" data-i18n="model.preset">Preset</label>
+        <select id="preset"></select>
+        <div class="preset-meta">
+            <span id="presetSize" class="badge"></span>
+            <span id="presetSpeed" class="badge"></span>
+            <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">downloaded</span>
+        </div>
+        <p id="presetNote" class="help"></p>
+        <details id="customFiles" class="sub-details web-only">
+            <summary data-i18n="model.files">Model files (custom file or URL)</summary>
+            <p class="help" data-i18n="model.filesHelp">Pick a file or enter a URL for each part. Use either a single-file checkpoint, or a diffusion model with its text encoder and VAE. Files are copied into browser storage once and reused on later visits.</p>
+            <div id="components"></div>
+        </details>
+        <div class="buttons desktop-only">
+            <button id="modelLicense" type="button" class="secondary" data-i18n="desktop.license">Model license</button>
+            <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
+        </div>
+        <p class="help desktop-only"><span id="modelsFolder"></span>
+            <button id="chooseModels" type="button" class="link" data-i18n="desktop.change">Change…</button></p>
+        <p class="help desktop-only" data-i18n="desktop.modelsHelp"></p>
+        <div class="buttons">
+            <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
+        </div>
+        <p id="modelState" class="help"></p>
+    </div>
+    <div id="sizePop" class="pop" popover role="dialog" aria-labelledby="sizePopTitle">
+        <h2 id="sizePopTitle" class="pop-title" data-i18n="settings.title">Size and steps</h2>
+        <div class="aspect" role="group" data-i18n-attr="aria-label:settings.aspect">
+            <button type="button" data-aspect="1:1">1:1</button>
+            <button type="button" data-aspect="4:3">4:3</button>
+            <button type="button" data-aspect="3:4">3:4</button>
+            <button type="button" data-aspect="16:9">16:9</button>
+            <button type="button" data-aspect="9:16">9:16</button>
+        </div>
+        <div class="grid2">
+            <label><span data-i18n="settings.width">Width</span><input id="width" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.height">Height</span><input id="height" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.steps">Steps</span><input id="steps" type="number" value="20" min="1"></label>
+            <label><span data-i18n="settings.cfg">CFG</span><input id="cfg" type="number" value="7" step="0.5"></label>
+            <label class="seed-field"><span data-i18n="settings.seed">Seed</span>
+                <span class="inline">
+                    <input id="seed" type="number" value="42">
+                    <button id="randomSeedBtn" type="button" class="ghost icon" data-i18n-attr="title:settings.newSeed" title="New seed">🎲</button>
+                </span>
+            </label>
+            <label class="check-field"><input id="randomSeed" type="checkbox"> <span data-i18n="settings.randomSeed">New seed each time</span></label>
+        </div>
+    </div>
+    <div id="imagePop" class="pop" popover role="dialog" aria-labelledby="imagePopTitle">
+        <h2 id="imagePopTitle" class="pop-title" data-i18n="input.title">Start from a picture</h2>
+        <p class="help" data-i18n="input.help">Drop an image here or anywhere on the page. img2img keeps its layout; edit models (FLUX.2 Klein) follow an instruction such as "make it night".</p>
+        <label id="dropZone" class="drop-zone">
+            <input id="inputImage" type="file" accept="image/*">
+            <span data-i18n="input.pick">Choose or drop an image</span>
+        </label>
+        <div id="inputPreview" class="input-preview" hidden>
+            <img id="inputThumb" alt="">
+            <div>
+                <button id="applyInputSettings" type="button" class="secondary" hidden data-i18n="input.applySettings">Use its settings</button>
+                <button id="clearInput" type="button" class="ghost" data-i18n="input.remove">Remove</button>
+            </div>
+        </div>
+        <div class="grid2">
+            <label data-i18n-attr="title:input.modeHint"><span data-i18n="input.mode">Use the image as</span>
+                <select id="inputMode">
+                    <option value="init" data-i18n="input.init">img2img start</option>
+                    <option value="ref" data-i18n="input.ref">edit reference</option>
+                </select></label>
+            <label data-i18n-attr="title:input.strengthHint"><span data-i18n="input.strength">Strength</span>
+                <input id="strength" type="number" value="0.75" step="0.05" min="0" max="1"></label>
+        </div>
+    </div>
+    <div id="loraPop" class="pop" popover role="dialog" aria-labelledby="loraPopTitle">
+        <h2 id="loraPopTitle" class="pop-title" data-i18n="lora.title">LoRA</h2>
+        <p class="help web-only" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
+        <p class="help desktop-only" data-i18n="lora.helpDesktop">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.</p>
+        <div id="loras"></div>
+        <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Add LoRA</button></div>
+    </div>
+    <div id="advancedPop" class="pop" popover role="dialog" aria-labelledby="advancedPopTitle">
+        <h2 id="advancedPopTitle" class="pop-title" data-i18n="adv.title">Advanced</h2>
+        <span id="samplerLabel" class="lbl" data-i18n="adv.sampler">Sampler</span>
+        <div class="pills" role="group" aria-labelledby="samplerLabel" data-select="sampleMethod" translate="no"></div>
+        <select id="sampleMethod" hidden translate="no">
+            <option value="" data-i18n="adv.default">default</option>
+            <option>euler_a</option><option>euler</option><option>dpm++2m</option>
+            <option>dpm++2s_a</option><option>lcm</option><option>ddim_trailing</option>
+        </select>
+        <span id="schedulerLabel" class="lbl" data-i18n="adv.scheduler" data-i18n-attr="title:adv.schedulerHint">Scheduler</span>
+        <div class="pills" role="group" aria-labelledby="schedulerLabel" data-select="scheduler" translate="no"></div>
+        <select id="scheduler" hidden translate="no">
+            <option value="" data-i18n="adv.default">default</option>
+            <option>discrete</option><option>karras</option><option>exponential</option>
+            <option>sgm_uniform</option><option>simple</option>
+        </select>
+        <div class="grid2">
+            <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
+            <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction" translate="no">
+                <option value="" data-i18n="adv.auto">auto-detect</option>
+                <option>eps</option><option>v</option>
+            </select></label>
+            <label class="web-only"><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
+        </div>
+        <label class="check-field web-only"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
+        <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
     </div>
 </section>
 

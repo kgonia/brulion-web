@@ -127,8 +127,6 @@ details.card[open] > summary::after { transform: rotate(90deg); }
 details.card[open] > summary { margin-bottom: 12px; }
 .card-title { font-size: 1rem; font-weight: 650; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 details.card > summary.card-title { display: block; margin-bottom: 0; }
-.step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: .75rem;
-        background: var(--accent-soft); color: var(--accent); }
 .sub-details { margin-top: 10px; }
 .sub-details > summary { cursor: pointer; font-size: .85rem; color: var(--muted); }
 .sub-details[open] > summary { margin-bottom: 8px; }
@@ -178,11 +176,10 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .hero { margin: 0 0 6px; font-size: 1.7rem; line-height: 1.2; }
 
 /* ---------- create ---------- */
-.create-grid { display: grid; gap: 20px; align-items: start;
-               grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(220px, 260px); }
-.create-grid.notes-hidden { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); padding-right: 12px; }
-.controls { display: flex; flex-direction: column; gap: 12px; }
-.stage { position: sticky; top: calc(var(--topbar-h) + 18px); min-width: 0; }
+.create-grid { display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); }
+.create-grid.notes-hidden { grid-template-columns: minmax(0, 1fr); padding-right: 12px; }
+#view-create:has(.create-grid.notes-hidden) .setup-panel { margin-right: 12px; }
+.stage { min-width: 0; }
 .notes { display: flex; flex-direction: column; gap: 30px; padding-top: 8px; }
 /* In the flow, not positioned: the wide-screen coffee note is placed against the window (see the 2020 px rule). */
 .notes-hide { align-self: flex-end; margin: -8px -6px -30px 0; color: var(--muted); }
@@ -208,7 +205,6 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .grid2 .check-field { margin-top: 0; }
 .aspect { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
 .aspect button { padding: 4px 9px; font-size: .8rem; background: var(--surface-2); color: var(--ink); }
-.aspect button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .lora { display: grid; grid-template-columns: 1fr 70px auto; gap: 6px; align-items: end;
         border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .lora .source { grid-column: 1 / -1; }
@@ -229,9 +225,9 @@ progress::-webkit-progress-bar { background: var(--surface-2); }
 progress::-webkit-progress-value { background: var(--accent); transition: width .2s; }
 progress::-moz-progress-bar { background: var(--accent); }
 .frame { display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius);
-         min-height: 360px; aspect-ratio: 1 / 1; max-height: calc(100vh - 260px); width: 100%; overflow: hidden; }
+         min-height: 240px; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--composer-h, 0px) - 260px); width: 100%; overflow: hidden; }
 .frame.has-image { aspect-ratio: auto; background: var(--surface-2); }
-.frame .output { max-width: 100%; max-height: calc(100vh - 262px); display: block; }
+.frame .output { max-width: 100%; max-height: calc(100vh - var(--composer-h, 0px) - 262px); display: block; }
 .stage-actions { margin-top: 10px; }
 .recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
@@ -403,6 +399,70 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
          padding: 10px 16px; border-radius: var(--radius-field); font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
 
+/* ---------- composer (UX-1, UX-2, UX-3, UX-13) ---------- */
+/* The page ends above the composer, so the footer is never left under it. */
+.shell { padding-bottom: var(--composer-h, 0px); }
+.composer-dock { position: fixed; left: var(--rail-w); right: 0; bottom: 0; z-index: 8; pointer-events: none; padding-top: 22px;
+                 background: linear-gradient(to bottom, transparent, var(--bg) 22px); }
+.composer-grid { max-width: 1560px; margin: 0 auto; padding: 0 24px 14px; display: grid; gap: 20px;
+                 grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); }
+.create-grid.notes-hidden ~ .composer-dock .composer-grid { grid-template-columns: minmax(0, 1fr); padding-right: 36px; }
+.composer { pointer-events: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+            box-shadow: var(--shadow); padding: 10px 12px 8px; min-width: 0; }
+.composer:has(.prompt-box textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.composer-main { display: flex; gap: 10px; align-items: flex-start; }
+.image-slot { flex: none; width: 56px; height: 56px; padding: 0; overflow: hidden; color: var(--muted);
+              border: 1.5px dashed var(--line); border-radius: var(--radius-field); background: var(--surface-2); }
+.image-slot:hover, body.dragging .image-slot { border-color: var(--accent); background: var(--accent-soft); }
+.image-slot.has-image { border-style: solid; }
+.image-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.image-slot.has-image .slot-icon { display: none; }
+.slot-icon { width: 28px; height: 28px; }
+.prompt-box { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.prompt-box textarea { border: 0; background: transparent; box-shadow: none; resize: none; field-sizing: content;
+                       padding: 6px 4px; min-height: 2.8em; max-height: 9.5em; }
+#prompt { font-size: 1rem; }
+.negative-box { display: flex; gap: 4px; align-items: flex-start; border-top: 1px dashed var(--line); padding-top: 4px; }
+.negative-box textarea { font-size: .9rem; min-height: 2em; }
+.negative-box button { color: var(--muted); }
+.composer-bar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 6px; }
+/* The chips keep one row while they fit; the count and buttons move under them first. */
+.chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 auto; min-width: 0; }
+.chip-btn { gap: 6px; padding: 5px 9px; font-size: .8rem; font-weight: 600; max-width: 260px; color: var(--ink);
+            background: var(--surface-2); border-color: var(--line); }
+.chip-btn:hover { border-color: var(--accent); }
+.chip-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.chip-btn .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
+#chipModelDot.on { background: var(--ok); }
+#chipModelText { overflow: hidden; text-overflow: ellipsis; }
+#chipNegative .dot { display: none; background: var(--accent); }
+#chipNegative.has-value .dot { display: inline-block; }
+.chip-btn .count:empty { display: none; }
+.actions { display: flex; gap: 8px; align-items: stretch; margin-left: auto; }
+.actions .primary { padding: 9px 18px; font-size: 1rem; }
+.composer .diag-row { margin-top: 6px; padding-top: 6px; }
+
+/* Popovers sit above the chip that opened them; without anchor positioning, above the composer. */
+.pop { margin: 0; padding: 16px; width: min(440px, calc(100vw - 24px)); max-height: min(70vh, 640px); overflow: auto;
+       border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+/* Long paths (the desktop's models folder) and URLs wrap instead of scrolling sideways. */
+.pop { overflow-wrap: anywhere; }
+.pop-title { font-size: 1rem; margin: 0 0 10px; }
+.pop .grid2 { margin-top: 10px; }
+.pop span.lbl { display: block; font-size: .85rem; color: var(--muted); }
+.anchored { anchor-name: --chip; }
+@supports (position-area: top) {
+    .pop { inset: auto; position-anchor: --chip; position-area: top span-right; margin-bottom: 8px;
+           max-height: min(70vh, 640px, calc(100% - 8px)); position-try-fallbacks: top span-left, flip-block; }
+}
+@supports not (position-area: top) {
+    .pop { inset: auto 12px calc(var(--composer-h, 0px) + 4px); width: auto; max-width: 720px; margin: 0 auto; }
+}
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.pill { padding: 4px 10px; font-size: .8rem; font-weight: 500; color: var(--ink); background: var(--surface-2); border-radius: 999px; }
+/* Ink text on the soft accent: accent text on it would be under 4.5:1. */
+.pill[aria-pressed="true"], .aspect button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
+
 /* ---------- responsive ---------- */
 /* Wide enough for an empty margin beside the rail and the 1560 px page: the note sits in it, under the coffee button. */
 @media (min-width: 2020px) {
@@ -411,9 +471,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 }
 @media (max-width: 1280px) {
     .coffee-arrow { display: none; }
-    .create-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
-    /* A sticky stage would slide over the notes row below it: sticky is bounded by the grid, not its row. */
-    .stage { position: static; }
+    .create-grid, .composer-grid { grid-template-columns: minmax(0, 1fr); }
     .notes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; gap: 24px; }
     .notes-hide { grid-column: 1 / -1; justify-self: end; margin: 0 0 -16px; }
     .notes-tab { position: static; grid-column: 1 / -1; justify-self: end; writing-mode: horizontal-tb; padding: 6px 12px;
@@ -425,7 +483,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .chip { display: none; }
     .create-grid, .bench-grid, .help-grid, .setup-body, .diag-lists { grid-template-columns: 1fr; }
     .setup-note { display: none; }
-    .stage { position: static; }
+    .composer-grid { padding: 0 12px 10px; }
     .frame { min-height: 0; max-height: none; }
     .frame .output { max-height: 70vh; }
     .apps-grid { grid-template-columns: 1fr; }
@@ -444,6 +502,15 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .nav-rail .brand { padding: 4px 8px 4px 2px; }
     .nav-rail .count { position: static; }
     .nav-icon { width: 20px; height: 20px; }
+    .composer-dock { left: 0; }
+    .composer-grid { padding: 0 6px 6px; }
+    .composer { padding: 8px; }
+    /* A phone has no room beside a chip: the popover is a panel above the composer. */
+    .pop { position-area: none; inset: auto 6px calc(var(--composer-h, 0px) + 4px); width: auto; margin: 0; }
+    /* One row of chips that scrolls sideways, so the composer stays short on a phone. */
+    .chips { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .actions { flex: 1; }
+    .actions .primary { flex: 1; }
 }
 @media (max-width: 520px) {
     #coffeeTop span:last-child { display: none; }

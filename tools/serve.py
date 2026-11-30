@@ -28,8 +28,9 @@ TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "applicat
          ".css": "text/css", ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8",
          ".md": "text/plain; charset=utf-8", ".pdf": "application/pdf", ".png": "image/png", ".svg": "image/svg+xml"}
 # A path segment that can only name an entry inside the folder it is joined to: no separators,
-# drives, parent or hidden entries, wildcards or Windows device names.
-UNSAFE_SEGMENT = re.compile(r'^\.|[\\/:*?"<>|\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$', re.IGNORECASE)
+# drives, parent or hidden entries, wildcards or Windows device names, and no trailing dot or
+# space, which Windows drops ("main.js." would open main.js).
+UNSAFE_SEGMENT = re.compile(r'^\.|[. ]$|[\\/:*?"<>|\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$', re.IGNORECASE)
 
 
 def page_files() -> set:
@@ -101,8 +102,12 @@ def main() -> None:
         def resolve(self, relative):
             if relative is None:
                 return None
-            if relative in page_files():
+            files = page_files()
+            if relative in files:
                 return PAGE / relative if (PAGE / relative).is_file() else None
+            # Windows names ignore case: /MAIN.JS would open the engine folder's older copy.
+            if relative.lower() in {name.lower() for name in files}:
+                return None
             # The engine folder's own entries may be junctions (models/), so it isn't resolved first.
             return engine / relative if (engine / relative).is_file() else None
 
