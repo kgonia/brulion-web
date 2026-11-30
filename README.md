@@ -114,8 +114,13 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
   the download and removes the partial file. A failed load or generation holds the jobs waiting
   then until Continue or Clear; new jobs still run. Jobs are saved in IndexedDB when added. Each
   tab holds a Web Lock while it lives, so after a closed tab or a crash the next tab that opens
-  takes its jobs over, held, while a tab that is still running its queue keeps it. Load model downloads and checks a model ("Ready, loads with the first
-  image"); its weights load with the first image, and the model chip's dot turns green then.
+  takes its jobs over, held, while a tab that is still running its queue keeps it; a reloaded
+  page gets its own jobs back.
+- **Model state:** Load model downloads and checks a model ("Ready, loads with the first
+  image"). The weights load with the first image, part by part as each is needed (the diffusion
+  model when sampling starts, the VAE when decoding starts): every load shows "Loading the
+  model… 45%" and its bar, then the stage it interrupted again. The model chip's dot turns green
+  only when an image finishes; a cancelled or failed first image leaves it neutral.
 - **Desktop line** (`funnel.js`, web only): under each new image, how much faster the desktop app
   makes it, from the benchmark table (web time ÷ desktop time, rounded down), CUDA and Vulkan in
   turn, linking to `SITE.landingUrl`.
