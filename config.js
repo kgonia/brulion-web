@@ -16,4 +16,11 @@ export const SITE = {
     tsaUrl: "",
     // Where the desktop-app line under a new image links: the landing page once it exists.
     landingUrl: "#apps",
+    // The Brulion app on Google Play. Until it is set, the phone notice and the line under a new
+    // image on an Android phone link to the Desktop & Android page and say it is coming.
+    playUrl: "",
+    // The iPhone waiting list. Its form shows only when both are set; until then the notice offers
+    // the "I want this" vote. The form POSTs `email` and `lang`, form-encoded; any 2xx is success.
+    waitlistUrl: "",
+    privacyUrl: "",
 };

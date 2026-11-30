@@ -58,7 +58,7 @@
 <main id="main" tabindex="-1">
 <div id="langBanner" class="lang-banner web-only" role="region" hidden>
     <span id="langBannerText"></span>
-    <a id="langBannerLink" class="btn secondary" href="pl/"></a>
+    <a id="langBannerLink" class="btn secondary" href="pl/" hreflang="pl"></a>
     <button id="langBannerClose" type="button" class="ghost icon">×</button>
 </div>
 <!-- ================= Create ================= -->
@@ -589,6 +589,32 @@
     </form>
 </dialog>
 
+<dialog id="phoneNotice" class="diag phone-notice web-only" aria-labelledby="phoneTitle">
+    <form method="dialog">
+        <h2 id="phoneTitle" data-i18n="phone.title">Brulion on a phone</h2>
+        <p data-i18n="phone.weak">A phone's browser doesn't have enough GPU power for these models: images take very long or fail.</p>
+        <div id="phoneAndroid" hidden>
+            <p data-i18n="phone.android">The Brulion app for Android runs them on the phone's NPU instead.</p>
+            <p id="phoneAndroidSoon" class="help" data-i18n="phone.androidSoon">It's coming to Google Play.</p>
+        </div>
+        <div id="phoneIphone" hidden>
+            <p data-i18n="phone.iphone">The Brulion app for iPhone is coming soon.</p>
+            <p id="phoneComputer"></p>
+            <button id="phoneVote" type="button" class="secondary interest" data-app="iphone" data-i18n="apps.want">I want this</button>
+            <div id="waitlist" class="waitlist" hidden>
+                <label class="field"><span data-i18n="phone.waitlistLabel">Email for the waiting list</span>
+                    <input id="waitlistEmail" type="email" autocomplete="email"></label>
+                <button id="waitlistJoin" type="button" class="secondary" data-i18n="phone.waitlistJoin">Join the waiting list</button>
+                <p class="help"><a id="waitlistPrivacy" target="_blank" rel="noopener" data-i18n="phone.waitlistPrivacy">How the address is used (privacy policy)</a></p>
+            </div>
+        </div>
+        <label class="check-field"><input id="phoneDontShow" type="checkbox"> <span data-i18n="phone.dontShow">Don't show again on this device</span></label>
+        <div class="buttons">
+            <a id="phoneAppLink" class="btn secondary" href="#apps" data-i18n="phone.androidLink">About the Android app</a>
+            <button value="run" class="primary" data-i18n="phone.runAnyway">Run in the browser anyway</button>
+        </div>
+    </form>
+</dialog>
 <dialog id="termsDialog" class="diag">
     <form method="dialog">
         <h2 data-i18n="terms.title">Before your first image</h2>

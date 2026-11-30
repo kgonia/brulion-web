@@ -21,7 +21,7 @@ export function buildPl(html, strings) {
             `<meta name="description" content="${escape(strings.pl["meta.description"])}">`);
     replace('<a id="langToggle" class="btn ghost lang-link" href="pl/" hreflang="pl" title="Language / Język" translate="no">PL</a>',
             '<a id="langToggle" class="btn ghost lang-link" href="../" hreflang="en" title="Language / Język" translate="no">EN</a>');
-    replace('<a id="langBannerLink" class="btn secondary" href="pl/"></a>', '<a id="langBannerLink" class="btn secondary" href="../" hreflang="en"></a>');
+    replace('<a id="langBannerLink" class="btn secondary" href="pl/" hreflang="pl"></a>', '<a id="langBannerLink" class="btn secondary" href="../" hreflang="en"></a>');
     return html;
 }
 
