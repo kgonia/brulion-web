@@ -8,6 +8,7 @@ import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
 import { imageAllowed, promptAllowed } from "./safety.js";
+import { initComposer, renderComposer, showNegative } from "./composer.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 
 const $ = (id) => document.getElementById(id);
@@ -131,8 +132,10 @@ function renderAspect() {
     const ratio = Number($("width").value) / Number($("height").value);
     for (const button of document.querySelectorAll("[data-aspect]")) {
         const [w, h] = button.dataset.aspect.split(":").map(Number);
-        button.setAttribute("aria-pressed", String(Math.abs(w / h - ratio) < 0.05));
+        // Sizes are rounded to multiples of 64, so 16:9 at 512² is 704 × 384: within 5 % counts.
+        button.setAttribute("aria-pressed", String(Math.abs(Math.log((w / h) / ratio)) < 0.05));
     }
+    renderComposer();
 }
 
 for (const button of document.querySelectorAll("[data-aspect]")) {
@@ -147,7 +150,10 @@ for (const button of document.querySelectorAll("[data-aspect]")) {
 $("width").oninput = $("height").oninput = renderAspect;
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
-$("randomSeedBtn").onclick = () => { $("seed").value = randomSeed(); };
+$("randomSeedBtn").onclick = () => {
+    $("seed").value = randomSeed();
+    renderComposer();
+};
 
 // ---------- input image ----------
 
@@ -168,10 +174,10 @@ async function setInputImage(blob) {
     $("applyInputSettings").hidden = !inputParams;
     if (inputImage) {
         $("inputThumb").src = URL.createObjectURL(blob);
-        $("inputImage").closest("details").open = true;
     } else {
         $("inputImage").value = "";
     }
+    renderComposer();
 }
 
 $("inputImage").onchange = () => setInputImage($("inputImage").files[0] ?? null);
@@ -264,7 +270,7 @@ function loraSources() {
 
 $("addLora").onclick = () => addLora();
 // A desktop host without a file picker has no way to pass a LoRA.
-if (HOST && !hostChooseLora) $("loras").closest("details").hidden = true;
+if (HOST && !hostChooseLora) $("chipLora").hidden = true;
 
 // ---------- worker ----------
 
@@ -456,6 +462,7 @@ async function checkSupport() {
 }
 
 let supportProblems = [];
+let setupAutoOpened = false;
 let sessionEvent = null;
 
 // Visitors whose time zone is in Europe (EU, EEA, UK, Switzerland and EU regions elsewhere) start
@@ -485,9 +492,13 @@ function renderSupport() {
     $("setupGpu").hidden = !adapterName && !problems;
     $("setupGpu").textContent = problems ? t("setup.problem") : t("setup.ok", { gpu: $("gpuChip").textContent });
     $("setupGpu").className = problems ? "chip warn" : "chip ok";
-    if (problems && !$("setupPanel").open) {
-        setupOpenedByPage = true;
-        $("setupPanel").open = true;
+    // Once per page load: a language switch renders this again and must not reopen a closed panel.
+    if (problems && !setupAutoOpened) {
+        setupAutoOpened = true;
+        if (!$("setupPanel").open) {
+            setupOpenedByPage = true;
+            $("setupPanel").open = true;
+        }
     }
 }
 
@@ -561,7 +572,16 @@ function loadKeyOf(sources, options) {
 
 function renderModelState() {
     $("modelState").textContent = modelLoaded ? t("model.loaded", { name: loadedName }) : t("model.notLoaded");
+    renderComposer();
 }
+
+// The model chip names the model Generate will use; its dot is on when that model is loaded.
+initComposer({
+    modelInfo() {
+        const loaded = modelLoaded && loadKeyOf(currentSources(), currentLoadOptions()) === loadedKey;
+        return { name: loaded ? loadedName : presetName($("preset").value), loaded };
+    },
+});
 
 // The model licenses (CreativeML Open RAIL++-M, Stability AI Community License) require their
 // use restrictions to be an enforceable part of the user's agreement, so the terms are accepted
@@ -762,6 +782,12 @@ async function runGeneration(params, { telemetry = true } = {}) {
         }
         return { image, seconds, input };
     } catch (e) {
+        // The engine ends a cancelled generation by throwing, since the opaque C API merge.
+        if (cancelRequested) {
+            setStatus("status.cancelled");
+            if (telemetry) track("generate_end", { ok: false, cancelled: true });
+            return null;
+        }
         setStatus("status.genFailedMsg", { msg: e.message });
         if (telemetry) trackFailure("generate_end", { ok: false, error: redactError(e.message) });
         return null;
@@ -784,12 +810,13 @@ async function markedPng(image, params, { input = null, created = Date.now() } =
     const canvas = new OffscreenCanvas(image.width, image.height);
     canvas.getContext("2d").putImageData(await watermark(toImageData(image)), 0, 0);
     const edited = params.inputMode === "init" || params.inputMode === "ref";
+    const shared = gallery.shareableParams(params);
     const png = await gallery.withPngText(await canvas.convertToBlob({ type: "image/png" }), {
-        parameters: gallery.a1111Parameters(params),
-        "sd-web": JSON.stringify(params),
-        "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created, edited }),
+        parameters: gallery.a1111Parameters(shared),
+        "sd-web": JSON.stringify(shared),
+        "XML:com.adobe.xmp": aiXmp({ model: shared.presetName, created, edited }),
     });
-    return signContentCredentials(png, { model: params.presetName, edited, input, tsaUrl: SITE.tsaUrl,
+    return signContentCredentials(png, { model: shared.presetName, edited, input, tsaUrl: SITE.tsaUrl,
                                          warn: (message) => appendLog(3, message) });
 }
 
@@ -887,6 +914,7 @@ $("generate").onclick = async () => {
             } else if (i > 0) {
                 $("seed").value = firstSeed + i;
             }
+            renderComposer();
             batch = { i: i + 1, n: count };
             const params = generationParams();
             const result = await runGeneration(params);
@@ -902,6 +930,7 @@ $("generate").onclick = async () => {
         }
         if (count > 1 && !$("randomSeed").checked) {
             $("seed").value = firstSeed;
+            renderComposer();
         }
     } finally {
         batch = null;
@@ -916,13 +945,6 @@ $("cancel").onclick = () => {
         worker.postMessage({ type: "cancel" });
     }
 };
-
-$("prompt").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        $("generate").click();
-    }
-});
 
 async function downloadBlob(blob, name) {
     if (await hostSave(blob, name)) {
@@ -1011,6 +1033,7 @@ function applyParams(p) {
         for (const { url, path, multiplier } of p.loras) addLora(url, multiplier, path);
     }
     if (p.seed !== undefined) $("randomSeed").checked = false;
+    if (p.negativePrompt) showNegative(true);
     baseArea = Number($("width").value) * Number($("height").value);
     renderAspect();
     showView("create");

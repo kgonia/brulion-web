@@ -76,6 +76,12 @@ test("no path leaves the served folders", { skip: !python && "no Python" }, asyn
     }
 });
 
+test("other spellings of a page file don't reach the engine folder's copy", { skip: !python && "no Python" }, async () => {
+    for (const path of ["/MAIN.JS", "/Main.js", "/main.js.", "/main.js%20", "/main.js%2E", "/pl/MAIN.JS"]) {
+        assert.equal((await get(path)).status, 404, path);
+    }
+});
+
 test("requests that name another host are refused", { skip: !python && "no Python" }, async () => {
     assert.equal((await get("/", { host: "evil.example" })).status, 403);
     assert.equal((await get("/", { host: `localhost:${port}` })).status, 200);

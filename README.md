@@ -100,18 +100,26 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
 - **Layout**: a rail on the left switches views (a row above the content on narrow screens); each
   view has a top bar with its title, the GPU chip, the language, the theme (auto, light, dark)
   and the coffee link.
-- **Create**: presets download and load on the first Generate; "× N" makes a batch, and "New seed
-  each time" picks a random seed per image. The handwritten notes beside the image can be put
-  away into a tab at the window's edge; the choice is kept on the device.
+- **Create**: the image, Recent and the log scroll above a composer pinned to the bottom of the
+  window (`composer.js`): an image slot and the prompt, then chips that show the model, size,
+  steps, CFG, seed, LoRA, negative prompt and advanced settings and open them in popovers above
+  the chip (a panel above the composer on phones). The negative prompt opens inside the composer.
+  `Ctrl+Enter` generates from anywhere in it. Presets download and load on the first Generate;
+  "× N" makes a batch, and "New seed each time" picks a random seed per image. The handwritten
+  notes beside the image can be put away into a tab at the window's edge; the choice is kept on
+  the device.
 - **Gallery**: every image is stored in IndexedDB on this device with its settings, and the page
   asks for persistent storage. Each PNG carries the settings in text chunks (`parameters` in the
   A1111 format, `sd-web` as JSON), so a downloaded image dropped back on the page restores them.
+  The file names no folder of the user's disk: a LoRA picked from disk in the desktop app keeps
+  only its file name there (the gallery's own record keeps the path for "Reuse settings").
   Chrome and Edge can also write every new image to a folder on disk (File System Access API).
   "Export all" builds an uncompressed zip in the page.
 - **Benchmarks**: a table of measured times and a button that times SD-Turbo on the visitor's GPU.
 - **Desktop & Android**: app cards with an "I want this" vote, counted through the diagnostics.
 - **Setup panel** at the top of Create: the detected GPU and the Chrome and Windows setup steps.
-  It starts open on desktops and remembers when it is closed.
+  It is a slim bar that opens by itself when the browser or GPU needs attention, and otherwise
+  stays as the visitor last left it (`sd-web.setupOpen`).
 - **Help**: setup steps, storage use, and the downloaded model files with a delete button.
 - English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it.
   `tp()` reads a text's plural forms ("2 kroki", "5 kroków") and `formatNumber()` writes numbers
