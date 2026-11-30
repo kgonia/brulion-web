@@ -28,10 +28,11 @@ export function makeJobs(snapshot, seeds, { group, nextId }) {
 export const nextWaiting = (jobs, runningId = null) => jobs.find((job) => job.id !== runningId && !job.held) ?? null;
 
 // Each tab holds a lock named after it while it lives, and its saved jobs name that tab. A saved
-// job whose tab's lock is gone was left by a closed tab or a crash; one whose tab still holds its
-// lock belongs to a tab that is running it.
-export const ownerLock = (tab) => `sd-web-queue-tab-${tab}`;
-export const orphaned = (records, heldLockNames) => records.filter((record) => !heldLockNames.has(ownerLock(record.owner)));
+// job whose tab's lock can be taken was left by a closed tab or a crash; one whose tab still holds
+// its lock belongs to a tab that is running it. Jobs saved before owners existed have none (null).
+export const ownerLock = (tab) => `sd-web-queue-tab-${tab ?? null}`;
+export const ownersOf = (records) => [...new Set(records.map((record) => record.owner ?? null))];
+export const ownedBy = (records, owner) => records.filter((record) => (record.owner ?? null) === owner);
 
 // The jobs by group, in queue order: [{ group, jobs }].
 export function groupsOf(jobs) {
