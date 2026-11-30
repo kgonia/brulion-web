@@ -49,3 +49,14 @@ test("every language has the same keys", () => {
         assert.ok(keys.every((k) => k === keys[0]));
     }
 });
+
+test("counts take the language's plural form and number format", () => {
+    const steps = (n, language) => tp("bench.steps", n, {}, language);
+    assert.deepEqual([1, 2, 5, 22, 1.5].map((n) => steps(n, "pl")), ["1 krok", "2 kroki", "5 kroków", "22 kroki", "1,5 kroku"]);
+    assert.deepEqual([1, 2, 1.5].map((n) => steps(n, "en")), ["1 step", "2 steps", "1.5 steps"]);
+    assert.equal(tp("gallery.info", 22, { size: "3,4" }, "pl"), "22 obrazy · 3,4 MB w tej przeglądarce");
+    assert.equal(tp("gallery.info", 12, { size: "3,4" }, "pl"), "12 obrazów · 3,4 MB w tej przeglądarce");
+    assert.equal(tp("gallery.infoFiltered", 1, { shown: "1" }, "pl"), "1 z 1 obrazu");
+    assert.equal(tp("gallery.info", 1234, { size: "1" }, "pl"), "1234 obrazy · 1 MB w tej przeglądarce");
+    assert.match(formatNumber(12345.6, {}, "pl"), /^12\s345,6$/u, "a no-break space groups the thousands");
+});

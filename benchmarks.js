@@ -1,4 +1,4 @@
-import { t } from "./i18n.js";
+import { formatNumber, t, tp } from "./i18n.js";
 
 // Seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra), written by
 // `python bench/bench.py site <commit>` from that commit's benchmark results (bench/README.md); edit
@@ -52,7 +52,7 @@ function seconds(value) {
     if (value == null) {
         return `<span class="dim">—</span>`;
     }
-    return `~${value < 10 ? value.toFixed(1) : Math.round(value)} s`;
+    return `~${formatNumber(value, { minimumFractionDigits: value < 10 ? 1 : 0, maximumFractionDigits: value < 10 ? 1 : 0 })} s`;
 }
 
 export function renderTable(table, yours) {
@@ -63,8 +63,8 @@ export function renderTable(table, yours) {
         `<th>${t("bench.colNpu", { engine: "ggml-hexagon" })}</th><th>${t("bench.colNpu", { engine: "QNN" })}</th>` +
         `<th>${t("bench.colNpu", { engine: "LiteRT" })}</th></tr></thead>`;
     const rows = BENCH_ROWS.map((row) => {
-        const steps = row.steps === 1 ? t("bench.step") : t("bench.steps", { n: row.steps });
-        const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${yours.toFixed(2)} s</b>` : `<span class="dim">—</span>`}</td>` : "";
+        const steps = tp("bench.steps", row.steps);
+        const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${formatNumber(yours, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s</b>` : `<span class="dim">—</span>`}</td>` : "";
         return `<tr${yours && row.preset === BENCH_PRESET ? ` class="you"` : ""}><td>${row.name}${row.reference ? `<br><span class="dim">${t("bench.reference")}</span>` : ""}</td>` +
             `<td class="dim">${row.size}², ${steps}</td><td class="num">${seconds(row.web)}</td>` +
             `<td class="num">${seconds(row.desktopVulkan)}</td><td class="num">${seconds(row.desktopCuda)}</td>` +
