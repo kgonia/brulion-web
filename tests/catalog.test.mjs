@@ -43,12 +43,17 @@ test("gb is the decimal size of the entry's files", () => {
     }
 });
 
-test("vramGb holds the figure the note's memory sentence gave", () => {
+// Measured on the desktop (Vulkan, the peak GPU memory the app adds, rounded up; reports/desktop-s3.md).
+// sd-turbo-mobile uses TAESD instead of the full VAE, so it has none until it is measured.
+const MEASURED = { "sd-turbo": 3, "sdxl-lightning": 5, "flux2-klein-4b": 6 };
+
+test("vramGb holds the figure the note's memory sentence gave, or the measured one", () => {
     const catalog = adaptCatalog(json);
     for (const [key, entry] of Object.entries(v1)) {
         const figure = entry.note.en.match(MEMORY)?.[2];
-        assert.equal(catalog[key].vramGb, figure ? Number(figure) : undefined, key);
+        assert.equal(catalog[key].vramGb, figure ? Number(figure) : MEASURED[key], key);
     }
+    assert.equal(catalog["sd-turbo-mobile"].vramGb, undefined);
 });
 
 test("the desktop installs the same folders from the same entries", () => {

@@ -56,6 +56,7 @@
         "inputMode": "ref"
       },
       "gb": 5.1,
+      "vramGb": 6,
       "urls": {
         "diffusionModel": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_0.gguf",
         "llm": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
@@ -139,6 +140,7 @@
         "gen": "vaeTileSize: untiled, the 1024x1024 decode needs multi-GB im2col buffers and falls back to the CPU."
       },
       "gb": 3.5,
+      "vramGb": 5,
       "urls": {
         "model": "https://huggingface.co/kostakoff/stable-diffusion-xl-base-1.0-GGUF/resolve/main/sd_xl_base_1.0_0_Q4_K.gguf",
         "vae": "https://huggingface.co/madebyollin/sdxl-vae-fp16-fix/resolve/main/sdxl_vae.safetensors"
@@ -305,6 +307,7 @@
         "vaeTileSize": 0
       },
       "gb": 2,
+      "vramGb": 3,
       "urls": {
         "model": "https://huggingface.co/Green-Sky/SD-Turbo-GGUF/resolve/main/sd_turbo-f16-q8_0.gguf"
       },
