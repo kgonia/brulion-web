@@ -16,9 +16,10 @@ EM_JS(void, sd_web_emit_log, (int level, const char* text), {
         Module.onLog(level, UTF8ToString(Number(text)));
 });
 
-EM_JS(void, sd_web_emit_progress, (int step, int steps, float time), {
-    if (Module.onProgress)
-        Module.onProgress(step, steps, time);
+// A stage of a generation: "loading" (tensors), "sampling" (steps), "vae_decode" and others.
+EM_JS(void, sd_web_emit_stage, (const char* stage, const char* unit, double completed, double total), {
+    if (Module.onStage)
+        Module.onStage(UTF8ToString(Number(stage)), UTF8ToString(Number(unit)), completed, total);
 });
 
 EM_JS(void, sd_web_emit_preview, (int width, int height, int channel, const uint8_t* data), {
@@ -107,8 +108,9 @@ namespace {
 
         sd_set_log_callback([](sd_log_level_t level, const char* text, void*) { sd_web_emit_log(level, text); },
                             nullptr);
-        sd_set_progress_callback([](int step, int steps, float time, void*) { sd_web_emit_progress(step, steps, time); },
-                                 nullptr);
+        // Without this callback the engine draws a console progress bar into the log on every step.
+        // The page shows the stages from the generation progress callback below instead.
+        sd_set_progress_callback([](int, int, float, void*) {}, nullptr);
         // The latent projection preview is computed on the CPU, so comparing it with the
         // decoded image tells a broken GPU decoder apart from a broken diffusion model.
         sd_set_preview_callback(
@@ -156,6 +158,14 @@ namespace {
             g_ctx = nullptr;
             return false;
         }
+        // The weights load during the first generation, so the page needs the stage, not only steps.
+        sd_set_generation_progress_callback(
+            g_ctx,
+            [](const sd_generation_progress_t* progress, void*) {
+                sd_web_emit_stage(progress->stage ? progress->stage : "", progress->unit ? progress->unit : "",
+                                  static_cast<double>(progress->completed), static_cast<double>(progress->total));
+            },
+            nullptr);
         return true;
     }
 

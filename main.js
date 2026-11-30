@@ -292,6 +292,7 @@ let cancelRequested = false;
 let deviceLost = false;
 let previewStats = null;
 let phase = "";
+let samplingStarted = 0;
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
@@ -309,6 +310,23 @@ worker.onmessage = ({ data: msg }) => {
             $("progress").value = msg.total > 0 ? msg.done : 0;
             setStatus("status.downloading", { name: msg.name, done: Math.round(msg.done / 2 ** 20),
                                               total: msg.total > 0 ? Math.round(msg.total / 2 ** 20) : "?" });
+            break;
+        // The web engine's stages. The desktop host still sends "progress" (sampling steps only).
+        case "stage":
+            $("progress").max = msg.total > 0 ? msg.total : 1;
+            $("progress").value = msg.total > 0 ? msg.completed : 0;
+            if (phase === "generate") {
+                if (msg.stage === "loading") {
+                    setStatus("status.loadingModel");
+                } else if (msg.stage === "sampling" && msg.total > 0) {
+                    if (msg.completed === 0) samplingStarted = performance.now();
+                    const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
+                    const rate = seconds > 0 && seconds < 1000 ? seconds.toFixed(seconds < 10 ? 2 : 1) : "";
+                    setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
+                } else if (msg.stage === "vae_decode") {
+                    setStatus("status.decoding");
+                }
+            }
             break;
         case "progress":
             $("progress").max = msg.steps;
