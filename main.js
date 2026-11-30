@@ -327,8 +327,13 @@ worker.onmessage = ({ data: msg }) => {
             break;
         // The web engine's stages. The desktop host still sends "progress" (sampling steps only).
         case "stage":
-            $("progress").max = msg.total > 0 ? msg.total : 1;
-            $("progress").value = msg.total > 0 ? msg.completed : 0;
+            // A stage without a count (loading the weights) shows a moving bar, not one stuck at 0.
+            if (msg.total > 0) {
+                $("progress").max = msg.total;
+                $("progress").value = msg.completed;
+            } else {
+                $("progress").removeAttribute("value");
+            }
             if (phase === "generate") {
                 if (msg.stage === "loading") {
                     setStatus("status.loadingModel");
