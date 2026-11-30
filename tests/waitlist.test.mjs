@@ -2,7 +2,8 @@
 // (sd-web-deploy collector/waitlist.py), as documented in waitlist.js.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { consentPage, waitlistBody, waitlistOutcome, WAITLIST_SOURCES } from "../waitlist.js";
+import { CONSENT_TEXTS, consentPage, waitlistBody, waitlistOutcome, WAITLIST_SOURCES } from "../waitlist.js";
+import { allLanguages, textHash } from "../i18n.js";
 
 const ORIGIN = "https://brulion.si";
 
@@ -11,6 +12,14 @@ test("the form carries every field the collector requires, each once", () => {
     assert.equal(body.toString(), "email=ada%40example.org&lang=pl&source=android&consent=yes&consentVersion=1a2b3c4d&page=%2Fpl%2F%23apps&website=");
     assert.equal(waitlistBody({ email: "a@b.org", lang: "en", source: "iphone", consentVersion: "x", page: "/", trap: "bot" }).get("website"), "bot");
     assert.deepEqual(WAITLIST_SOURCES, ["iphone", "desktop", "android"]);
+});
+
+test("every consent version can be traced to its text, the current one included", () => {
+    const [en, pl] = allLanguages("waitlist.consent");
+    assert.deepEqual(CONSENT_TEXTS[textHash(`${en}\n${pl}`)], { en, pl }, "add the current consent text to CONSENT_TEXTS");
+    for (const [version, text] of Object.entries(CONSENT_TEXTS)) {
+        assert.equal(textHash(`${text.en}\n${text.pl}`), version);
+    }
 });
 
 test("the consent page is what the collector accepts", () => {

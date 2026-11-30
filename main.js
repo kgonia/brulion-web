@@ -1,6 +1,6 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, tp } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, textHash, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
@@ -134,7 +134,7 @@ $("phoneAppLink").onclick = () => $("phoneNotice").close("app");
 // ---------- waiting lists (web only; the request and answers are documented in waitlist.js) ----------
 
 const WAITLIST_ON = !HOST && !!(SITE.waitlistUrl && pick(SITE.privacyUrl));
-// The consent record names this version, so a changed consent text is told apart.
+// The consent record names this version; waitlist.js lists the text behind each one.
 const WAITLIST_CONSENT_VERSION = textHash(allLanguages("waitlist.consent").join("\n"));
 
 // Fills `slot` with a copy of the form. The phone notice is modal, so a toast would sit under it:
@@ -864,14 +864,6 @@ initComposer({
 // explicitly once per browser and the acceptance is kept with its time. The version is a hash of
 // the terms in every language, so any change to them asks for acceptance again.
 const TERMS_KEY = "sd-web.termsAccepted";
-
-function textHash(text) {
-    let h = 0x811c9dc5;
-    for (const c of text) {
-        h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
-    }
-    return h.toString(16).padStart(8, "0");
-}
 
 const TERMS_VERSION = textHash(["about.terms", "terms.agree"].flatMap(allLanguages).join("\n"));
 let termsAccepted = false;
@@ -2805,14 +2797,19 @@ function renderLanguageLinks() {
     renderLanguageBanner();
 }
 
+// The image frame leaves room for the language banner and the desktop line while they show
+// (styles.css, --banner-h and --funnel-h), so the stage's actions and the line stay above the composer.
+const ROOM = [["langBanner", "--banner-h", 12], ["funnel", "--funnel-h", 8]];
+const roomObserver = new ResizeObserver(() => {
+    for (const [id, property, margin] of ROOM) {
+        const element = $(id);
+        document.documentElement.style.setProperty(property, element.hidden ? "0px" : `${element.offsetHeight + margin}px`);
+    }
+});
+for (const [id] of ROOM) roomObserver.observe($(id));
+
 // Offers the saved language, or else the browser's first supported one, when it isn't this page's;
 // a dismissal is remembered for that pair. Never redirects (FR-L1).
-// The image frame leaves room for the banner while it shows (styles.css, --banner-h).
-new ResizeObserver(() => {
-    const banner = $("langBanner");
-    document.documentElement.style.setProperty("--banner-h", banner.hidden ? "0px" : `${banner.offsetHeight + 12}px`);
-}).observe($("langBanner"));
-
 function renderLanguageBanner() {
     if (HOST) return;
     const page = getLang();

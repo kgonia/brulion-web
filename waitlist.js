@@ -18,6 +18,17 @@
 
 export const WAITLIST_SOURCES = ["iphone", "desktop", "android"];
 
+// Every consent text the forms have shown, by its consentVersion: textHash (i18n.js) of the English
+// and the Polish "waitlist.consent" joined by a newline. A stored version can then be traced to the
+// words the person agreed to (GDPR Art. 7(1)). When the text changes, add it here; the tests fail
+// until the current text is listed.
+export const CONSENT_TEXTS = {
+    f82c5583: {
+        en: "Send me one e-mail when this app is available. CodeLoom keeps my address only for that, for at most 2 years, and I can withdraw at any time.",
+        pl: "Chcę dostać jedną wiadomość, gdy ta aplikacja będzie dostępna. CodeLoom przechowuje mój adres tylko w tym celu, najdłużej 2 lata, a zgodę mogę wycofać w każdej chwili.",
+    },
+};
+
 // The consent record's page: what location shows, reduced to what the collector accepts.
 export function consentPage(pathname, hash) {
     return (pathname + hash).replace(/[^\x21-\x7e]/g, "").slice(0, 200) || "/";
