@@ -110,7 +110,8 @@ async function mountSources(Module, mountPoint, sources) {
         for (const handle of previous) {
             handle.close();
         }
-    } else {
+    } else if (!FS.analyzePath(mountPoint).exists) {
+        // A cancelled or failed download leaves the folder without a mount.
         FS.mkdir(mountPoint);
     }
     mounts.delete(mountPoint);
@@ -170,7 +171,9 @@ self.onmessage = async ({ data: msg }) => {
         const transfer = result.image ? [result.image.data.buffer] : [];
         postMessage({ type: "result", id: msg.id, result }, transfer);
     } catch (e) {
-        postMessage({ type: "result", id: msg.id, error: String(e?.stack ?? e) });
+        // Emscripten's file system errors are plain objects: name their code instead of "[object Object]".
+        const text = e?.stack ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
+        postMessage({ type: "result", id: msg.id, error: text });
     } finally {
         busy = false;
     }
