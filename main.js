@@ -76,7 +76,9 @@ function renderPresetOptions() {
 
 let cachedNames = new Set();
 const GB = 1e9;
-const formatGb = (bytes) => formatNumber(bytes / GB, { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10 * GB ? 1 : 0 });
+// A size with its unit: MB below 0.1 GB, where one decimal of a GB would read 0.0.
+const formatSize = (bytes) => bytes < GB / 10 ? `${formatNumber(Math.max(1, Math.round(bytes / 1e6)))} MB`
+    : `${formatNumber(bytes / GB, { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10 * GB ? 1 : 0 })} GB`;
 // The files a preset downloads, by their cache name.
 const presetFiles = (preset) => [...Object.values(preset.urls), ...(preset.loras ?? []).map((lora) => lora.url)]
     .filter((url) => !/^desktop/.test(url)).map(cacheName);
@@ -416,6 +418,8 @@ function setRunning(value) {
     $("generate").disabled = value || deviceLost;
     $("cancel").disabled = !value;
     $("runBench").disabled = value || deviceLost;
+    // A stage without a count leaves the bar moving; idle, it stands still.
+    if (!value && $("progress").matches(":indeterminate")) $("progress").value = 0;
     for (const button of document.querySelectorAll("#modelCards button[data-state]")) {
         button.disabled = value || deviceLost || button.dataset.state === "loaded";
     }
@@ -1638,6 +1642,20 @@ function openCustomModel() {
 }
 
 $("manageModels").onclick = () => $("modelPop").hidePopover?.();
+// Editing a part in the custom form makes the model custom and keeps the other parts as they are;
+// choosing the Custom preset would clear them.
+for (const { key } of COMPONENTS) {
+    for (const field of [$(key), $(`${key}Url`)]) {
+        for (const type of ["input", "change"]) {
+            field.addEventListener(type, () => {
+                if ($("preset").value === "custom") return;
+                $("preset").value = "custom";
+                renderPresetMeta();
+                renderComposer();
+            });
+        }
+    }
+}
 $("loadCustom").onclick = () => {
     if ($("preset").value !== "custom") choosePreset("custom");
     $("load").click();
@@ -1692,7 +1710,7 @@ function renderModelCards() {
         const storage = HOST ? null : presetStorage(key);
         const holds = storage && (state === "absent" ? storage.free.length > 0 : storage.files.length > 0);
         if (preset.gb) fact(t("models.download", { gb: formatNumber(preset.gb) }));
-        if (holds) fact(t("models.onDisk", { gb: formatGb(state === "absent" ? storage.freeBytes : storage.bytes) }));
+        if (holds) fact(t("models.onDisk", { size: formatSize(state === "absent" ? storage.freeBytes : storage.bytes) }));
         if (!HOST) {
             const speed = speedText(key);
             fact(speed ? t("models.speed", { speed }) : t("models.noSpeed"));
@@ -1752,7 +1770,7 @@ function renderModelCards() {
                 reason.textContent = t("models.allShared");
             }
             remove.onclick = async () => {
-                if (!(await confirmDialog(t("confirm.deletePreset", { name: presetName(key), size: formatGb(storage.freeBytes) }), t("common.delete")))) return;
+                if (!(await confirmDialog(t("confirm.deletePreset", { name: presetName(key), size: formatSize(storage.freeBytes) }), t("common.delete")))) return;
                 for (const name of storage.free) {
                     try {
                         await deleteCachedModel(name);
