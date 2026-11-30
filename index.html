@@ -86,6 +86,10 @@
                 <p id="status" role="status" data-i18n="status.pickModel">Pick a model to start.</p>
                 <progress id="progress" value="0" max="1"></progress>
             </div>
+            <div id="agentBar" class="agent-bar web-only" role="status" hidden>
+                <span id="agentBarText"></span>
+                <button id="agentCancel" type="button" class="secondary" data-i18n="agent.cancel" data-i18n-attr="aria-label:agent.cancelLabel" aria-label="Cancel the AI agent's images">Cancel</button>
+            </div>
             <div id="queue" class="queue" hidden>
                 <div id="queuePaused" class="queue-paused" hidden>
                     <span id="queuePausedText"></span>

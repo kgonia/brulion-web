@@ -122,6 +122,14 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
   counts show and every part loads before sampling. The page would show a share ("… 45%") and,
   after a load inside a stage, that stage again, if an engine reported them. The model chip's dot
   turns green only when an image finishes; a cancelled or failed first image leaves it neutral.
+- **AI agents** (`webmcp.js`, web only): where the browser offers WebMCP (`document.modelContext`,
+  today Chrome with Experimental Web Platform features, or an origin-trial token in
+  `SITE.webmcpTrialToken`), the page registers five tools: `list_models`, `choose_model`,
+  `set_settings`, `generate` and `read_gallery`. None deletes or overwrites anything. An agent's
+  images go through the queue with the user's rules (terms, phone notice, content filter, AI
+  marking, the gallery); a bar says an agent is making images and its Cancel stops them, and a
+  toast says when an agent changes the model or settings or reads the gallery. Without WebMCP
+  nothing loads and the page is the same.
 - **Phones** (`device.js`, web only): Client Hints' `mobile` where the browser has them, the user
   agent elsewhere, and a small touch screen for a phone asking for the desktop site; tablets get
   the normal page. On a phone a notice asks first, before anything downloads: Android gets the

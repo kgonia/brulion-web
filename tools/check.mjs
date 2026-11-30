@@ -113,7 +113,7 @@ const prefixes = new Set(Object.keys(STRINGS.en).map((key) => key.split(".")[0])
 const NOT_KEYS = /^(model\.args|sd-web\.\w+)$/;
 const SCRIPTS = ["main.js", "gallery.js", "benchmarks.js", "host.js", "provenance.js", "safety.js", "storage.js", "telemetry.js",
                  "worker.js", "catalog.js", "catalog-schema.js", "composer.js", "config.js", "queue.js", "queue-store.js", "funnel.js",
-                 "device.js"];
+                 "device.js", "webmcp.js"];
 for (const file of SCRIPTS) {
     const code = read(file).replace(/^\s*\/\/.*$/gm, "");
     const reported = new Set();
