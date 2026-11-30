@@ -5,7 +5,7 @@ import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
-import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, toStored } from "./queue.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, orphaned, ownerLock, toStored } from "./queue.js";
 import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
@@ -86,7 +86,7 @@ function renderFunnel() {
                                     { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
     $("funnelLink").href = SITE.landingUrl || "#apps";
     const date = new Date(`${BENCH_SOURCE.date}T12:00:00`).toLocaleDateString(getLang(), { year: "numeric", month: "long", day: "numeric" });
-    $("funnelNote").textContent = t("funnel.note", { date, gpu: BENCH_SOURCE.gpu ?? "" });
+    $("funnelNote").textContent = BENCH_SOURCE.gpu ? t("funnel.note", { date, gpu: BENCH_SOURCE.gpu }) : t("funnel.noteNoGpu", { date });
 }
 
 function renderPresetOptions() {
@@ -349,8 +349,16 @@ let weightsReady = false;
 // The queue (queue.js): the waiting jobs and the running one, in order.
 let jobs = [];
 let currentJob = null;
-let queuePaused = false;
 let queueRestored = false;
+const held = () => jobs.filter((job) => job.held);
+// This tab's saved jobs carry its id; the lock tells other tabs it is still running them.
+const TAB = crypto.randomUUID();
+const tabLocked = navigator.locks
+    ? new Promise((resolve) => navigator.locks.request(ownerLock(TAB), () => {
+        resolve();
+        return new Promise(() => {});
+    }))
+    : Promise.resolve();
 let benchRunning = false;
 let nextGroup = 1;
 let lastJobId = 0;
@@ -1065,7 +1073,8 @@ $("generate").onclick = async () => {
     }
     const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId });
     jobs.push(...added);
-    queueStore.saveJobs(added.map(toStored)).catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
+    tabLocked.then(() => queueStore.saveJobs(added.map((job) => ({ ...toStored(job), owner: TAB }))))
+        .catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
     renderQueue();
     if (matchMedia("(max-width: 900px)").matches) {
         $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1074,10 +1083,10 @@ $("generate").onclick = async () => {
 };
 
 // Runs the next job, then the one after. A failed or cancelled model load, a failed generation
-// and a lost device pause the queue (the next jobs would most likely fail the same way); a
-// cancelled or blocked image ends only its own job.
+// and a lost device hold the jobs waiting then (they would most likely fail the same way) until
+// Continue; a cancelled or blocked image ends only its own job. Jobs added later run.
 async function pumpQueue() {
-    if (currentJob || running || queuePaused || benchRunning || deviceLost) return;
+    if (currentJob || running || benchRunning || deviceLost) return;
     const job = nextWaiting(jobs);
     if (!job) return;
     currentJob = job;
@@ -1115,7 +1124,7 @@ async function pumpQueue() {
         currentJob = null;
         batch = null;
         if ((stop || deviceLost) && jobs.length) {
-            queuePaused = true;
+            for (const other of jobs) other.held = true;
             queueRestored = false;
         }
         setRunning(false);
@@ -1130,7 +1139,6 @@ function removeJobs(list) {
     const removed = list.filter((job) => job !== currentJob);
     jobs = jobs.filter((job) => !removed.includes(job));
     for (const job of removed) queueStore.deleteJob(job.id).catch(() => {});
-    if (!jobs.length) queuePaused = false;
     renderQueue();
 }
 
@@ -1171,7 +1179,8 @@ function renderGroup({ jobs: members }) {
         const label = document.createElement("span");
         label.textContent = [t("chip.seed", { n: job.params.seed }), runningNow ? t("queue.running") : ""].filter(Boolean).join(" · ");
         const full = [job.count > 1 ? t("status.batch", { i: job.index, n: job.count }) : "", t("chip.seed", { n: job.params.seed }),
-                      t(runningNow ? "queue.running" : "queue.waiting")].filter(Boolean).join(" · ");
+                      t(runningNow ? "queue.running" : job.held ? "queue.held" : "queue.waiting")].filter(Boolean).join(" · ");
+        if (job.held) row.classList.add("held");
         row.title = full;
         row.append(label, runningNow
             ? queueButton(t("gen.cancel"), `${t("gen.cancel")}: ${full}`, () => $("cancel").click(), "ghost")
@@ -1187,28 +1196,41 @@ function renderQueue() {
     label.dataset.i18n = currentJob || jobs.length ? "gen.addToQueue" : "gen.generate";
     label.textContent = t(label.dataset.i18n);
     $("queue").hidden = !jobs.length;
-    $("queuePaused").hidden = !queuePaused;
-    if (queuePaused) {
-        $("queuePausedText").textContent = tp(queueRestored ? "queue.restored" : "queue.stopped", jobs.length);
+    $("queuePaused").hidden = !held().length;
+    if (held().length) {
+        $("queuePausedText").textContent = tp(queueRestored ? "queue.restored" : "queue.stopped", held().length);
     }
     $("queueList").replaceChildren(...groupsOf(jobs).map(renderGroup));
     if (currentView === "models") renderModelCards();
 }
 
 $("queueContinue").onclick = async () => {
+    if (deviceLost) {
+        setStatus("status.deviceLost");
+        return;
+    }
     await askFolderPermission();
-    queuePaused = false;
+    for (const job of jobs) job.held = false;
     renderQueue();
     pumpQueue();
 };
-$("queueClear").onclick = () => removeJobs([...jobs]);
+$("queueClear").onclick = () => removeJobs(held());
 
-// Jobs saved before the page closed come back paused, with Continue and Clear (decision B6). A
-// picked file is found again in the page's model storage; a job whose file is gone is dropped.
+// Jobs saved by a tab that closed or crashed come back held, with Continue and Clear (decision
+// B6); those of another tab still open stay with it. A picked file is found again in the page's
+// model storage; a job whose file is gone is dropped.
 async function restoreQueue() {
     let records = [];
     try {
-        records = await queueStore.loadJobs();
+        await tabLocked;
+        // One tab at a time takes over the jobs of closed tabs.
+        const adopt = async () => {
+            const heldLocks = new Set(navigator.locks ? (await navigator.locks.query()).held.map((lock) => lock.name) : []);
+            const left = orphaned(await queueStore.loadJobs(), heldLocks);
+            await queueStore.saveJobs(left.map((record) => ({ ...record, owner: TAB })));
+            return left;
+        };
+        records = navigator.locks ? await navigator.locks.request("sd-web-queue-restore", adopt) : await adopt();
     } catch (e) {
         appendLog(3, `could not read the saved queue: ${e.message}`);
         return;
@@ -1227,7 +1249,7 @@ async function restoreQueue() {
     for (const record of records) {
         const { job } = fromStored(record, (name) => files.get(name) ?? null);
         if (job) {
-            restored.push(job);
+            restored.push({ ...job, held: true });
         } else {
             dropped++;
             queueStore.deleteJob(record.id).catch(() => {});
@@ -1237,7 +1259,6 @@ async function restoreQueue() {
     nextGroup = Math.max(nextGroup, ...restored.map((job) => job.group + 1));
     if (restored.length) {
         jobs = [...restored, ...jobs];
-        queuePaused = true;
         queueRestored = true;
     }
     if (dropped) toast(tp("queue.filesGone", dropped));
@@ -1662,7 +1683,7 @@ function renderBench() {
 }
 
 $("runBench").onclick = async () => {
-    if (running || jobs.length) {
+    if (running || jobs.some((job) => !job.held)) {
         toast(t("status.busy"));
         return;
     }
