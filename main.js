@@ -42,8 +42,8 @@ function translateComponents() {
 const PRESETS = {
     ...Object.fromEntries(Object.entries(CATALOG).filter(([, model]) => model.platforms.includes("web"))),
     custom: {
-        name: { en: "Custom (your own files or URLs)", pl: "Własny (Twoje pliki lub URL-e)" },
-        note: { en: "Open \"Model files\" below and pick the parts. Models you load yourself come under their own licenses, and following them is up to you.", pl: "Otwórz „Pliki modelu” poniżej i wybierz części. Modele wczytane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie." },
+        get name() { return t("model.customName"); },
+        get note() { return t("model.customNote"); },
         urls: {}, load: {}, gen: {},
     },
 };
@@ -1551,7 +1551,13 @@ function toast(text) {
 // ---------- views, theme and language ----------
 
 const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog", "verify"];
+const VIEW_TITLES = { create: "nav.create", gallery: "gallery.title", benchmarks: "bench.title", apps: "nav.apps",
+                      help: "help.title", about: "nav.about", changelog: "changelog.title", verify: "verify.title" };
 let currentView = "";
+
+function renderViewTitle() {
+    $("viewTitle").textContent = t(VIEW_TITLES[currentView] ?? "nav.create");
+}
 
 function showView(name) {
     if (!VIEWS.includes(name)) name = "create";
@@ -1562,10 +1568,11 @@ function showView(name) {
     for (const view of document.querySelectorAll("section.view")) {
         view.hidden = view.dataset.view !== name;
     }
-    for (const link of document.querySelectorAll(".tabs a")) {
+    for (const link of document.querySelectorAll(".nav-rail a[data-view]")) {
         link.toggleAttribute("aria-current", false);
         if (link.dataset.view === name) link.setAttribute("aria-current", "page");
     }
+    renderViewTitle();
     if (name === "gallery") renderGallery();
     if (name === "benchmarks") renderBench();
     if (name === "help") renderStorage();
@@ -1715,15 +1722,17 @@ for (const link of document.querySelectorAll("a[href^='#']")) {
 }
 
 const THEMES = ["auto", "light", "dark"];
-const THEME_ICONS = { auto: "◐", light: "☀", dark: "☾" };
 
+// "auto" leaves data-theme unset, so the page (and the desktop's title bar, host.js) follows the system.
 function applyTheme(theme) {
     if (theme === "auto") {
         delete document.documentElement.dataset.theme;
     } else {
         document.documentElement.dataset.theme = theme;
     }
-    $("themeToggle").textContent = THEME_ICONS[theme];
+    for (const button of document.querySelectorAll("[data-theme-choice]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
+    }
 }
 
 let theme = "auto";
@@ -1731,13 +1740,39 @@ try {
     theme = localStorage.getItem("sd-web.theme") ?? "auto";
 } catch {}
 applyTheme(THEMES.includes(theme) ? theme : "auto");
-$("themeToggle").onclick = () => {
-    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-    applyTheme(theme);
-    try {
-        localStorage.setItem("sd-web.theme", theme);
-    } catch {}
-};
+for (const button of document.querySelectorAll("[data-theme-choice]")) {
+    button.onclick = () => {
+        theme = button.dataset.themeChoice;
+        applyTheme(theme);
+        try {
+            localStorage.setItem("sd-web.theme", theme);
+        } catch {}
+    };
+}
+
+// The margin notes can be put away into a tab at the side; the choice is kept on this device.
+const NOTES_KEY = "sd-web.notes";
+
+function showNotes(shown) {
+    $("notes").hidden = !shown;
+    $("notesShow").hidden = shown;
+    $("createGrid").classList.toggle("notes-hidden", !shown);
+}
+
+try {
+    showNotes(localStorage.getItem(NOTES_KEY) !== "hidden");
+} catch {
+    showNotes(true);
+}
+for (const [button, shown] of [[$("notesHide"), false], [$("notesShow"), true]]) {
+    button.onclick = () => {
+        showNotes(shown);
+        try {
+            localStorage.setItem(NOTES_KEY, shown ? "shown" : "hidden");
+        } catch {}
+        (shown ? $("notesHide") : $("notesShow")).focus();
+    };
+}
 
 function translateAll() {
     applyTranslations();
@@ -1753,6 +1788,7 @@ function translateAll() {
         row.querySelector(".remove").textContent = t("lora.remove");
     }
     renderStatus();
+    renderViewTitle();
     renderSupport();
     renderPromos();
     renderVotes();
