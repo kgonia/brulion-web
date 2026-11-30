@@ -346,7 +346,9 @@ const STAGE_STATUS = { loading: "status.loadingModel", preparing: "status.prepar
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
-// Choosing a model only prepares it; its weights load with the first image (decision "No preload").
+// Choosing a model only prepares it; its weights load with the first image (decision "No preload"),
+// lazily, also mid-sampling, so only a finished first image proves them loaded: a cancelled or
+// failed one leaves the dot neutral.
 let weightsReady = false;
 // The queue (queue.js): the waiting jobs and the running one, in order.
 let jobs = [];
@@ -391,7 +393,6 @@ worker.onmessage = ({ data: msg }) => {
             }
             if (phase === "generate") {
                 if (msg.stage === "sampling" && msg.total > 0) {
-                    markWeightsReady();
                     if (msg.completed === 0) samplingStarted = performance.now();
                     const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
                     const rate = seconds > 0 && seconds < 1000 ? fixed(seconds, seconds < 10 ? 2 : 1) : "";
@@ -406,7 +407,6 @@ worker.onmessage = ({ data: msg }) => {
             $("progress").max = msg.steps;
             $("progress").value = msg.step;
             if (phase === "generate") {
-                markWeightsReady();
                 const done = msg.step >= msg.steps;
                 const rate = msg.time > 0 && msg.time < 1000 ? fixed(msg.time, msg.time < 10 ? 2 : 1) : "";
                 setStatus(done ? "status.decoding" : rate ? "status.stepRate" : "status.step",
@@ -912,6 +912,8 @@ async function runGeneration(params, { telemetry = true, job = null } = {}) {
         if (!HOST) loraFiles = new Set(loras.map(({ source }) => sourceName(source)));
         const { image, seconds, blocked } = await call("generate", { options });
         if (blocked) {
+            // An image blocked after it was made still loaded the weights; a blocked prompt didn't run.
+            if (blocked !== "prompt") markWeightsReady();
             setStatus(blocked === "prompt" ? "status.blockedPrompt" : "status.blockedImage");
             return null;
         }
@@ -925,6 +927,7 @@ async function runGeneration(params, { telemetry = true, job = null } = {}) {
         // Fails closed: if the filter cannot run, the error below keeps the image hidden. The
         // desktop host has filtered and marked its PNG already.
         if (preset.contentFilter && !image.png && !(await imageAllowed(image)).allowed) {
+            markWeightsReady();
             setStatus("status.blockedImage");
             return null;
         }
