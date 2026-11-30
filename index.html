@@ -600,16 +600,21 @@
         <div id="phoneIphone" hidden>
             <p data-i18n="phone.iphone">The Brulion app for iPhone is coming soon.</p>
             <p id="phoneComputer"></p>
-            <button id="phoneVote" type="button" class="secondary interest" data-app="iphone" data-i18n="apps.want">I want this</button>
+            <div id="phoneVoteBox">
+                <button id="phoneVote" type="button" class="secondary interest" data-app="iphone" data-i18n="apps.want">I want this</button>
+                <p class="help" data-i18n="apps.voteNote">"I want this" only counts a vote (no email, no account). It helps decide what ships first.</p>
+            </div>
             <div id="waitlist" class="waitlist" hidden>
                 <label class="field"><span data-i18n="phone.waitlistLabel">Email for the waiting list</span>
                     <input id="waitlistEmail" type="email" autocomplete="email"></label>
                 <button id="waitlistJoin" type="button" class="secondary" data-i18n="phone.waitlistJoin">Join the waiting list</button>
+                <p id="waitlistStatus" class="waitlist-status" role="status"></p>
                 <p class="help"><a id="waitlistPrivacy" target="_blank" rel="noopener" data-i18n="phone.waitlistPrivacy">How the address is used (privacy policy)</a></p>
             </div>
         </div>
         <label class="check-field"><input id="phoneDontShow" type="checkbox"> <span data-i18n="phone.dontShow">Don't show again on this device</span></label>
         <div class="buttons">
+            <button value="later" class="ghost" data-i18n="phone.notNow">Not now</button>
             <a id="phoneAppLink" class="btn secondary" href="#apps" data-i18n="phone.androidLink">About the Android app</a>
             <button value="run" class="primary" data-i18n="phone.runAnyway">Run in the browser anyway</button>
         </div>

@@ -51,6 +51,17 @@ const CASES = [
         userAgentData: { mobile: false, platform: "Windows" },
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
         maxTouchPoints: 10, screen: { width: 1280, height: 800 }, coarsePointer: false }],
+    ["Windows 2-in-1 in tablet mode, 853 × 533 CSS px, Edge", null, {
+        userAgentData: { mobile: false, platform: "Windows" },
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+        maxTouchPoints: 10, screen: { width: 853, height: 533 }, coarsePointer: true }],
+    ["Windows 2-in-1 in tablet mode, Firefox (no Client Hints)", null, {
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+        maxTouchPoints: 10, screen: { width: 853, height: 533 }, coarsePointer: true }],
+    ["Chromebook tablet, small screen", null, {
+        userAgentData: { mobile: false, platform: "Chrome OS" },
+        userAgent: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        maxTouchPoints: 10, screen: { width: 900, height: 560 }, coarsePointer: true }],
     ["Mac, Safari", null, {
         userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
         maxTouchPoints: 0, screen: { width: 1512, height: 982 }, coarsePointer: false }],

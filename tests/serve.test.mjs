@@ -57,6 +57,15 @@ test("serves the page files and the engine folder", { skip: !python && "no Pytho
     assert.equal((await get("/pl/api/log", { method: "POST" })).status, 204);
 });
 
+test("a second language level is routed like the nginx rule", { skip: !python && "no Python" }, async () => {
+    assert.deepEqual(await get("/pl/index.html"), { status: 301, location: "/pl/" });
+    assert.deepEqual(await get("/pl/pl"), { status: 301, location: "/pl/" });
+    for (const path of ["/pl/pl/", "/pl/pl/index.html", "/pl/pl/main.js", "/pl/pl/pl/pl/"]) {
+        assert.equal((await get(path)).status, 404, path);
+    }
+    assert.equal((await get("/pl/main.js")).status, 200);
+});
+
 test("nothing else in the source folder is served", { skip: !python && "no Python" }, async () => {
     for (const path of ["/tools/serve.py", "/tools/check.mjs", "/sd_web.cpp", "/CMakeLists.txt", "/.git", "/.git/HEAD",
                         "/tests/serve.test.mjs", "/README.md"]) {

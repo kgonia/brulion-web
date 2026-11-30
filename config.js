@@ -21,6 +21,9 @@ export const SITE = {
     playUrl: "",
     // The iPhone waiting list. Its form shows only when both are set; until then the notice offers
     // the "I want this" vote. The form POSTs `email` and `lang`, form-encoded; any 2xx is success.
+    // Another origin must answer with `Access-Control-Allow-Origin: https://brulion.si`, or the
+    // browser delivers the address but the page reads a failure (and the user may send it again);
+    // a same-origin path such as "/api/waitlist", proxied like /api/log, needs no CORS.
     waitlistUrl: "",
     privacyUrl: "",
 };
