@@ -314,6 +314,8 @@ let deviceLost = false;
 let previewStats = null;
 let phase = "";
 let samplingStarted = 0;
+const STAGE_STATUS = { loading: "status.loadingModel", preparing: "status.preparing", vae_encode: "status.encoding",
+                       vae_decode: "status.decoding" };
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
@@ -342,15 +344,14 @@ worker.onmessage = ({ data: msg }) => {
                 $("progress").removeAttribute("value");
             }
             if (phase === "generate") {
-                if (msg.stage === "loading") {
-                    setStatus("status.loadingModel");
-                } else if (msg.stage === "sampling" && msg.total > 0) {
+                if (msg.stage === "sampling" && msg.total > 0) {
                     if (msg.completed === 0) samplingStarted = performance.now();
                     const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
                     const rate = seconds > 0 && seconds < 1000 ? seconds.toFixed(seconds < 10 ? 2 : 1) : "";
                     setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
-                } else if (msg.stage === "vae_decode") {
-                    setStatus("status.decoding");
+                } else {
+                    // A stage the page has no name for says "Working…" rather than keep the last status.
+                    setStatus(STAGE_STATUS[msg.stage] ?? "status.working");
                 }
             }
             break;

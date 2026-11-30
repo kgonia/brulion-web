@@ -25,7 +25,7 @@ export const BENCH_ROWS = [
     {"preset": "qwen-image-2.1", "name": "Qwen-Image 2.1", "reference": true, "size": 512, "steps": 16, "web": null, "desktopVulkan": 9.47, "desktopCuda": 8.2, "desktopIgpu": null, "androidGpu": null, "androidHexagon": null, "androidQnn": null, "androidLitert": null},
 ];
 
-export const BENCH_SOURCE = {"commit": "6e79b6c", "date": "2026-10-16", "power": "high", "builds": {"desktop-cuda": "3431656e", "desktop-igpu": "4d5b9291", "desktop-vulkan": "4d5b9291", "phone-gpu": "267d46f2", "phone-litert": "8509b69e", "phone-npu": "8509b69e", "phone-qnn": "8509b69e", "web": "cd8f8b75"}};
+export const BENCH_SOURCE = {"commit": "6e79b6c", "date": "2026-10-16", "power": "high", "builds": {"desktop-cuda": "3431656e", "desktop-igpu": "4d5b9291", "desktop-vulkan": "4d5b9291", "phone-gpu": "267d46f2", "phone-litert": "8509b69e", "phone-npu": "8509b69e", "phone-qnn": "8509b69e", "web": "cd8f8b75"}, "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"};
 
 export const BENCH_PRESET = "sd-turbo";
 export const BENCH_REFERENCE_SECONDS = BENCH_ROWS[0].web;
