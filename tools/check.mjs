@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(root, file), "utf8");
 const { STRINGS, DESKTOP } = await import("../i18n.js");
-const { CATALOG } = await import("../catalog.js");
+const { adaptCatalog } = await import("../catalog-schema.js");
+const catalogJson = JSON.parse(read("catalog.json"));
 const { CHANGELOG } = await import("../changelog.js");
 const { SITE } = await import("../config.js");
 
@@ -45,9 +46,27 @@ function checkInline(where, value) {
         }
     }
 }
+// catalog.json: the adapter's rules (schema, known keys, every file listed, unique keys), and
+// stricter ones for the web: https on disk, every page language for a web model's texts, and a
+// licence the About page can link to.
+let CATALOG = {};
+try {
+    CATALOG = adaptCatalog(catalogJson);
+} catch (e) {
+    problems.push(e.message);
+}
+const shippedLicenses = new Set(read("ui-files.cmake").match(/set\(SD_WEB_MODEL_LICENSES([^)]*)\)/)[1].split(/\s+/).filter(Boolean));
+for (const url of JSON.stringify(catalogJson).match(/"(?:url|model|diffusionModel|uncondDiffusionModel|llm|vae|taesd|clipL)":\s*"[^"]*"/g) ?? []) {
+    const value = url.slice(url.indexOf(":") + 1).trim().slice(1, -1);
+    if (!value.startsWith("https://")) problems.push(`catalog.json: ${value} is not an https URL`);
+}
 for (const [key, model] of Object.entries(CATALOG)) {
+    if (!model.platforms.includes("web")) continue;
     checkInline(`catalog ${key} name`, model.name);
     checkInline(`catalog ${key} note`, model.note);
+    for (const license of model.licenses) {
+        if (!shippedLicenses.has(license)) problems.push(`catalog ${key}: licence ${license} is not in SD_WEB_MODEL_LICENSES`);
+    }
 }
 CHANGELOG.forEach(({ date, items }) => items.forEach((item, i) => checkInline(`changelog ${date} item ${i + 1}`, item)));
 for (const [slot, sponsor] of Object.entries(SITE.sponsors ?? {})) {
@@ -74,7 +93,7 @@ const DYNAMIC = new Set([]);
 const prefixes = new Set(Object.keys(STRINGS.en).map((key) => key.split(".")[0]));
 const NOT_KEYS = /^(model\.args|sd-web\.\w+)$/;
 const SCRIPTS = ["main.js", "gallery.js", "benchmarks.js", "host.js", "provenance.js", "safety.js", "storage.js", "telemetry.js",
-                 "worker.js", "catalog.js", "config.js"];
+                 "worker.js", "catalog.js", "catalog-schema.js", "composer.js", "config.js"];
 for (const file of SCRIPTS) {
     const code = read(file).replace(/^\s*\/\/.*$/gm, "");
     const reported = new Set();

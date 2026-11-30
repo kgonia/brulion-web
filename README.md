@@ -137,6 +137,25 @@ file in every deployment. Texts that aren't in this repository are in `licenses/
 `config.js` holds the app name, the copyright line, the deployment's coffee link and optional sponsor slots. The page loads no
 third-party scripts; empty slots show a promo for the apps or the coffee link.
 
+## Model catalogue
+
+`catalog.json` (`"schema": 2`) lists the models the page, the WebView desktop and the Qt desktop
+app offer. Each model has its name, note, desktop folder, platforms, licences, load and
+generation settings, and every file with its size and SHA-256. A model with several file sets
+(Animagine and Illustrious: the official file plus a LoRA on the web, a merged Q8_0 GGUF on the
+desktop) lists them as `versions`. A version replaces the model's fields it sets; `load` and
+`gen` merge key by key. `vramGb` is the free GPU memory a version needs, when measured.
+
+`catalog-schema.js` turns the file into the flat `CATALOG` the page uses (one entry per file set,
+under the model's key or the version's `flatKey`) and refuses a file that breaks the rules:
+- every URL's file is listed in `files`;
+- `gen` and `load` hold only keys the page has a control for;
+- keys are unique.
+
+`tools/check.mjs` also requires https URLs, a note in every page language for a web model, and
+licence files the About page ships. `tests/catalog.test.mjs` checks that the file still gives the
+entries `catalog.js` held before the move (`tests/fixtures/catalog-v1.json`).
+
 ## Browser-specific behavior
 
 - Browsers report no VRAM, only `maxBufferSize` (often 2 GiB). Auto-fit therefore defaults to

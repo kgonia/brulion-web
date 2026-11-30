@@ -2,6 +2,8 @@
 // to its in-process engine. hostWorker() then stands in for worker.js: the same messages, but
 // the models are folders the host loads (and downloads from the catalog into its models folder),
 // and the host filters and marks images natively.
+import { desktopInstallables } from "./catalog-schema.js";
+
 export const HOST = typeof window.sdInfo === "function";
 
 export const hostInfo = HOST ? await window.sdInfo() : null;
@@ -81,10 +83,11 @@ export function hostPresets(models) {
     if (!hostInfo.canDownload) {
         return presets;
     }
-    for (const model of Object.values(models)) {
-        if (!model.platforms.includes("desktop") || presets[model.folder]) continue;
-        installable[model.folder] = model;
-        presets[model.folder] = {
+    for (const [folder, key] of Object.entries(desktopInstallables(models))) {
+        if (presets[folder]) continue;
+        const model = models[key];
+        installable[folder] = model;
+        presets[folder] = {
             name: model.name,
             gb: model.gb,
             note: model.note,
