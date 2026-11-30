@@ -233,10 +233,13 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 @media (prefers-reduced-motion: reduce) {
     progress:indeterminate { animation: none; background: color-mix(in srgb, var(--accent) 40%, var(--surface-2)); }
 }
+/* The frame leaves room for the bars above it and the actions under it, so those stay above the
+   pinned composer; --banner-h is the language banner while it shows (main.js). */
 .frame { display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--radius);
-         min-height: 240px; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--composer-h, 0px) - 260px); width: 100%; overflow: hidden; }
+         min-height: 240px; aspect-ratio: 1 / 1; max-height: calc(100vh - var(--composer-h, 0px) - 260px - var(--banner-h, 0px));
+         width: 100%; overflow: hidden; }
 .frame.has-image { aspect-ratio: auto; background: var(--surface-2); }
-.frame .output { max-width: 100%; max-height: calc(100vh - var(--composer-h, 0px) - 262px); display: block; }
+.frame .output { max-width: 100%; max-height: calc(100vh - var(--composer-h, 0px) - 262px - var(--banner-h, 0px)); display: block; }
 .stage-actions { margin-top: 10px; }
 .recent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
@@ -507,14 +510,20 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .lang-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px;
                border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .lang-banner span { flex: 1 1 12em; }
-.phone-notice .waitlist { display: grid; gap: 8px; margin-top: 8px; }
+.waitlist { display: grid; gap: 8px; margin-top: 8px; }
+.waitlist .check-field { align-items: flex-start; }
+.waitlist-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+/* The honeypot: out of sight and out of the tab order; a person never fills it. */
+.waitlist-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.notify { margin-top: 10px; }
+.notify summary { cursor: pointer; color: var(--accent); font-weight: 500; min-height: 44px; display: flex; align-items: center; }
 .agent-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 8px; padding: 8px 12px;
              border: 2px solid var(--accent); border-radius: 8px; background: var(--surface); }
 .agent-bar span { flex: 1 1 14em; font-weight: 500; }
 .queue-jobs li.agent { border-color: var(--accent); }
 .phone-notice #phoneVoteBox .help { margin-top: 4px; }
-.phone-notice .waitlist-status:empty { display: none; }
-.phone-notice .waitlist-status { font-weight: 500; }
+.waitlist-status:empty { display: none; }
+.waitlist-status { font-weight: 500; margin: 0; }
 .funnel { margin: 8px 0 0; font-size: .9rem; }
 .funnel-note { display: block; margin-top: 2px; font-size: .78rem; color: var(--muted); }
 .fatal { margin: 16px; padding: 12px 16px; border: 1px solid var(--note-red); border-radius: 8px; background: var(--surface); color: var(--ink); }
@@ -556,8 +565,11 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 }
 @media (max-width: 760px) {
     body { flex-direction: column; }
-    .nav-rail { position: static; height: auto; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center;
-                gap: 2px; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+    /* One row above the content that scrolls sideways, like the chips, instead of three rows. */
+    .nav-rail { position: static; height: auto; width: auto; flex-direction: row; flex-wrap: nowrap; align-items: center;
+                gap: 2px; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto;
+                scrollbar-width: thin; }
+    .nav-rail > * { flex: none; }
     .nav-rail a { flex-direction: row; min-height: 40px; gap: 6px; padding: 6px 10px; font-size: .8rem; }
     .nav-rail a[aria-current="page"]::before { content: none; }
     .nav-rail .brand { padding: 4px 8px 4px 2px; }

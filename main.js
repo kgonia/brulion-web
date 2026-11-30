@@ -7,6 +7,7 @@ import { SITE } from "./config.js";
 import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
 import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, ownedBy, ownerLock, ownersOf, toStored } from "./queue.js";
 import { detectPhone } from "./device.js";
+import { consentPage, waitlistBody, waitlistOutcome } from "./waitlist.js";
 import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
@@ -124,33 +125,73 @@ function renderPhoneNotice() {
     app.rel = SITE.playUrl ? "noopener" : "";
     $("phoneComputer").textContent = t("phone.computer", { site: location.host || "Brulion" });
     // The waiting list needs both addresses (decision 45); until then the vote stands in for it.
-    const waitlist = !!(SITE.waitlistUrl && SITE.privacyUrl);
-    $("waitlist").hidden = !waitlist;
-    $("phoneVoteBox").hidden = waitlist;
-    if (waitlist) $("waitlistPrivacy").href = SITE.privacyUrl;
+    $("waitlist").hidden = !WAITLIST_ON;
+    $("phoneVoteBox").hidden = WAITLIST_ON;
 }
 
 $("phoneAppLink").onclick = () => $("phoneNotice").close("app");
-$("waitlistJoin").onclick = async () => {
-    const email = $("waitlistEmail");
-    if (!email.value || !email.checkValidity()) {
-        email.reportValidity();
-        return;
-    }
-    // The notice is modal, so a toast would sit under it: the result shows in the form.
-    $("waitlistJoin").disabled = true;
-    try {
-        const response = await fetch(SITE.waitlistUrl, { method: "POST", body: new URLSearchParams({ email: email.value, lang: getLang() }) });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        email.value = "";
-        email.disabled = true;
-        $("waitlistStatus").textContent = t("toast.waitlistThanks");
-    } catch (e) {
-        appendLog(3, `waiting list: ${e.message}`);
-        $("waitlistStatus").textContent = t("toast.waitlistFailed");
-        $("waitlistJoin").disabled = false;
-    }
-};
+
+// ---------- waiting lists (web only; the request and answers are documented in waitlist.js) ----------
+
+const WAITLIST_ON = !HOST && !!(SITE.waitlistUrl && pick(SITE.privacyUrl));
+// The consent record names this version, so a changed consent text is told apart.
+const WAITLIST_CONSENT_VERSION = textHash(allLanguages("waitlist.consent").join("\n"));
+
+// Fills `slot` with a copy of the form. The phone notice is modal, so a toast would sit under it:
+// every result shows in the form itself.
+function setupWaitlist(slot, source, joinKey = "waitlist.join") {
+    const box = $("waitlistTemplate").content.firstElementChild.cloneNode(true);
+    const email = box.querySelector(".waitlist-email");
+    const consent = box.querySelector(".waitlist-consent");
+    const trap = box.querySelector(".waitlist-trap input");
+    const join = box.querySelector(".waitlist-join");
+    const status = box.querySelector(".waitlist-status");
+    const undo = box.querySelector(".waitlist-undo");
+    join.dataset.i18n = joinKey;
+    box.querySelector(".waitlist-privacy").href = pick(SITE.privacyUrl);
+    applyTranslations(box);
+    slot.replaceChildren(box);
+    email.oninput = () => email.setCustomValidity("");
+    consent.onchange = () => consent.setCustomValidity("");
+    // In the phone notice's form, Enter would close the notice instead.
+    email.onkeydown = (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            join.click();
+        }
+    };
+    join.onclick = async () => {
+        email.setCustomValidity("");
+        if (!email.value.trim() || !email.checkValidity()) {
+            email.setCustomValidity(t("waitlist.badEmail"));
+            email.reportValidity();
+            return;
+        }
+        if (!consent.checked) {
+            consent.setCustomValidity(t("waitlist.consentNeeded"));
+            consent.reportValidity();
+            return;
+        }
+        join.disabled = true;
+        status.textContent = "";
+        let outcome;
+        try {
+            const body = waitlistBody({ email: email.value, lang: getLang(), source, consentVersion: WAITLIST_CONSENT_VERSION,
+                                        page: consentPage(location.pathname, location.hash), trap: trap.value });
+            const response = await fetch(SITE.waitlistUrl, { method: "POST", body });
+            outcome = waitlistOutcome(response.status, await response.json().catch(() => null), location.origin);
+            if (!outcome.done) appendLog(3, `waiting list: HTTP ${response.status}`);
+        } catch (e) {
+            appendLog(3, `waiting list: ${e.message}`);
+            outcome = waitlistOutcome(0, null, location.origin);
+        }
+        status.textContent = t(outcome.key);
+        join.disabled = email.disabled = consent.disabled = outcome.done;
+        if (outcome.done) email.value = "";
+        undo.hidden = !outcome.remove;
+        if (outcome.remove) undo.href = outcome.remove;
+    };
+}
 
 // ---------- the desktop app's speed-up, under each new image (web only) ----------
 
@@ -2498,7 +2539,15 @@ function showView(name) {
     }
     for (const link of document.querySelectorAll(".nav-rail a[data-view]")) {
         link.toggleAttribute("aria-current", false);
-        if (link.dataset.view === name) link.setAttribute("aria-current", "page");
+        if (link.dataset.view === name) {
+            link.setAttribute("aria-current", "page");
+            // On a phone the rail is one row that scrolls sideways: bring the current view's link into
+            // sight, without scrolling the page.
+            const rail = link.closest(".nav-rail").getBoundingClientRect();
+            const box = link.getBoundingClientRect();
+            if (box.left < rail.left) link.closest(".nav-rail").scrollLeft += box.left - rail.left - 8;
+            else if (box.right > rail.right) link.closest(".nav-rail").scrollLeft += box.right - rail.right + 8;
+        }
     }
     renderViewTitle();
     renderLanguageLinks();
@@ -2758,6 +2807,12 @@ function renderLanguageLinks() {
 
 // Offers the saved language, or else the browser's first supported one, when it isn't this page's;
 // a dismissal is remembered for that pair. Never redirects (FR-L1).
+// The image frame leaves room for the banner while it shows (styles.css, --banner-h).
+new ResizeObserver(() => {
+    const banner = $("langBanner");
+    document.documentElement.style.setProperty("--banner-h", banner.hidden ? "0px" : `${banner.offsetHeight + 12}px`);
+}).observe($("langBanner"));
+
 function renderLanguageBanner() {
     if (HOST) return;
     const page = getLang();
@@ -2820,6 +2875,17 @@ renderPresetOptions();
 applyPreset(DEFAULT_PRESET);
 translateAll();
 setupCoffee();
+if (WAITLIST_ON) {
+    setupWaitlist($("waitlist"), "iphone", "phone.waitlistJoin");
+    for (const notify of document.querySelectorAll(".notify")) {
+        notify.hidden = false;
+        setupWaitlist(notify.querySelector(".waitlist-slot"), notify.dataset.source);
+    }
+}
+if (!HOST && pick(SITE.privacyUrl)) {
+    $("footerPrivacy").href = pick(SITE.privacyUrl);
+    $("footerPrivacy").hidden = $("footerPrivacySep").hidden = false;
+}
 showView(location.hash.slice(1));
 if (HOST) {
     $("modelLicense").onclick = () => window.sdOpenModelLicense($("preset").value);
