@@ -1,6 +1,7 @@
 // Page text in English and Polish. Elements carry data-i18n (text), data-i18n-html (trusted markup
-// from this file) or data-i18n-attr="attr:key;attr:key".
-const STRINGS = {
+// from this file) or data-i18n-attr="attr:key;attr:key". A text that depends on a count is an object
+// of CLDR plural categories ({ one, few, many, other }), read with tp().
+export const STRINGS = {
     en: {
         "nav.create": "Create",
         "nav.gallery": "Gallery",
@@ -8,7 +9,16 @@ const STRINGS = {
         "nav.apps": "Desktop & Android",
         "nav.help": "Help",
         "nav.about": "About",
+        "nav.label": "Sections",
         "theme.toggle": "Theme: auto, light or dark",
+        "theme.auto": "Theme: follow the system",
+        "theme.light": "Theme: light",
+        "theme.dark": "Theme: dark",
+        "notes.hide": "Hide notes",
+        "notes.show": "Notes",
+        "notes.showHint": "Show the notes again",
+        "model.customName": "Custom (your own files or URLs)",
+        "model.customNote": "Open \"Model files\" below and pick the parts. Models you load yourself come under their own licenses, and following them is up to you.",
 
         "model.title": "Model",
         "model.preset": "Preset",
@@ -255,6 +265,7 @@ const STRINGS = {
         "support.soon": "The coffee link is coming soon.",
 
         "promo.label": "From the author",
+        "promo.sponsored": "Sponsored",
         "promo.desktopTitle": "Faster on the desktop",
         "promo.desktopText": "The Windows app runs bigger models with native GPU access.",
         "promo.desktopCta": "Learn more →",
@@ -316,6 +327,10 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "about.modelsTitle": "Models",
         "about.models": "Model files are downloaded from Hugging Face; Brulion does not host them. Each comes under its own license, which you accept by using it:",
         "about.modelNotices": "All model notices as a text file",
+        "about.licKrea": "<b>Krea 2 Turbo</b> (Krea): <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a>, <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Acceptable Use Policy</a>. Its content filter uses <b>Falconsai/nsfw_image_detection</b> (Apache-2.0).<br><span class=\"dim\">Krea 2 is licensed under the Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.</span>",
+        "about.licAnimagine": "<b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a>",
+        "about.licIllustrious": "<b>Illustrious XL v1.0</b> (OnomaAI): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a>",
+        "about.licApache": "<b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b> and <b>Qwen3-VL-4B</b> text encoders (Qwen), the <b>Wan 2.1</b> VAE (Wan team): <a href=\"model-licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noopener\">Apache-2.0</a>",
         "about.termsTitle": "Terms of use",
         "about.terms": "<p>By using Brulion you agree to these terms.</p><ol><li>Images are generated on your own device. You are responsible for what you create and how you use it.</li><li>Each model comes under its own license, listed on the About page, and you must follow it. The use restrictions of the <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M license (paragraph 5 and Attachment A)</a> apply to SDXL, the SDXL-Lightning LoRA, Animagine XL 4.0 and Illustrious XL, the <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a> applies to the Hyper-SDXL LoRAs, the <a href=\"https://stability.ai/use-policy\" target=\"_blank\" rel=\"noopener\">Stability AI Acceptable Use Policy</a> applies to SD-Turbo, and the <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a> and <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Krea's Acceptable Use Policy</a> apply to Krea 2 Turbo. All of them are part of these terms.</li><li>Don't use Brulion for anything illegal, including sexual content involving minors, intimate images of real people without their consent, or content meant to mislead people about real persons or events. Don't try to get around the content filters.</li><li>Images made with Brulion are generated by AI. Don't present them as real photographs, and say they are AI-generated wherever the law or a platform requires it.</li><li>Models you load yourself are your responsibility, including following their licenses.</li><li>Brulion is provided as is, without warranty.</li></ol>",
         "footer.stability": "Powered by Stability AI",
@@ -350,7 +365,16 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "nav.apps": "Komputer i Android",
         "nav.help": "Pomoc",
         "nav.about": "O aplikacji",
+        "nav.label": "Sekcje",
         "theme.toggle": "Motyw: automatyczny, jasny lub ciemny",
+        "theme.auto": "Motyw: jak w systemie",
+        "theme.light": "Motyw: jasny",
+        "theme.dark": "Motyw: ciemny",
+        "notes.hide": "Ukryj notatki",
+        "notes.show": "Notatki",
+        "notes.showHint": "Pokaż notatki z powrotem",
+        "model.customName": "Własny (Twoje pliki lub URL-e)",
+        "model.customNote": "Otwórz „Pliki modelu” poniżej i wybierz części. Modele wczytane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie.",
 
         "model.title": "Model",
         "model.preset": "Gotowy zestaw",
@@ -597,6 +621,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "support.soon": "Link do kawy pojawi się wkrótce.",
 
         "promo.label": "Od autora",
+        "promo.sponsored": "Sponsorowane",
         "promo.desktopTitle": "Szybciej na komputerze",
         "promo.desktopText": "Aplikacja na Windows uruchamia większe modele z bezpośrednim dostępem do GPU.",
         "promo.desktopCta": "Dowiedz się więcej →",
@@ -658,6 +683,10 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
         "about.modelsTitle": "Modele",
         "about.models": "Pliki modeli pobierają się z Hugging Face; Brulion ich nie hostuje. Każdy ma własną licencję, którą akceptujesz, używając go:",
         "about.modelNotices": "Wszystkie informacje o modelach jako plik tekstowy",
+        "about.licKrea": "<b>Krea 2 Turbo</b> (Krea): <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a>, <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Acceptable Use Policy</a>. Jego filtr treści korzysta z <b>Falconsai/nsfw_image_detection</b> (Apache-2.0).<br><span class=\"dim\">Krea 2 is licensed under the Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.</span>",
+        "about.licAnimagine": "<b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a>",
+        "about.licIllustrious": "<b>Illustrious XL v1.0</b> (OnomaAI): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a>",
+        "about.licApache": "<b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> i jego VAE, autoenkoder FLUX (Black Forest Labs), enkodery tekstu <b>Qwen3-4B</b> i <b>Qwen3-VL-4B</b> (Qwen), VAE <b>Wan 2.1</b> (zespół Wan): <a href=\"model-licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noopener\">Apache-2.0</a>",
         "about.termsTitle": "Warunki korzystania",
         "about.terms": "<p>Korzystając z Brulionu, akceptujesz te warunki.</p><ol><li>Obrazy powstają na Twoim urządzeniu. Odpowiadasz za to, co tworzysz, i za to, jak tego używasz.</li><li>Każdy model ma własną licencję (lista na stronie O aplikacji) i musisz jej przestrzegać. Ograniczenia użycia z <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">licencji CreativeML Open RAIL++-M (punkt 5 i załącznik A)</a> dotyczą SDXL, LoRA SDXL-Lightning, Animagine XL 4.0 i Illustrious XL, <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a> dotyczy LoRA Hyper-SDXL, <a href=\"https://stability.ai/use-policy\" target=\"_blank\" rel=\"noopener\">zasady dopuszczalnego użytkowania Stability AI</a> dotyczą SD-Turbo, a <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">licencja Krea 2 Community</a> i <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">zasady dopuszczalnego użytkowania Krea</a> dotyczą Krea 2 Turbo. Wszystkie te dokumenty są częścią tych warunków.</li><li>Nie używaj Brulionu do niczego nielegalnego, w tym do treści seksualnych z udziałem małoletnich, intymnych wizerunków prawdziwych osób bez ich zgody ani treści mających wprowadzać w błąd co do prawdziwych osób lub zdarzeń. Nie próbuj omijać filtrów treści.</li><li>Obrazy z Brulionu są wygenerowane przez AI. Nie przedstawiaj ich jako prawdziwych zdjęć i oznaczaj je jako wygenerowane przez AI wszędzie tam, gdzie wymaga tego prawo lub platforma.</li><li>Za modele wczytane samodzielnie, w tym za przestrzeganie ich licencji, odpowiadasz Ty.</li><li>Brulion jest udostępniany w obecnej postaci, bez żadnych gwarancji.</li></ol>",
         "footer.stability": "Powered by Stability AI",
@@ -689,7 +718,7 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
 
 // Text that differs in the desktop app (examples/desktop), which shows this page with the model
 // folders next to it instead of downloads. Keys missing here fall back to STRINGS.
-const DESKTOP = {
+export const DESKTOP = {
     en: {
         "model.preset": "Model",
         "model.notLoaded": "Generate loads the model on first use, downloading it into your models folder if it is not there yet, or press Load model to do it now.",
@@ -754,9 +783,29 @@ export const getLang = () => lang;
 // The text for `key` in every language.
 export const allLanguages = (key) => Object.values(STRINGS).map((strings) => strings[key] ?? "");
 
-export function t(key, vars = {}) {
-    const text = variant?.[lang]?.[key] ?? variant?.en[key] ?? STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+function lookup(key, language) {
+    return variant?.[language]?.[key] ?? variant?.en[key] ?? STRINGS[language]?.[key] ?? STRINGS.en[key] ?? key;
+}
+
+function fill(text, vars) {
     return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
+}
+
+export function t(key, vars = {}, language = lang) {
+    const text = lookup(key, language);
+    return fill(typeof text === "object" ? text.other : text, vars);
+}
+
+// The text for count n, in the plural form the language uses for it; {n} is n, formatted.
+export function tp(key, n, vars = {}, language = lang) {
+    const forms = lookup(key, language);
+    const text = typeof forms === "object" ? forms[new Intl.PluralRules(language).select(n)] ?? forms.other : forms;
+    return fill(text, { n: formatNumber(n, {}, language), ...vars });
+}
+
+// Numbers as the language writes them: 0,58 and 12 345 in Polish.
+export function formatNumber(value, options = {}, language = lang) {
+    return new Intl.NumberFormat(language, options).format(value);
 }
 
 // Picks the current language from a { en, pl } object or returns a plain string as is.

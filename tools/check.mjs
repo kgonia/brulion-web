@@ -1,0 +1,164 @@
+// Checks the page's text and files: node tools/check.mjs (from examples/web or anywhere).
+// Fails when a text exists in one language only, a plural form is missing, a key used by the page
+// or the scripts doesn't exist, index.html holds text that isn't translated, or a module a shipped
+// file imports is missing from ui-files.cmake.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (file) => readFileSync(join(root, file), "utf8");
+const { STRINGS, DESKTOP } = await import("../i18n.js");
+const { CATALOG } = await import("../catalog.js");
+const { CHANGELOG } = await import("../changelog.js");
+const { SITE } = await import("../config.js");
+
+const problems = [];
+const languages = Object.keys(STRINGS);
+
+// ---------- every key in every language, plural forms complete ----------
+
+function checkTable(name, table) {
+    const all = new Set(Object.values(table).flatMap(Object.keys));
+    for (const lang of languages) {
+        for (const key of all) {
+            const value = table[lang]?.[key];
+            if (value === undefined) {
+                problems.push(`${name}: "${key}" has no ${lang} text`);
+            } else if (typeof value === "object") {
+                const needed = new Intl.PluralRules(lang).resolvedOptions().pluralCategories;
+                const missing = needed.filter((category) => !value[category]);
+                if (missing.length) problems.push(`${name}: "${key}" (${lang}) lacks the plural forms ${missing.join(", ")}`);
+            }
+        }
+    }
+}
+checkTable("STRINGS", STRINGS);
+checkTable("DESKTOP", DESKTOP);
+
+// ---------- data with inline { en, pl } texts ----------
+
+function checkInline(where, value) {
+    if (value && typeof value === "object") {
+        for (const lang of languages) {
+            if (!value[lang]) problems.push(`${where}: no ${lang} text`);
+        }
+    }
+}
+for (const [key, model] of Object.entries(CATALOG)) {
+    checkInline(`catalog ${key} name`, model.name);
+    checkInline(`catalog ${key} note`, model.note);
+}
+CHANGELOG.forEach(({ date, items }) => items.forEach((item, i) => checkInline(`changelog ${date} item ${i + 1}`, item)));
+for (const [slot, sponsor] of Object.entries(SITE.sponsors ?? {})) {
+    for (const field of ["title", "text", "label"]) checkInline(`config sponsor ${slot} ${field}`, sponsor[field]);
+}
+
+// ---------- keys used by index.html ----------
+
+const html = read("index.html");
+// Desktop-only elements may use keys that only DESKTOP has.
+const exists = (key) => STRINGS.en[key] !== undefined || DESKTOP.en[key] !== undefined;
+for (const [, attr, value] of html.matchAll(/\sdata-i18n(-html|-attr)?="([^"]*)"/g)) {
+    const keys = attr === "-attr" ? value.split(";").map((pair) => pair.split(":")[1]) : [value];
+    for (const key of keys) {
+        if (!exists(key)) problems.push(`index.html: data-i18n${attr ?? ""} uses the missing key "${key}"`);
+    }
+}
+
+// ---------- keys used by the scripts ----------
+
+// A string literal shaped like a key ("status.loaded") whose prefix is a key prefix must be a key.
+// Keys built at run time can't be checked; the ones known to be fine are listed here.
+const DYNAMIC = new Set([]);
+const prefixes = new Set(Object.keys(STRINGS.en).map((key) => key.split(".")[0]));
+const NOT_KEYS = /^(model\.args|sd-web\.\w+)$/;
+const SCRIPTS = ["main.js", "gallery.js", "benchmarks.js", "host.js", "provenance.js", "safety.js", "storage.js", "telemetry.js",
+                 "worker.js", "catalog.js", "config.js"];
+for (const file of SCRIPTS) {
+    const code = read(file).replace(/^\s*\/\/.*$/gm, "");
+    const reported = new Set();
+    for (const [, key] of code.matchAll(/["'`]([a-z][a-zA-Z0-9]*\.[a-zA-Z0-9]+)["'`]/g)) {
+        if (prefixes.has(key.split(".")[0]) && !exists(key) && !DYNAMIC.has(key) && !NOT_KEYS.test(key) && !reported.has(key)) {
+            reported.add(key);
+            problems.push(`${file}: "${key}" looks like a text key but doesn't exist`);
+        }
+    }
+    // A literal handed to t() or tp() is a key whatever its prefix.
+    for (const [, key] of code.matchAll(/\btp?\(\s*["']([^"'`]+)["']/g)) {
+        if (!exists(key) && !reported.has(key)) {
+            reported.add(key);
+            problems.push(`${file}: t("${key}") uses a key that doesn't exist`);
+        }
+    }
+}
+
+// ---------- text in index.html outside data-i18n ----------
+
+// Walks the markup with a small tokenizer (the page has no unusual constructs). Text counts as
+// translated inside an element with data-i18n or data-i18n-html, and as deliberate inside
+// translate="no" (names, symbols, technical terms); text inside aria-hidden="true" and text without
+// letters (symbols, numbers) is skipped. title, aria-label, placeholder and alt need a
+// data-i18n-attr entry the same way.
+const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const SKIP_CONTENT = new Set(["script", "style"]);
+const TEXT_ATTRS = ["title", "aria-label", "placeholder", "alt"];
+const stack = [];
+const covered = () => stack.some((el) => el.covered);
+const lineOf = (index) => html.slice(0, index).split("\n").length;
+const tokens = /<!--[\s\S]*?-->|<![^>]*>|<\/?([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|[^<]+/g;
+for (const match of html.matchAll(tokens)) {
+    const [token, name, rawAttrs = "", selfClosing] = match;
+    if (token.startsWith("<!")) continue;
+    if (!name) {
+        const text = token.replace(/&[a-z]+;|&#\d+;/g, " ").trim();
+        if (/\p{L}/u.test(text) && !covered() && !SKIP_CONTENT.has(stack.at(-1)?.name)) {
+            problems.push(`index.html:${lineOf(match.index)}: untranslated text "${text.slice(0, 60)}"`);
+        }
+        continue;
+    }
+    const tag = name.toLowerCase();
+    if (token.startsWith("</")) {
+        const at = stack.findLastIndex((el) => el.name === tag);
+        if (at >= 0) stack.length = at;
+        continue;
+    }
+    const attrs = Object.fromEntries([...rawAttrs.matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)]
+        .map(([, key, a, b, c]) => [key, a ?? b ?? c ?? ""]));
+    const noTranslate = attrs.translate === "no" || stack.some((el) => el.noTranslate);
+    const translatedAttrs = (attrs["data-i18n-attr"] ?? "").split(";").map((pair) => pair.split(":")[0]);
+    for (const attr of TEXT_ATTRS) {
+        if (attrs[attr] && !noTranslate && !translatedAttrs.includes(attr)) {
+            problems.push(`index.html:${lineOf(match.index)}: <${tag} ${attr}="${attrs[attr]}"> has no data-i18n-attr`);
+        }
+    }
+    if (VOID.has(tag) || selfClosing) continue;
+    const hidden = attrs["aria-hidden"] === "true";
+    stack.push({ name: tag, noTranslate, covered: noTranslate || hidden || "data-i18n" in attrs || "data-i18n-html" in attrs });
+}
+
+// ---------- every module a shipped file loads is shipped ----------
+
+const cmake = read("ui-files.cmake");
+const list = (name) => (cmake.match(new RegExp(`set\\(${name}([^)]*)\\)`))?.[1] ?? "").split(/\s+/).filter(Boolean);
+// The page files, plus what the build adds next to them: the engine and the pinned vendor downloads.
+const downloads = [...read("CMakeLists.txt").matchAll(/^\s*"([\w./-]+)\|https:/gm)].map(([, path]) => path);
+const shipped = new Set([...list("SD_WEB_UI_FILES"), "worker.js"]);
+const built = new Set(["sd-web.js", ...downloads]);
+for (const file of shipped) {
+    if (!file.endsWith(".js")) continue;
+    const code = read(file);
+    for (const [, target] of code.matchAll(/(?:from\s+|import\(\s*|new Worker\(\s*)["']\.\/([\w./-]+\.m?js)["']/g)) {
+        if (!shipped.has(target) && !built.has(target)) problems.push(`${file} loads ./${target}, which ui-files.cmake doesn't ship`);
+    }
+}
+for (const [, target] of html.matchAll(/<script[^>]*\ssrc="([\w./-]+\.js)"/g)) {
+    if (!shipped.has(target)) problems.push(`index.html loads ${target}, which ui-files.cmake doesn't ship`);
+}
+
+if (problems.length) {
+    console.error(problems.join("\n"));
+    console.error(`\n${problems.length} problem(s)`);
+    process.exit(1);
+}
+console.log(`check: ${Object.keys(STRINGS.en).length} keys in ${languages.join(", ")}, index.html and ${shipped.size} shipped files OK`);

@@ -21,13 +21,17 @@ target_link_options(${TARGET} PRIVATE
 )
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/ui-files.cmake)
+# SD_WEB_DEPLOY_FILES collects every file a deployment copies from the output folder (web-files.txt below).
+set(SD_WEB_DEPLOY_FILES sd-web.js sd-web.wasm THIRD_PARTY_LICENSES.txt)
 foreach(asset ${SD_WEB_UI_FILES} worker.js)
     configure_file(${asset} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${asset} COPYONLY)
+    list(APPEND SD_WEB_DEPLOY_FILES ${asset})
 endforeach()
 
 # License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})
     configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)
+    list(APPEND SD_WEB_DEPLOY_FILES model-licenses/${file})
 endforeach()
 
 # provenance.js: the invisible watermark runs Adobe's TrustMark Q models with ONNX Runtime Web, and
@@ -57,7 +61,12 @@ foreach(entry ${SD_WEB_DOWNLOADS})
     list(GET fields 1 url)
     list(GET fields 2 hash)
     file(DOWNLOAD ${url} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${path} EXPECTED_HASH SHA256=${hash})
+    list(APPEND SD_WEB_DEPLOY_FILES ${path})
 endforeach()
+# The deployment copies exactly these files (sd-web-deploy's update.ps1 reads the list), so a new
+# page file reaches the site without editing the deploy script.
+list(JOIN SD_WEB_DEPLOY_FILES "\n" SD_WEB_DEPLOY_TEXT)
+file(WRITE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/web-files.txt "${SD_WEB_DEPLOY_TEXT}\n")
 foreach(entry ${SD_WEB_LICENSE_DOWNLOADS})
     string(REPLACE "|" ";" fields "${entry}")
     list(GET fields 0 path)

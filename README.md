@@ -65,10 +65,42 @@ Open `http://127.0.0.1:8765/`. For each model part, pick a local file or give a 
 to the page. Files are copied into the browser's Origin Private File System once and read
 from there later, so the second visit skips the download.
 
+The configure step also writes `web-files.txt` into the output folder: every file a deployment
+copies (the page, `worker.js`, the engine, the licence files and the pinned vendor downloads),
+one path per line, so a deploy script can copy that list instead of keeping its own.
+
+## Develop
+
+While working on the page, serve this folder with the engine from an existing build, so edits
+show on reload without rebuilding:
+
+```shell
+python tools/serve.py --engine ../../build-wasm64/bin
+```
+
+It serves `/pl/` the way the deployment does, answers `api/log` locally, and warns when the
+engine was built from a different `sd_web.cpp` or `worker.js` than this folder holds.
+
+Before committing, from this folder:
+
+```shell
+node tools/check.mjs   # text in both languages, keys, untranslated HTML, shipped modules
+node --test            # unit tests in tests/
+```
+
+`check.mjs` fails when a text exists in one language only, a plural form is missing, a key used
+by the page or a script doesn't exist, `index.html` holds text outside `data-i18n` (mark names
+and symbols `translate="no"`), or a module a shipped file imports is missing from
+`ui-files.cmake`.
+
 ## Page
 
+- **Layout**: a rail on the left switches views (a row above the content on narrow screens); each
+  view has a top bar with its title, the GPU chip, the language, the theme (auto, light, dark)
+  and the coffee link.
 - **Create**: presets download and load on the first Generate; "× N" makes a batch, and "New seed
-  each time" picks a random seed per image.
+  each time" picks a random seed per image. The handwritten notes beside the image can be put
+  away into a tab at the window's edge; the choice is kept on the device.
 - **Gallery**: every image is stored in IndexedDB on this device with its settings, and the page
   asks for persistent storage. Each PNG carries the settings in text chunks (`parameters` in the
   A1111 format, `sd-web` as JSON), so a downloaded image dropped back on the page restores them.
@@ -79,7 +111,9 @@ from there later, so the second visit skips the download.
 - **Setup panel** at the top of Create: the detected GPU and the Chrome and Windows setup steps.
   It starts open on desktops and remembers when it is closed.
 - **Help**: setup steps, storage use, and the downloaded model files with a delete button.
-- English and Polish (`i18n.js`): the browser language picks one; the header toggles it.
+- English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it. A text
+  that depends on a number is a set of plural forms read with `tp()`, and numbers go through
+  `formatNumber()`, so Polish gets "2 kroki", "5 kroków" and "0,58".
 
 The build writes `THIRD_PARTY_LICENSES.txt` next to the page with the notices of everything
 compiled into `sd-web.wasm` (stable-diffusion.cpp, ggml, the bundled `thirdparty/` code,
