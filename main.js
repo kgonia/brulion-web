@@ -82,7 +82,12 @@ const formatSize = (bytes) => bytes < GB / 10 ? `${formatNumber(Math.max(1, Math
 // The files a preset downloads, by their cache name.
 const presetFiles = (preset) => [...Object.values(preset.urls), ...(preset.loras ?? []).map((lora) => lora.url)]
     .filter((url) => !/^desktop/.test(url)).map(cacheName);
+const sourceName = (source) => (typeof source === "string" ? cacheName(source) : source.name);
 const sizeOf = new Map();
+// Files the worker holds open, which OPFS refuses to delete: the loaded model's, and the LoRAs of
+// the last generation (the worker releases those when the next model loads).
+let modelFiles = new Set();
+let loraFiles = new Set();
 let loadedPreset = "";
 
 async function refreshCached() {
@@ -423,6 +428,9 @@ function setRunning(value) {
     for (const button of document.querySelectorAll("#modelCards button[data-state]")) {
         button.disabled = value || deviceLost || button.dataset.state === "loaded";
     }
+    for (const button of document.querySelectorAll("#modelCards button[data-action=delete], #cachedModels button")) {
+        button.disabled = value || button.dataset.blocked === "1";
+    }
 }
 
 // Luminance mean and spread, plus the mean difference between horizontal neighbours:
@@ -712,7 +720,11 @@ async function ensureLoaded() {
     track("load_start", { preset: $("preset").value, sources: sourceNames, options });
     modelLoaded = false;
     try {
-        const { ok, seconds } = await call("load", { sources, options });
+        const loras = HOST ? [] : loraSources().map(({ source }) => source);
+        loraFiles = new Set();
+        modelFiles = new Set();
+        const { ok, seconds } = await call("load", { sources, options, loras });
+        if (!HOST) modelFiles = new Set(Object.values(sources).map(sourceName));
         modelLoaded = ok;
         loadedKey = ok ? key : "";
         loadedName = $("preset").value === "custom" ? (main.name ?? cacheName(main)) : presetName($("preset").value);
@@ -808,6 +820,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
     }
     const started = performance.now();
     try {
+        if (!HOST) loraFiles = new Set(loras.map(({ source }) => sourceName(source)));
         const { image, seconds, blocked } = await call("generate", { options });
         if (blocked) {
             setStatus(blocked === "prompt" ? "status.blockedPrompt" : "status.blockedImage");
@@ -1545,8 +1558,8 @@ function renderPromos() {
 async function renderStorage() {
     try {
         const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-        $("storageUsage").textContent = t("help.storageUsage", { used: formatNumber(usage / 2 ** 30, { maximumFractionDigits: 1 }),
-                                                               quota: formatNumber(quota / 2 ** 30, { maximumFractionDigits: 0 }) });
+        $("storageUsage").textContent = t("help.storageUsage", { used: formatNumber(usage / GB, { maximumFractionDigits: 1 }),
+                                                               quota: formatNumber(quota / GB, { maximumFractionDigits: 0 }) });
         $("storageFill").style.width = quota ? `${Math.min(100, (100 * usage) / quota)}%` : "0";
     } catch {}
     $("persistState").textContent = persisted ? t("gallery.persisted") : t("gallery.notPersisted");
@@ -1558,15 +1571,16 @@ async function renderStorage() {
         const row = document.createElement("div");
         row.className = "cached-row";
         const label = document.createElement("span");
-        const mb = Math.round(size / 2 ** 20);
-        label.textContent = `${name} · ${formatNumber(mb)} MB`;
+        label.textContent = `${name} · ${formatSize(size)}`;
         label.title = name;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "ghost danger";
         button.textContent = t("common.delete");
+        button.dataset.blocked = modelFiles.has(name) || loraFiles.has(name) ? "1" : "";
+        button.disabled = running || button.dataset.blocked === "1";
         button.onclick = async () => {
-            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: formatNumber(mb) }), t("common.delete")))) return;
+            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: formatSize(size) }), t("common.delete")))) return;
             try {
                 await deleteCachedModel(name);
             } catch {
@@ -1585,7 +1599,8 @@ function presetState(key) {
     const preset = PRESETS[key];
     if (modelLoaded && loadedPreset === key) return "loaded";
     if (HOST) return preset.urls.model?.startsWith("desktop-install:") ? "absent" : "downloaded";
-    const files = presetFiles(preset);
+    // The model files decide: a LoRA missing from an older visit downloads at the next load.
+    const files = presetFiles({ urls: preset.urls });
     return files.length && files.every((name) => cachedNames.has(name)) ? "downloaded" : "absent";
 }
 
@@ -1658,6 +1673,7 @@ for (const { key } of COMPONENTS) {
 }
 $("loadCustom").onclick = () => {
     if ($("preset").value !== "custom") choosePreset("custom");
+    showView("create");
     $("load").click();
 };
 
@@ -1673,12 +1689,18 @@ function presetStorage(key) {
         }
     }
     const free = files.filter((name) => !sharedWith[name]);
-    return { files, sharedWith, free, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
+    const open = free.filter((name) => modelFiles.has(name) || loraFiles.has(name));
+    const missing = presetFiles(PRESETS[key]).filter((name) => !cachedNames.has(name));
+    return { files, sharedWith, free, open, missing, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
              freeBytes: free.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0) };
 }
 
 function renderModelCards() {
     const keys = Object.keys(PRESETS).filter((key) => key !== "custom");
+    // The cards are rebuilt; the focus goes back to the same button, or its card's Load.
+    const active = document.activeElement;
+    const focusKey = $("modelCards").contains(active) ? active.closest(".model-card")?.dataset.preset : null;
+    const focusAction = active?.dataset?.action;
     $("modelCards").replaceChildren(...keys.map((key) => {
         const preset = PRESETS[key];
         const state = presetState(key);
@@ -1718,6 +1740,9 @@ function renderModelCards() {
         for (const [file, others] of Object.entries(storage?.sharedWith ?? {})) {
             fact(t("models.shared", { file, models: others.join(", ") })).className = "shared";
         }
+        if (state !== "absent" && storage?.missing.length) {
+            fact(t("models.stillToDownload", { files: storage.missing.join(", ") })).className = "shared";
+        }
 
         card.append(head, note);
         if (preset.vramGb) {
@@ -1749,9 +1774,12 @@ function renderModelCards() {
         load.className = state === "loaded" ? "secondary" : "primary";
         load.textContent = t(state === "absent" ? "models.downloadLoad" : "model.load");
         load.dataset.state = state;
+        load.dataset.action = "load";
         load.disabled = running || deviceLost || state === "loaded";
         load.onclick = () => {
-            choosePreset(key);
+            // Choosing another model resets the settings, as it does everywhere; the chosen one keeps them.
+            if ($("preset").value !== key) choosePreset(key);
+            showView("create");
             $("load").click();
         };
         buttons.append(load);
@@ -1760,24 +1788,29 @@ function renderModelCards() {
             remove.type = "button";
             remove.className = "ghost danger";
             remove.textContent = t("common.delete");
+            remove.dataset.action = "delete";
             const reason = document.createElement("span");
             reason.className = "help";
-            if (state === "loaded") {
-                remove.disabled = true;
+            // Nothing is deleted while a file of the set is open, so a model is never left half there.
+            if (state === "loaded" || storage.open.length) {
+                remove.dataset.blocked = "1";
                 reason.textContent = t("models.inUse");
             } else if (!storage.free.length) {
-                remove.disabled = true;
+                remove.dataset.blocked = "1";
                 reason.textContent = t("models.allShared");
             }
+            remove.disabled = running || remove.dataset.blocked === "1";
             remove.onclick = async () => {
                 if (!(await confirmDialog(t("confirm.deletePreset", { name: presetName(key), size: formatSize(storage.freeBytes) }), t("common.delete")))) return;
+                let failed = false;
                 for (const name of storage.free) {
                     try {
                         await deleteCachedModel(name);
                     } catch {
-                        toast(t("toast.modelInUse"));
+                        failed = true;
                     }
                 }
+                if (failed) toast(t("toast.modelInUse"));
                 await refreshCached();
             };
             buttons.append(remove, reason);
@@ -1785,6 +1818,17 @@ function renderModelCards() {
         card.append(buttons);
         return card;
     }));
+    if (focusKey) {
+        const card = $("modelCards").querySelector(`.model-card[data-preset="${focusKey}"]`);
+        const target = [card?.querySelector(`[data-action="${focusAction}"]`), card?.querySelector("[data-action=load]")]
+            .find((el) => el && !el.disabled);
+        if (target) {
+            target.focus();
+        } else if (card) {
+            card.tabIndex = -1;
+            card.focus();
+        }
+    }
 }
 
 function renderModelsView() {

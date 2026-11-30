@@ -72,6 +72,12 @@ test("a broken catalogue is refused with a clear error", () => {
     assert.throws(broken((m) => { m.animagine.versions[1].platforms = ["web"]; }), /more than one version lists web/);
     assert.throws(broken((m) => { m.animagine.gb = 1; }), /belong to its versions/);
     assert.throws(broken((m) => { m.animagine.versions[1].id = "opt"; }), /repeated version id/);
+    assert.throws(broken((m) => { delete m["sd-turbo"].gen; }), /sd-turbo: gen is missing/);
+    assert.throws(broken((m) => { delete m["sd-turbo"].folder; }), /sd-turbo: folder is missing/);
+    assert.throws(broken((m) => { delete m["sd-turbo"].urls; }), /sd-turbo: urls is missing/);
+    assert.throws(broken((m) => { delete m.animagine.versions[1].label; }), /animagine: version hyper4-q8_0: label is missing/);
+    // A key that is also a name on Object.prototype is an ordinary key.
+    assert.doesNotThrow(broken((m) => { m.constructor = structuredClone(m["sd-turbo"]); }));
 });
 
 test("a version inherits what it doesn't set, and replaces what it does", () => {

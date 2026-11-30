@@ -133,11 +133,28 @@ async function mountSources(Module, mountPoint, sources) {
     return paths;
 }
 
+// Closes a mount point's files, so the page can delete them.
+function unmountSources(Module, mountPoint) {
+    const handles = mounts.get(mountPoint);
+    if (!handles) return;
+    Module.FS.unmount(mountPoint);
+    Module.FS.rmdir(mountPoint);
+    for (const handle of handles) handle.close();
+    mounts.delete(mountPoint);
+}
+
 async function handle(msg) {
     const Module = await getModule();
     switch (msg.type) {
         case "load": {
+            // The previous model's LoRAs are mounted until the next generation; a new model ends that.
+            unmountSources(Module, LORA_DIR);
             const paths = await mountSources(Module, MODEL_DIR, msg.sources);
+            // The LoRAs download with the model, so the first image has nothing left to fetch.
+            const dir = await modelDir();
+            for (const source of msg.loras ?? []) {
+                await cacheInOpfs(dir, typeof source === "string" ? cacheName(source) : source.name, source);
+            }
             const t0 = performance.now();
             const ok = await Module.load({ ...msg.options, ...paths });
             return { ok, seconds: (performance.now() - t0) / 1000 };

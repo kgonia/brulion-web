@@ -19,6 +19,19 @@ function fail(key, message) {
     throw new Error(`catalog.json: ${key}: ${message}`);
 }
 
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value) => typeof value === "string" || (isObject(value) && typeof value.en === "string");
+// The fields every reader relies on (schema section 7.2 and 7.3).
+const MODEL_FIELDS = { name: isText, note: isText, folder: (v) => typeof v === "string" && v !== "", platforms: Array.isArray,
+                       licenses: Array.isArray, load: isObject, gen: isObject, files: isObject };
+const VERSION_FIELDS = { id: (v) => typeof v === "string", label: isText, platforms: Array.isArray, gb: Number.isFinite, urls: isObject };
+
+function requireFields(key, object, fields, what) {
+    for (const [field, valid] of Object.entries(fields)) {
+        if (!valid(object[field])) fail(key, `${what}${field} is missing or not valid`);
+    }
+}
+
 function flatEntry(key, model, version) {
     const entry = {};
     for (const [field, value] of Object.entries(model)) {
@@ -65,11 +78,13 @@ export function adaptCatalog(json) {
     const models = json.models ?? {};
     const catalog = {};
     const add = (key, entry) => {
-        if (key in catalog || (key !== entry.key && key in models)) fail(key, "the key is used twice");
+        if (Object.hasOwn(catalog, key) || (key !== entry.key && Object.hasOwn(models, key))) fail(key, "the key is used twice");
         catalog[key] = entry.value;
     };
     for (const [key, model] of Object.entries(models)) {
+        requireFields(key, model, MODEL_FIELDS, "");
         if (!model.versions) {
+            requireFields(key, model, { gb: VERSION_FIELDS.gb, urls: VERSION_FIELDS.urls }, "");
             add(key, { key, value: flatEntry(key, model, null) });
             continue;
         }
@@ -79,7 +94,8 @@ export function adaptCatalog(json) {
         const primary = web[0] ?? model.versions[0];
         const ids = new Set();
         for (const version of model.versions) {
-            if (!/^[a-z0-9_-]+$/.test(version.id ?? "") || ids.has(version.id)) fail(key, `bad or repeated version id "${version.id}"`);
+            requireFields(key, version, VERSION_FIELDS, `version ${version.id ?? "?"}: `);
+            if (!/^[a-z0-9_-]+$/.test(version.id) || ids.has(version.id)) fail(key, `bad or repeated version id "${version.id}"`);
             ids.add(version.id);
             if (!version.platforms.every((platform) => model.platforms.includes(platform))) {
                 fail(key, `version ${version.id} lists a platform the model doesn't`);

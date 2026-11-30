@@ -4,4 +4,16 @@ import { adaptCatalog } from "./catalog-schema.js";
 
 export const HF = "https://huggingface.co";
 
-export const CATALOG = adaptCatalog(await (await fetch(new URL("./catalog.json", import.meta.url))).json());
+async function loadCatalog() {
+    const url = new URL("./catalog.json", import.meta.url);
+    const response = await fetch(url);
+    if (!response.ok) {
+        // Nothing on the page works without it: say so on the page, not only in the console.
+        const message = `${url.pathname}: ${response.status} ${response.statusText}. The model catalogue is missing from this deployment.`;
+        document.body.prepend(Object.assign(document.createElement("p"), { className: "fatal", textContent: message }));
+        throw new Error(message);
+    }
+    return adaptCatalog(await response.json());
+}
+
+export const CATALOG = await loadCatalog();
