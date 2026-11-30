@@ -19,11 +19,26 @@ function comparable(catalog) {
     }));
 }
 
+// The memory sentence moved out of the notes into vramGb.
+const MEMORY = / (Needs a GPU with about (\d+) GB of free memory|Potrzebuje karty z około (\d+) GB wolnej pamięci)\./;
+function withoutMemory(entry) {
+    const note = Object.fromEntries(Object.entries(entry.note).map(([lang, text]) => [lang, text.replace(MEMORY, "")]));
+    return { ...entry, note };
+}
+
 test("catalog.json gives today's CATALOG, field by field", () => {
     const catalog = adaptCatalog(json);
     assert.deepEqual(Object.keys(catalog).sort(), Object.keys(v1).sort());
     for (const key of Object.keys(v1)) {
-        assert.deepEqual(comparable(catalog)[key], v1[key], key);
+        assert.deepEqual(comparable(catalog)[key], withoutMemory(v1[key]), key);
+    }
+});
+
+test("vramGb holds the figure the note's memory sentence gave", () => {
+    const catalog = adaptCatalog(json);
+    for (const [key, entry] of Object.entries(v1)) {
+        const figure = entry.note.en.match(MEMORY)?.[2];
+        assert.equal(catalog[key].vramGb, figure ? Number(figure) : undefined, key);
     }
 });
 
@@ -34,14 +49,6 @@ test("the desktop installs the same folders from the same entries", () => {
     }
     assert.deepEqual(desktopInstallables(adaptCatalog(json)), before);
     assert.equal(before["Animagine XL 4.0"], "animagine-hyper4-gguf", "the merged GGUF, not the web files");
-});
-
-test("the memory figures are on every version that has one", () => {
-    const catalog = adaptCatalog(json);
-    for (const key of ["z-image-turbo", "krea2-turbo", "animagine", "illustrious", "animagine-hyper4-gguf", "illustrious-hyper8cfg-gguf"]) {
-        assert.ok(catalog[key].vramGb > 0, key);
-    }
-    assert.equal(catalog["sd-turbo"].vramGb, undefined, "no figure measured yet: no line");
 });
 
 test("the URLs the bench rewrites to /hf/ are accepted", () => {

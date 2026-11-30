@@ -92,6 +92,7 @@ export function hostPresets(models) {
         presets[folder] = {
             name: model.name,
             gb: model.gb,
+            vramGb: model.vramGb,
             note: model.note,
             urls: { model: `desktop-install:${model.folder}` },
             load: {},

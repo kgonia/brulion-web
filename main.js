@@ -96,6 +96,8 @@ function renderPresetMeta() {
     const key = $("preset").value;
     const preset = PRESETS[key];
     $("presetNote").textContent = pick(preset.note) ?? "";
+    $("presetVram").hidden = !preset.vramGb;
+    $("presetVram").textContent = preset.vramGb ? t("models.vram", { gb: formatNumber(preset.vramGb) }) : "";
     $("presetSize").hidden = !preset.gb;
     $("presetSize").textContent = preset.gb ? t("model.size", { gb: preset.gb.toLocaleString(getLang()) }) : "";
     const bench = presetSeconds(key);
@@ -1694,7 +1696,14 @@ function renderModelCards() {
             fact(t("models.shared", { file, models: others.join(", ") })).className = "shared";
         }
 
-        card.append(head, note, facts);
+        card.append(head, note);
+        if (preset.vramGb) {
+            const vram = document.createElement("p");
+            vram.className = "help vram";
+            vram.textContent = t("models.vram", { gb: formatNumber(preset.vramGb) });
+            card.append(vram);
+        }
+        card.append(facts);
         if (!HOST && preset.licenses?.length) {
             const licenses = document.createElement("p");
             licenses.className = "help model-licenses";

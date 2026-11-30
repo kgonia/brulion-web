@@ -5,8 +5,8 @@
     "z-image-turbo": {
       "name": "Z-Image Turbo",
       "note": {
-        "en": "Photorealistic images and readable text in 8 steps. Apache-2.0 license. Needs a GPU with about 8 GB of free memory.",
-        "pl": "Fotorealistyczne obrazy i czytelny tekst w 8 krokach. Licencja Apache-2.0. Potrzebuje karty z około 8 GB wolnej pamięci."
+        "en": "Photorealistic images and readable text in 8 steps. Apache-2.0 license.",
+        "pl": "Fotorealistyczne obrazy i czytelny tekst w 8 krokach. Licencja Apache-2.0."
       },
       "folder": "Z-Image Turbo",
       "platforms": ["web", "desktop"],
@@ -70,8 +70,8 @@
     "krea2-turbo": {
       "name": "Krea 2 Turbo",
       "note": {
-        "en": "12B photographic model in 8 steps, the highest quality here. Needs a GPU with about 12 GB of free memory. Krea 2 Community License; as it requires, a content filter checks every prompt and image (the first image downloads the 87 MB filter once).",
-        "pl": "Fotograficzny model 12B w 8 krokach, najwyższa jakość w tym zestawieniu. Potrzebuje karty z około 12 GB wolnej pamięci. Licencja Krea 2 Community; zgodnie z nią filtr treści sprawdza każdy prompt i obraz (pierwszy obraz jednorazowo pobiera 87 MB filtra)."
+        "en": "12B photographic model in 8 steps, the highest quality here. Krea 2 Community License; as it requires, a content filter checks every prompt and image (the first image downloads the 87 MB filter once).",
+        "pl": "Fotograficzny model 12B w 8 krokach, najwyższa jakość w tym zestawieniu. Licencja Krea 2 Community; zgodnie z nią filtr treści sprawdza każdy prompt i obraz (pierwszy obraz jednorazowo pobiera 87 MB filtra)."
       },
       "folder": "Krea 2 Turbo",
       "platforms": ["web", "desktop"],
@@ -152,8 +152,8 @@
     "animagine": {
       "name": "Animagine XL 4.0",
       "note": {
-        "en": "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
-        "pl": "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z 4-krokową LoRA Hyper-SDXL od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
+        "en": "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+        "pl": "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z 4-krokową LoRA Hyper-SDXL od ByteDance. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
       },
       "folder": "Animagine XL 4.0",
       "platforms": ["web", "desktop"],
@@ -202,8 +202,8 @@
           },
           "flatKey": "animagine-hyper4-gguf",
           "note": {
-            "en": "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA merged in. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
-            "pl": "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z wbudowaną 4-krokową LoRA Hyper-SDXL od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
+            "en": "Anime illustrations from Danbooru-style tags (1girl, silver hair, cherry blossoms, masterpiece) in 4 steps, with ByteDance's Hyper-SDXL 4-step LoRA merged in. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            "pl": "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, cherry blossoms, masterpiece) w 4 krokach, z wbudowaną 4-krokową LoRA Hyper-SDXL od ByteDance. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
           },
           "notice": "CreativeML Open RAIL++-M: the use restrictions in Attachment A of the license apply (see About). Modified by Brulion: the Hyper-SDXL 4-step LoRA (ByteDance) merged into Animagine XL 4.0, 8-bit weights.",
           "loras": [],
@@ -220,8 +220,8 @@
     "illustrious": {
       "name": "Illustrious XL",
       "note": {
-        "en": "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
-        "pl": "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
+        "en": "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+        "pl": "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
       },
       "folder": "Illustrious XL",
       "platforms": ["web", "desktop"],
@@ -269,8 +269,8 @@
           },
           "flatKey": "illustrious-hyper8cfg-gguf",
           "note": {
-            "en": "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA merged in. Needs a GPU with about 8 GB of free memory. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
-            "pl": "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z wbudowaną 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Potrzebuje karty z około 8 GB wolnej pamięci. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
+            "en": "Higher-quality anime illustrations from Danbooru-style tags in 8 steps with guidance, about four times slower than Animagine XL 4.0, with ByteDance's Hyper-SDXL 8-step CFG LoRA merged in. CreativeML Open RAIL++-M license, and ByteDance's license for the LoRA: their use restrictions are part of the terms of use.",
+            "pl": "Ilustracje anime wyższej jakości z tagów w stylu Danbooru w 8 krokach z guidance, około cztery razy wolniej niż Animagine XL 4.0, z wbudowaną 8-krokową LoRA Hyper-SDXL CFG od ByteDance. Licencja CreativeML Open RAIL++-M i licencja ByteDance dla LoRA: ich ograniczenia użycia są częścią warunków korzystania."
           },
           "notice": "CreativeML Open RAIL++-M: the use restrictions in Attachment A of the license apply (see About). Modified by Brulion: the Hyper-SDXL 8-step CFG LoRA (ByteDance) merged into Illustrious XL v1.0 (OnomaAI), 8-bit weights.",
           "loras": [],
