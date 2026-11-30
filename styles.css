@@ -479,6 +479,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .model-head .card-title { margin: 0; }
 .model-facts { margin: 8px 0 0; padding-left: 18px; font-size: .85rem; }
 .model-facts .shared { color: var(--muted); }
+.vram { color: var(--ink); font-weight: 500; }
 .model-licenses a, #modelsFolder { overflow-wrap: anywhere; }
 .model-card .buttons { align-items: center; }
 .storage-bar { height: 8px; margin: 4px 0 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
