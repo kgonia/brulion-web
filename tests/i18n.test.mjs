@@ -1,4 +1,4 @@
-// node --test tests (from examples/web)
+// Run with node --test from examples/web.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DESKTOP, STRINGS, formatNumber, setVariant, t, tp } from "../i18n.js";

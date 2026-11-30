@@ -79,7 +79,9 @@ python tools/serve.py --engine ../../build-wasm64/bin
 ```
 
 It serves `/pl/` the way the deployment does, answers `api/log` locally, and warns when the
-engine was built from a different `sd_web.cpp` or `worker.js` than this folder holds.
+engine was built from a different `sd_web.cpp` or `worker.js` than this folder holds. It serves
+only the page files listed in `ui-files.cmake` (plus `worker.js`) from this folder and anything in
+the engine folder, listens on 127.0.0.1 only, and refuses requests that name another host.
 
 Before committing, from this folder:
 
@@ -111,9 +113,10 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
 - **Setup panel** at the top of Create: the detected GPU and the Chrome and Windows setup steps.
   It starts open on desktops and remembers when it is closed.
 - **Help**: setup steps, storage use, and the downloaded model files with a delete button.
-- English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it. A text
-  that depends on a number is a set of plural forms read with `tp()`, and numbers go through
-  `formatNumber()`, so Polish gets "2 kroki", "5 kroków" and "0,58".
+- English and Polish (`i18n.js`): the browser language picks one; the top bar toggles it.
+  `tp()` reads a text's plural forms ("2 kroki", "5 kroków") and `formatNumber()` writes numbers
+  the language's way ("0,58"); the page's existing counts and numbers move to them in a later
+  change, so some still show "0.58" in Polish.
 
 The build writes `THIRD_PARTY_LICENSES.txt` next to the page with the notices of everything
 compiled into `sd-web.wasm` (stable-diffusion.cpp, ggml, the bundled `thirdparty/` code,

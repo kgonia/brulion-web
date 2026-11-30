@@ -2,12 +2,13 @@
 
     python tools/serve.py --engine <build-wasm64/bin> [--port 8765]
 
-Page files (index.html, *.js, styles.css, ...) come from examples/web, so edits show on reload;
-anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/, model-licenses/, models/) comes from
-the engine folder. /pl/ is routed like the deployment's nginx rule: /pl and /pl/index.html
-redirect to /pl/, /pl/ is pl/index.html (index.html until that file exists), and every other
-/pl/<path> is /<path>. POST /api/log answers 204 and prints its size, so diagnostics can be
-watched without a collector.
+The page files that ship (ui-files.cmake, worker.js, pl/index.html) come from examples/web, so
+edits show on reload; anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/,
+model-licenses/, models/) comes from the engine folder. Nothing outside those two folders is
+served. /pl/ is routed like the deployment's nginx rule: /pl and /pl/index.html redirect to /pl/,
+/pl/ is pl/index.html (index.html until that file exists), and every other /pl/<path> is
+/<path>. POST /api/log answers 204 and prints its size, so diagnostics can be watched without a
+collector.
 
 At start it checks that the engine was built from the same sd_web.cpp and worker.js as this
 folder, and prints the engine's date and hash, so a newer or older engine build is not taken
@@ -16,7 +17,7 @@ for a page bug.
 import argparse
 import hashlib
 import http.server
-import posixpath
+import re
 import sys
 import time
 import urllib.parse
@@ -26,6 +27,23 @@ PAGE = Path(__file__).resolve().parent.parent
 TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json",
          ".css": "text/css", ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8",
          ".md": "text/plain; charset=utf-8", ".pdf": "application/pdf", ".png": "image/png", ".svg": "image/svg+xml"}
+# A path segment that can only name an entry inside the folder it is joined to: no separators,
+# drives, parent or hidden entries, wildcards or Windows device names.
+UNSAFE_SEGMENT = re.compile(r'^\.|[\\/:*?"<>|\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$', re.IGNORECASE)
+
+
+def page_files() -> set:
+    cmake = (PAGE / "ui-files.cmake").read_text(encoding="utf-8")
+    listed = re.search(r"set\(SD_WEB_UI_FILES([^)]*)\)", cmake).group(1).split()
+    return {*listed, "worker.js", "pl/index.html"}
+
+
+def safe_relative(path: str):
+    """The URL path as a relative path that stays inside any folder it is joined to, or None."""
+    parts = [part for part in path.split("/") if part]
+    if not parts or any(UNSAFE_SEGMENT.search(part) for part in parts):
+        return None
+    return "/".join(parts)
 
 
 def engine_report(engine: Path) -> None:
@@ -52,12 +70,16 @@ def engine_report(engine: Path) -> None:
 
 
 def main() -> None:
+    # Visible at once when the output is a pipe or a log file, not a terminal.
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--engine", required=True, type=Path, help="a web build's bin folder (sd-web.js, sd-web.wasm)")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     engine = args.engine.resolve()
     engine_report(engine)
+    # Requests must name this server, so a page on another site can't reach it by DNS rebinding.
+    hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def redirect(self, location):
@@ -74,19 +96,20 @@ def main() -> None:
                 return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
             if path.startswith("/pl/"):
                 path = path[3:]
-            return (path.lstrip("/") or "index.html"), None
+            return ("index.html" if path == "/" else safe_relative(path)), None
 
         def resolve(self, relative):
-            # Checked before joining, not after resolving: the engine's models/ may be a junction.
-            relative = posixpath.normpath(relative)
-            if relative.startswith("..") or posixpath.isabs(relative) or ":" in relative:
+            if relative is None:
                 return None
-            for base in (PAGE, engine):
-                if (base / relative).is_file():
-                    return base / relative
-            return None
+            if relative in page_files():
+                return PAGE / relative if (PAGE / relative).is_file() else None
+            # The engine folder's own entries may be junctions (models/), so it isn't resolved first.
+            return engine / relative if (engine / relative).is_file() else None
 
         def send_head(self):
+            if self.headers.get("Host") not in hosts:
+                self.send_error(403)
+                return None
             relative, location = self.route()
             if location:
                 self.redirect(location)
@@ -106,8 +129,11 @@ def main() -> None:
             return open(file, "rb")
 
         def do_POST(self):
-            relative, _ = self.route()
             size = int(self.headers.get("Content-Length") or 0)
+            if self.headers.get("Host") not in hosts or size > 1 << 20:
+                self.send_error(403)
+                return
+            relative, _ = self.route()
             self.rfile.read(size)
             if relative == "api/log":
                 print(f"api/log: {size} bytes")

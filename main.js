@@ -435,7 +435,7 @@ async function checkSupport() {
             adapterName = [vendor || "unknown", architecture].filter(Boolean).join(" / ");
             $("gpuChip").textContent = description || adapterName;
             $("gpuChip").title = adapterName;
-            $("gpuChip").className = "chip ok";
+            $("gpuChip").classList.add("ok");
             $("gpuChip").hidden = false;
             // Phones report small binding limits (128 MiB on Adreno); desktops report 1-4 GiB.
             if (adapter.limits.maxStorageBufferBindingSize < 2 ** 30 || navigator.userAgentData?.mobile) {
@@ -485,22 +485,27 @@ function renderSupport() {
     $("setupGpu").hidden = !adapterName && !problems;
     $("setupGpu").textContent = problems ? t("setup.problem") : t("setup.ok", { gpu: $("gpuChip").textContent });
     $("setupGpu").className = problems ? "chip warn" : "chip ok";
-    if (problems) {
+    if (problems && !$("setupPanel").open) {
+        setupOpenedByPage = true;
         $("setupPanel").open = true;
     }
 }
 
-// The setup panel starts open on desktops, where the dual-GPU steps matter, and remembers
-// whether the visitor closed it.
-const SETUP_KEY = "sd-web.setupClosed";
-let setupClosed = null;
+// The setup panel is a slim bar showing the GPU in use. It opens by itself only when the browser
+// or GPU needs attention, and otherwise stays as the visitor last left it. The older
+// sd-web.setupClosed key was also written when the page opened the panel, so it isn't read.
+const SETUP_KEY = "sd-web.setupOpen";
+let setupOpenedByPage = false;
 try {
-    setupClosed = localStorage.getItem(SETUP_KEY);
+    $("setupPanel").open = localStorage.getItem(SETUP_KEY) === "1";
 } catch {}
-$("setupPanel").open = setupClosed === null ? !matchMedia("(max-width: 900px)").matches : setupClosed !== "1";
 $("setupPanel").addEventListener("toggle", () => {
+    if (setupOpenedByPage) {
+        setupOpenedByPage = false;
+        return;
+    }
     try {
-        localStorage.setItem(SETUP_KEY, $("setupPanel").open ? "0" : "1");
+        localStorage.setItem(SETUP_KEY, $("setupPanel").open ? "1" : "0");
     } catch {}
 });
 
@@ -1714,6 +1719,11 @@ async function renderLicenses() {
 }
 
 addEventListener("hashchange", () => showView(location.hash.slice(1)));
+// A hash link would switch views, so the skip link moves the focus itself.
+$("skipLink").onclick = (e) => {
+    e.preventDefault();
+    $("main").focus();
+};
 for (const link of document.querySelectorAll("a[href^='#']")) {
     const target = link.getAttribute("href").slice(1);
     if (VIEWS.includes(target)) {
@@ -1750,7 +1760,6 @@ for (const button of document.querySelectorAll("[data-theme-choice]")) {
     };
 }
 
-// The margin notes can be put away into a tab at the side; the choice is kept on this device.
 const NOTES_KEY = "sd-web.notes";
 
 function showNotes(shown) {
