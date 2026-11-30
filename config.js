@@ -14,4 +14,6 @@ export const SITE = {
     // proxy, since public TSAs send no CORS headers. Empty, or unreachable within 5 s, signs
     // without a time-stamp.
     tsaUrl: "",
+    // Where the desktop-app line under a new image links: the landing page once it exists.
+    landingUrl: "#apps",
 };

@@ -1,15 +1,18 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, formatNumber, getLang, pick, setLang, setVariant, t } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, pick, setLang, setVariant, t, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
-import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
+import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, toStored } from "./queue.js";
+import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
 import { imageAllowed, promptAllowed } from "./safety.js";
 import { initComposer, renderComposer, showNegative } from "./composer.js";
-import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
+import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, BENCH_SOURCE, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
+import { backendFor, benchRow, speedUp } from "./funnel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,7 +64,29 @@ const DEFAULT_PRESET = HOST ? (PRESETS[hostInfo.last] ? hostInfo.last : Object.k
 const presetName = (key) => pick(PRESETS[key]?.name) ?? key;
 
 function presetSeconds(key) {
-    return BENCH_ROWS.find((row) => row.preset === (key === "sd-turbo-mobile" ? "sd-turbo" : key));
+    return benchRow(BENCH_ROWS, key);
+}
+
+// ---------- the desktop app's speed-up, under each new image (web only) ----------
+
+let funnelShown = 0;
+let funnel = null;
+
+function showFunnel(preset) {
+    const figures = HOST ? null : speedUp(BENCH_ROWS, preset);
+    funnel = figures && { figures, backend: backendFor(figures, funnelShown++) };
+    renderFunnel();
+}
+
+function renderFunnel() {
+    $("funnel").hidden = !funnel;
+    if (!funnel) return;
+    const { figures, backend } = funnel;
+    $("funnelText").textContent = t(backend === "cuda" ? "funnel.cuda" : "funnel.vulkan",
+                                    { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+    $("funnelLink").href = SITE.landingUrl || "#apps";
+    const date = new Date(`${BENCH_SOURCE.date}T12:00:00`).toLocaleDateString(getLang(), { year: "numeric", month: "long", day: "numeric" });
+    $("funnelNote").textContent = t("funnel.note", { date, gpu: BENCH_SOURCE.gpu ?? "" });
 }
 
 function renderPresetOptions() {
@@ -319,6 +344,17 @@ const STAGE_STATUS = { loading: "status.loadingModel", preparing: "status.prepar
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
+// Choosing a model only prepares it; its weights load with the first image (decision "No preload").
+let weightsReady = false;
+// The queue (queue.js): the waiting jobs and the running one, in order.
+let jobs = [];
+let currentJob = null;
+let queuePaused = false;
+let queueRestored = false;
+let benchRunning = false;
+let nextGroup = 1;
+let lastJobId = 0;
+const nextJobId = () => (lastJobId = Math.max(lastJobId + 1, Date.now() * 1000));
 
 worker.onmessage = ({ data: msg }) => {
     switch (msg.type) {
@@ -345,6 +381,7 @@ worker.onmessage = ({ data: msg }) => {
             }
             if (phase === "generate") {
                 if (msg.stage === "sampling" && msg.total > 0) {
+                    markWeightsReady();
                     if (msg.completed === 0) samplingStarted = performance.now();
                     const seconds = msg.completed > 0 ? (performance.now() - samplingStarted) / 1000 / msg.completed : 0;
                     const rate = seconds > 0 && seconds < 1000 ? seconds.toFixed(seconds < 10 ? 2 : 1) : "";
@@ -359,6 +396,7 @@ worker.onmessage = ({ data: msg }) => {
             $("progress").max = msg.steps;
             $("progress").value = msg.step;
             if (phase === "generate") {
+                markWeightsReady();
                 const done = msg.step >= msg.steps;
                 const rate = msg.time > 0 && msg.time < 1000 ? msg.time.toFixed(msg.time < 10 ? 2 : 1) : "";
                 setStatus(done ? "status.decoding" : rate ? "status.stepRate" : "status.step",
@@ -421,7 +459,8 @@ function renderStatus() {
 function setRunning(value) {
     running = value;
     $("load").disabled = value || deviceLost;
-    $("generate").disabled = value || deviceLost;
+    $("generate").disabled = benchRunning || deviceLost;
+    $("modelsBusy").hidden = !value;
     $("cancel").disabled = !value;
     $("runBench").disabled = value || deviceLost;
     // A stage without a count leaves the bar moving; idle, it stands still.
@@ -631,15 +670,23 @@ function loadKeyOf(sources, options) {
 }
 
 function renderModelState() {
-    $("modelState").textContent = modelLoaded ? t("model.loaded", { name: loadedName }) : t("model.notLoaded");
+    $("modelState").textContent = !modelLoaded ? t("model.notLoaded")
+        : t(weightsReady ? "model.loaded" : "model.ready", { name: loadedName });
     renderComposer();
+}
+
+function markWeightsReady() {
+    if (weightsReady || !modelLoaded) return;
+    weightsReady = true;
+    renderModelState();
+    if (currentView === "models") renderModelCards();
 }
 
 // The model chip names the model Generate will use; its dot is on when that model is loaded.
 initComposer({
     modelInfo() {
-        const loaded = modelLoaded && loadKeyOf(currentSources(), currentLoadOptions()) === loadedKey;
-        return { name: loaded ? loadedName : presetName($("preset").value), loaded };
+        const current = modelLoaded && loadKeyOf(currentSources(), currentLoadOptions()) === loadedKey;
+        return { name: current ? loadedName : presetName($("preset").value), loaded: current && weightsReady, ready: current };
     },
 });
 
@@ -698,13 +745,13 @@ $("termsAgree").onchange = () => {
 };
 
 // Loads the model described by the form unless it is already loaded. Callers own setRunning.
-async function ensureLoaded() {
+async function ensureLoaded(job = formSnapshot()) {
     if (!(await ensureTermsAccepted())) {
         setStatus("status.termsNeeded");
         return false;
     }
-    const sources = currentSources();
-    const options = currentLoadOptions();
+    const sources = job.sources;
+    const options = job.loadOptions;
     const key = loadKeyOf(sources, options);
     if (modelLoaded && key === loadedKey) {
         return true;
@@ -718,23 +765,29 @@ async function ensureLoaded() {
     $("progress").value = 0;
     setStatus("status.loading", { name: main.name ?? cacheName(main) });
     const sourceNames = Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, v.name ?? v]));
-    track("load_start", { preset: $("preset").value, sources: sourceNames, options });
+    track("load_start", { preset: job.params.preset, sources: sourceNames, options });
     modelLoaded = false;
+    weightsReady = false;
     try {
-        const loras = HOST ? [] : loraSources().map(({ source }) => source);
+        const loras = HOST ? [] : job.loraSources.map(({ source }) => source);
         loraFiles = new Set();
         modelFiles = new Set();
         const { ok, seconds } = await call("load", { sources, options, loras });
         if (!HOST) modelFiles = new Set(Object.values(sources).map(sourceName));
         modelLoaded = ok;
         loadedKey = ok ? key : "";
-        loadedName = $("preset").value === "custom" ? (main.name ?? cacheName(main)) : presetName($("preset").value);
-        loadedPreset = ok ? $("preset").value : "";
-        setStatus(ok ? "status.loaded" : "status.loadFailed", { s: seconds.toFixed(1) });
+        loadedName = job.params.presetName;
+        loadedPreset = ok ? job.params.preset : "";
+        setStatus(ok ? "status.ready" : "status.loadFailed", { s: seconds.toFixed(1) });
         (ok ? track : trackFailure)("load_end", { ok, seconds, phases: takePhases() });
     } catch (e) {
-        setStatus("status.loadFailedMsg", { msg: e.message });
-        trackFailure("load_end", { ok: false, error: redactError(e.message) });
+        if (cancelRequested) {
+            setStatus("status.cancelled");
+            track("load_end", { ok: false, cancelled: true });
+        } else {
+            setStatus("status.loadFailedMsg", { msg: e.message });
+            trackFailure("load_end", { ok: false, error: redactError(e.message) });
+        }
     } finally {
         phase = "";
         if (deviceLost) {
@@ -754,6 +807,8 @@ $("load").onclick = async () => {
         await ensureLoaded();
     } finally {
         setRunning(false);
+        // Jobs added while it loaded start now.
+        pumpQueue();
     }
 };
 
@@ -780,8 +835,23 @@ function generationParams() {
     };
 }
 
-// Runs one generation and returns { image, seconds, options } or null.
-async function runGeneration(params, { telemetry = true } = {}) {
+// Everything a generation needs, read from the form when Generate is pressed.
+function formSnapshot() {
+    const params = generationParams();
+    const sources = currentSources();
+    const main = sources.model ?? sources.diffusionModel;
+    return {
+        params: { ...params, presetName: params.preset === "custom" && main ? sourceName(main) : presetName(params.preset) },
+        sources,
+        loadOptions: currentLoadOptions(),
+        loraSources: loraSources(),
+        input: params.inputMode ? inputBlob : null,
+    };
+}
+
+// Runs one generation and returns { image, seconds, options } or null. A job brings its own LoRAs
+// and input image; without one they come from the form (the benchmark).
+async function runGeneration(params, { telemetry = true, job = null } = {}) {
     const preset = PRESETS[params.preset] ?? PRESETS.custom;
     if (preset.contentFilter && !promptAllowed(params.prompt)) {
         setStatus("status.blockedPrompt");
@@ -800,13 +870,21 @@ async function runGeneration(params, { telemetry = true } = {}) {
         vaeTileSize: params.vaeTileSize,
         strength: params.strength,
         extraSampleArgs: preset.extraSampleArgs ?? "",
-        loras: loraSources(),
+        loras: job ? job.loraSources : loraSources(),
     };
-    const input = params.inputMode ? inputBlob : null;
-    if (params.inputMode === "init") {
-        options.initImage = imagePixels(inputImage, options.width, options.height, true);
-    } else if (params.inputMode === "ref") {
-        options.refImages = [imagePixels(inputImage, options.width, options.height, false)];
+    const input = params.inputMode ? (job ? job.input : inputBlob) : null;
+    if (input) {
+        // Each job decodes its own picture, so the one in the form can change meanwhile.
+        const bitmap = await createImageBitmap(input);
+        try {
+            if (params.inputMode === "init") {
+                options.initImage = imagePixels(bitmap, options.width, options.height, true);
+            } else if (params.inputMode === "ref") {
+                options.refImages = [imagePixels(bitmap, options.width, options.height, false)];
+            }
+        } finally {
+            bitmap.close();
+        }
     }
     phase = "generate";
     $("progress").value = 0;
@@ -847,6 +925,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
             (flat ? trackFailure : track)("generate_end", { ok: true, flat, seconds, phases: takePhases(), width: image.width,
                                                            height: image.height, brightness, preview: previewStats });
         }
+        markWeightsReady();
         return { image, seconds, input };
     } catch (e) {
         // Engines built before the LTO exception fix end a cancelled generation by throwing.
@@ -948,63 +1027,222 @@ async function saveToGallery(params, image, input) {
     return true;
 }
 
+// ---------- queue ----------
+
+// The folder permission needs the click's user gesture, so it is asked when jobs are added or continued.
+async function askFolderPermission() {
+    if (!folderHandle) return;
+    let granted = false;
+    try {
+        granted = await gallery.ensureFolderPermission(folderHandle);
+    } catch {}
+    if (!granted) {
+        toast(t("toast.folderDenied"));
+    }
+}
+
+// Generate adds "× N" jobs with every setting as it is now, while one may be running.
 $("generate").onclick = async () => {
-    if (running) return;
+    if (benchRunning || deviceLost) return;
     if (PRESETS[$("preset").value]?.contentFilter && !promptAllowed($("prompt").value)) {
-        setStatus("status.blockedPrompt"); // before loading a multi-GB model for nothing
+        setStatus("status.blockedPrompt"); // before queueing a multi-GB model for nothing
         return;
     }
-    if (folderHandle) {
-        // Must run while the click still counts as a user gesture.
-        let granted = false;
-        try {
-            granted = await gallery.ensureFolderPermission(folderHandle);
-        } catch {}
-        if (!granted) {
-            toast(t("toast.folderDenied"));
-        }
+    if (!(await ensureTermsAccepted())) {
+        setStatus("status.termsNeeded");
+        return;
     }
-    const count = Math.min(16, Math.max(1, Number($("count").value) || 1));
-    cancelRequested = false;
-    setRunning(true);
-    try {
-        if (!(await ensureLoaded())) {
-            return;
-        }
-        if (matchMedia("(max-width: 900px)").matches) {
-            $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-        const firstSeed = Number($("seed").value);
-        for (let i = 0; i < count && !cancelRequested && !deviceLost; i++) {
-            if ($("randomSeed").checked) {
-                $("seed").value = randomSeed();
-            } else if (i > 0) {
-                $("seed").value = firstSeed + i;
-            }
-            renderComposer();
-            batch = { i: i + 1, n: count };
-            const params = generationParams();
-            const result = await runGeneration(params);
-            if (!result) {
-                break;
-            }
-            const saved = await saveToGallery({ ...params, width: result.image.width, height: result.image.height,
-                                                seconds: +result.seconds.toFixed(2) }, result.image, result.input);
-            if (!saved) {
-                break;
-            }
-            setStatus("status.done", { s: result.seconds.toFixed(1) });
-        }
-        if (count > 1 && !$("randomSeed").checked) {
-            $("seed").value = firstSeed;
-            renderComposer();
-        }
-    } finally {
-        batch = null;
-        renderStatus();
-        setRunning(false);
+    await askFolderPermission();
+    const snapshot = formSnapshot();
+    if (!(snapshot.sources.model ?? snapshot.sources.diffusionModel)) {
+        setStatus("status.pickFirst");
+        return;
     }
+    const seeds = groupSeeds($("count").value, { seed: Number($("seed").value), newSeedEach: $("randomSeed").checked, draw: randomSeed });
+    if ($("randomSeed").checked) {
+        $("seed").value = seeds[0];
+        renderComposer();
+    }
+    const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId });
+    jobs.push(...added);
+    queueStore.saveJobs(added.map(toStored)).catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
+    renderQueue();
+    if (matchMedia("(max-width: 900px)").matches) {
+        $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    pumpQueue();
 };
+
+// Runs the next job, then the one after. A failed or cancelled model load, a failed generation
+// and a lost device pause the queue (the next jobs would most likely fail the same way); a
+// cancelled or blocked image ends only its own job.
+async function pumpQueue() {
+    if (currentJob || running || queuePaused || benchRunning || deviceLost) return;
+    const job = nextWaiting(jobs);
+    if (!job) return;
+    currentJob = job;
+    cancelRequested = false;
+    batch = job.count > 1 ? { i: job.index, n: job.count } : null;
+    setRunning(true);
+    renderQueue();
+    let stop = false;
+    try {
+        if (!(await ensureLoaded(job))) {
+            stop = true;
+        } else if (cancelRequested) {
+            setStatus("status.cancelled");
+        } else {
+            const result = await runGeneration(job.params, { job });
+            if (result) {
+                const saved = await saveToGallery({ ...job.params, width: result.image.width, height: result.image.height,
+                                                    seconds: +result.seconds.toFixed(2) }, result.image, result.input);
+                if (saved) {
+                    setStatus("status.done", { s: result.seconds.toFixed(1) });
+                    showFunnel(job.params.preset);
+                } else {
+                    stop = true;
+                }
+            } else {
+                stop = !cancelRequested && !["status.blockedPrompt", "status.blockedImage"].includes(status.key);
+            }
+        }
+    } catch (e) {
+        stop = true;
+        setStatus("status.genFailedMsg", { msg: e.message });
+    } finally {
+        jobs = jobs.filter((other) => other !== job);
+        queueStore.deleteJob(job.id).catch(() => {});
+        currentJob = null;
+        batch = null;
+        if ((stop || deviceLost) && jobs.length) {
+            queuePaused = true;
+            queueRestored = false;
+        }
+        setRunning(false);
+        renderStatus();
+        renderQueue();
+        pumpQueue();
+    }
+}
+
+// The running job is cancelled, never removed under the engine.
+function removeJobs(list) {
+    const removed = list.filter((job) => job !== currentJob);
+    jobs = jobs.filter((job) => !removed.includes(job));
+    for (const job of removed) queueStore.deleteJob(job.id).catch(() => {});
+    if (!jobs.length) queuePaused = false;
+    renderQueue();
+}
+
+function queueButton(text, label, onclick, className = "ghost") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = text;
+    button.setAttribute("aria-label", label);
+    button.onclick = onclick;
+    return button;
+}
+
+function renderGroup({ jobs: members }) {
+    const first = members[0];
+    const item = document.createElement("li");
+    item.className = "queue-group";
+    const head = document.createElement("div");
+    head.className = "queue-head";
+    const summary = document.createElement("span");
+    summary.className = "queue-summary";
+    const prompt = first.params.prompt.trim();
+    summary.textContent = [prompt.length > 60 ? `${prompt.slice(0, 59)}…` : prompt || "—", first.params.presetName,
+                           `${first.params.width} × ${first.params.height}`].join(" · ");
+    summary.title = prompt;
+    head.append(summary);
+    const waiting = members.filter((job) => job !== currentJob);
+    if (waiting.length > 1) {
+        head.append(queueButton(t("queue.removeAll"), `${t("queue.removeAll")}: ${summary.textContent}`, () => removeJobs(waiting)));
+    }
+    const list = document.createElement("ul");
+    list.className = "queue-jobs";
+    // One small chip per image, so a group of 16 stays a few lines; the buttons name the image in full.
+    list.append(...members.map((job) => {
+        const row = document.createElement("li");
+        const runningNow = job === currentJob;
+        row.className = runningNow ? "running" : "";
+        const label = document.createElement("span");
+        label.textContent = [t("chip.seed", { n: job.params.seed }), runningNow ? t("queue.running") : ""].filter(Boolean).join(" · ");
+        const full = [job.count > 1 ? t("status.batch", { i: job.index, n: job.count }) : "", t("chip.seed", { n: job.params.seed }),
+                      t(runningNow ? "queue.running" : "queue.waiting")].filter(Boolean).join(" · ");
+        row.title = full;
+        row.append(label, runningNow
+            ? queueButton(t("gen.cancel"), `${t("gen.cancel")}: ${full}`, () => $("cancel").click(), "ghost")
+            : queueButton("×", `${t("queue.remove")}: ${full}`, () => removeJobs([job]), "ghost remove"));
+        return row;
+    }));
+    item.append(head, list);
+    return item;
+}
+
+function renderQueue() {
+    const label = $("generate").querySelector("[data-i18n]");
+    label.dataset.i18n = currentJob || jobs.length ? "gen.addToQueue" : "gen.generate";
+    label.textContent = t(label.dataset.i18n);
+    $("queue").hidden = !jobs.length;
+    $("queuePaused").hidden = !queuePaused;
+    if (queuePaused) {
+        $("queuePausedText").textContent = tp(queueRestored ? "queue.restored" : "queue.stopped", jobs.length);
+    }
+    $("queueList").replaceChildren(...groupsOf(jobs).map(renderGroup));
+    if (currentView === "models") renderModelCards();
+}
+
+$("queueContinue").onclick = async () => {
+    await askFolderPermission();
+    queuePaused = false;
+    renderQueue();
+    pumpQueue();
+};
+$("queueClear").onclick = () => removeJobs([...jobs]);
+
+// Jobs saved before the page closed come back paused, with Continue and Clear (decision B6). A
+// picked file is found again in the page's model storage; a job whose file is gone is dropped.
+async function restoreQueue() {
+    let records = [];
+    try {
+        records = await queueStore.loadJobs();
+    } catch (e) {
+        appendLog(3, `could not read the saved queue: ${e.message}`);
+        return;
+    }
+    if (!records.length) return;
+    const names = new Set(records.flatMap((record) => [...Object.values(record.sources), ...record.loraSources.map(({ source }) => source)])
+        .filter((source) => typeof source !== "string").map((source) => source.file));
+    const files = new Map();
+    for (const name of names) {
+        try {
+            files.set(name, await (await (await modelDir()).getFileHandle(name)).getFile());
+        } catch {}
+    }
+    let dropped = 0;
+    const restored = [];
+    for (const record of records) {
+        const { job } = fromStored(record, (name) => files.get(name) ?? null);
+        if (job) {
+            restored.push(job);
+        } else {
+            dropped++;
+            queueStore.deleteJob(record.id).catch(() => {});
+        }
+    }
+    lastJobId = Math.max(lastJobId, ...records.map((record) => record.id));
+    nextGroup = Math.max(nextGroup, ...restored.map((job) => job.group + 1));
+    if (restored.length) {
+        jobs = [...restored, ...jobs];
+        queuePaused = true;
+        queueRestored = true;
+    }
+    if (dropped) toast(tp("queue.filesGone", dropped));
+    renderQueue();
+}
 
 $("cancel").onclick = () => {
     if (running) {
@@ -1424,7 +1662,7 @@ function renderBench() {
 }
 
 $("runBench").onclick = async () => {
-    if (running) {
+    if (running || jobs.length) {
         toast(t("status.busy"));
         return;
     }
@@ -1441,6 +1679,7 @@ $("runBench").onclick = async () => {
         renderStatus();
     };
     cancelRequested = false;
+    benchRunning = true;
     setRunning(true);
     try {
         benchStatus("bench.loading");
@@ -1476,7 +1715,9 @@ $("runBench").onclick = async () => {
         benchLabel = null;
         $("prompt").value = saved.prompt;
         $("negativePrompt").value = saved.negativePrompt;
+        benchRunning = false;
         setRunning(false);
+        pumpQueue();
     }
 };
 
@@ -1578,7 +1819,7 @@ async function renderStorage() {
         button.type = "button";
         button.className = "ghost danger";
         button.textContent = t("common.delete");
-        button.dataset.blocked = modelFiles.has(name) || loraFiles.has(name) ? "1" : "";
+        button.dataset.blocked = modelFiles.has(name) || loraFiles.has(name) || neededFiles(jobs, sourceName).has(name) ? "1" : "";
         button.disabled = running || button.dataset.blocked === "1";
         button.onclick = async () => {
             if (!(await confirmDialog(t("confirm.deleteModel", { name, size: formatSize(size) }), t("common.delete")))) return;
@@ -1642,7 +1883,7 @@ function renderPresetList() {
         button.querySelector(".preset-facts").textContent = [
             preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "",
             speedText(key),
-            state === "loaded" ? t("models.loaded") : state === "downloaded" ? t("model.cached") : "",
+            state === "loaded" ? t(weightsReady ? "models.loaded" : "models.ready") : state === "downloaded" ? t("model.cached") : "",
         ].filter(Boolean).join(" · ");
     }
 }
@@ -1691,8 +1932,9 @@ function presetStorage(key) {
     }
     const free = files.filter((name) => !sharedWith[name]);
     const open = free.filter((name) => modelFiles.has(name) || loraFiles.has(name));
+    const queued = HOST ? [] : free.filter((name) => neededFiles(jobs, sourceName).has(name));
     const missing = presetFiles(PRESETS[key]).filter((name) => !cachedNames.has(name));
-    return { files, sharedWith, free, open, missing, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
+    return { files, sharedWith, free, open, queued, missing, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
              freeBytes: free.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0) };
 }
 
@@ -1715,7 +1957,8 @@ function renderModelCards() {
         title.textContent = presetName(key);
         const badge = document.createElement("span");
         badge.className = state === "absent" ? "badge" : "badge ok";
-        badge.textContent = t(state === "loaded" ? "models.loaded" : state === "downloaded" ? "models.downloaded" : "models.absent");
+        badge.textContent = t(state === "loaded" ? (weightsReady ? "models.loaded" : "models.ready")
+            : state === "downloaded" ? "models.downloaded" : "models.absent");
         head.append(title, badge);
         const note = document.createElement("p");
         note.className = "help";
@@ -1796,6 +2039,9 @@ function renderModelCards() {
             if (state === "loaded" || storage.open.length) {
                 remove.dataset.blocked = "1";
                 reason.textContent = t("models.inUse");
+            } else if (storage.queued.length) {
+                remove.dataset.blocked = "1";
+                reason.textContent = t("models.queued");
             } else if (!storage.free.length) {
                 remove.dataset.blocked = "1";
                 reason.textContent = t("models.allShared");
@@ -2127,6 +2373,8 @@ function translateAll() {
         row.querySelector(".remove").textContent = t("lora.remove");
     }
     renderStatus();
+    renderQueue();
+    renderFunnel();
     renderViewTitle();
     renderSupport();
     renderPromos();
@@ -2185,6 +2433,7 @@ if (HOST) {
 }
 setRunning(false);
 refreshCached();
+restoreQueue();
 gallery.persistStorage().then((value) => { persisted = value; });
 gallery.savedFolder().then((handle) => {
     folderHandle = HOST ? null : handle;

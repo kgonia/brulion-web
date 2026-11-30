@@ -105,10 +105,19 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
   window (`composer.js`): an image slot and the prompt, then chips that show the model, size,
   steps, CFG, seed, LoRA, negative prompt and advanced settings and open them in popovers above
   the chip (a panel above the composer on phones). The negative prompt opens inside the composer.
-  `Ctrl+Enter` generates from anywhere in it. Presets download and load on the first Generate;
-  "× N" makes a batch, and "New seed each time" picks a random seed per image. The handwritten
-  notes beside the image can be put away into a tab at the window's edge; the choice is kept on
-  the device.
+  `Ctrl+Enter` generates from anywhere in it. The handwritten notes beside the image can be put
+  away into a tab at the window's edge; the choice is kept on the device.
+- **Queue** (`queue.js`, `queue-store.js`): Generate adds jobs, also while one runs ("Add to
+  queue"). Each job holds every setting as it was at the click, so the form can change meanwhile;
+  "× N" adds N jobs as a group, with seed, seed + 1, … or, with "New seed each time", a new seed
+  each. Every job can be removed, the running one cancelled. Cancel during a model download stops
+  the download and removes the partial file. A failed load or generation pauses the queue. Jobs
+  are saved in IndexedDB when added; after a closed tab or a crash they come back paused, with
+  Continue and Clear. Load model downloads and checks a model ("Ready, loads with the first
+  image"); its weights load with the first image, and the model chip's dot turns green then.
+- **Desktop line** (`funnel.js`, web only): under each new image, how much faster the desktop app
+  makes it, from the benchmark table (web time ÷ desktop time, rounded down), CUDA and Vulkan in
+  turn, linking to `SITE.landingUrl`.
 - **Gallery**: every image is stored in IndexedDB on this device with its settings, and the page
   asks for persistent storage. Each PNG carries the settings in text chunks (`parameters` in the
   A1111 format, `sd-web` as JSON), so a downloaded image dropped back on the page restores them.
