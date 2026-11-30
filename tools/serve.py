@@ -5,7 +5,7 @@
 The page files that ship (ui-files.cmake, worker.js, pl/index.html) come from examples/web, so
 edits show on reload; anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/,
 model-licenses/, models/) comes from the engine folder. Nothing outside those two folders is
-served. /pl/ is routed like the deployment's nginx rule (stage 5's nginx-pl-rule.conf): /pl and
+served. /pl/ is routed like the deployment's nginx rule: /pl and
 /pl/index.html redirect to /pl/, /pl/ is pl/index.html (index.html until that file exists),
 /pl/pl/<anything> is 404, and every other /pl/<path> is matched again as /<path>. /privacy and
 /pl/privacy are privacy.html and pl/privacy.html, as in the deployment. POST /api/log answers 204

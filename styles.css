@@ -413,7 +413,7 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
 .toast { position: fixed; bottom: calc(var(--composer-h, 0px) + 12px); left: 50%; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--bg);
          padding: 10px 16px; border-radius: var(--radius-field); font-size: .9rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px); }
 
-/* ---------- composer (UX-1, UX-2, UX-3, UX-13) ---------- */
+/* ---------- composer ---------- */
 /* The page ends above the composer, so the footer is never left under it. */
 .shell { padding-bottom: var(--composer-h, 0px); }
 .composer-dock { position: fixed; left: var(--rail-w); right: 0; bottom: 0; z-index: 8; pointer-events: none; padding-top: 22px;

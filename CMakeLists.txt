@@ -87,7 +87,7 @@ foreach(entry ${SD_WEB_DOWNLOADS})
     file(DOWNLOAD ${url} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${path} EXPECTED_HASH SHA256=${hash})
     list(APPEND SD_WEB_DEPLOY_FILES ${path})
 endforeach()
-# The deployment copies exactly these files (sd-web-deploy's update.ps1 reads the list), so a new
+# The deployment copies exactly these files (its update script reads the list), so a new
 # page file reaches the site without editing the deploy script.
 list(JOIN SD_WEB_DEPLOY_FILES "\n" SD_WEB_DEPLOY_TEXT)
 file(WRITE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/web-files.txt "${SD_WEB_DEPLOY_TEXT}\n")

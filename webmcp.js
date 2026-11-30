@@ -1,6 +1,6 @@
-// The page's tools for AI agents through WebMCP (FR-A1, FR-A3): list and choose a model, change the
-// settings, generate, read the gallery. No tool deletes or overwrites anything (NFR-S3), and the
-// tools reach nothing outside the page (NFR-S2). `page` is the page's side (main.js), passed in so
+// The page's tools for AI agents through WebMCP: list and choose a model, change the settings,
+// generate, read the gallery. No tool deletes or overwrites anything, and the tools reach nothing
+// outside the page. `page` is the page's side (main.js), passed in so
 // the tools can be tested without one.
 //
 // The browser checks the input against neither the schema nor its defaults, so every tool checks its

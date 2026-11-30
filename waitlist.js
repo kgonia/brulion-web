@@ -1,8 +1,7 @@
 // The waiting lists: one e-mail when an app is available (the iPhone notice, and "Notify me" on
 // the Desktop & Android page). Web only.
 //
-// The contract with the collector (sd-web-deploy, collector/waitlist.py, which must accept exactly
-// this; its README points here):
+// The contract with the site's collector, which must accept exactly this:
 //   POST SITE.waitlistUrl, application/x-www-form-urlencoded, each field once:
 //     email           the address as typed (the collector trims and lower-cases it), at most 254
 //     lang            en | pl: the page's language, for the e-mails

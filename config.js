@@ -21,14 +21,13 @@ export const SITE = {
     playUrl: "",
     // The waiting lists: the iPhone notice and "Notify me" on the Desktop & Android page. The forms
     // show only when both are set; until then the iPhone notice offers the "I want this" vote. The
-    // request and its answers are documented in waitlist.js; sd-web-deploy's collector serves this
+    // request and its answers are documented in waitlist.js; the site's collector serves this
     // same-origin path (another origin would need CORS).
     waitlistUrl: "/api/waitlist",
     // The privacy policy per language: privacy.html and pl/privacy.html, which nginx serves here.
     privacyUrl: { en: "/privacy", pl: "/pl/privacy" },
-    // The tools for AI agents (WebMCP, webmcp.js). Off: the page never offers them, even where the
-    // browser has WebMCP. Parked by the owner until the site has more visitors; stage 7 review r1
-    // findings are open (reports/web-s7.md).
+    // The tools for AI agents (webmcp.js). Off: the page never offers agent tools, even where the
+    // browser has WebMCP.
     webmcp: false,
     // The WebMCP origin-trial token for this page's origin. While it is empty the page adds no trial
     // tag; WebMCP then works only where the browser has it on (a flag), and the page is the same

@@ -1,6 +1,6 @@
-// Changes visible to users, newest first. Entries are approved by the owner before release.
+// Changes visible to users, newest first.
 export const CHANGELOG = [
-    // Proposed by the web agent with the redesign (stage W); awaiting the owner's approval.
+    // Draft: check the wording before release.
     {
         date: "2026-11-30",
         items: [

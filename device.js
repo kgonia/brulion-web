@@ -1,4 +1,4 @@
-// Whether the page runs on a phone, for the phone notice (FR-W1, FR-W5): "android", "iphone" or
+// Whether the page runs on a phone, for the phone notice: "android", "iphone" or
 // null for a computer or a tablet, which get the normal page. Client Hints' `mobile` where the
 // browser has them (Chromium), the user-agent string elsewhere, and the screen and pointer for
 // what both miss: a phone asking for the desktop site reports a desktop user agent. No imports, so

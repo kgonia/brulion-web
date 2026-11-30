@@ -134,7 +134,7 @@ and symbols `translate="no"`), a module a shipped file imports is missing from
 - **Waiting lists** (`waitlist.js`, web only): the iPhone notice and "Notify me when it's available"
   on the Desktop & Android cards post to `SITE.waitlistUrl` with an unticked consent box, the
   consent text's version, the page and a honeypot. `waitlist.js` documents the request and the
-  answers, the one contract with sd-web-deploy's collector. The privacy policy is `privacy.html` and
+  answers, the one contract with the site's collector. The privacy policy is `privacy.html` and
   `pl/privacy.html` (`SITE.privacyUrl` per language), linked from the forms and the footer.
 - **Phones** (`device.js`, web only): Client Hints' `mobile` where the browser has them, the user
   agent elsewhere, and a small touch screen for a phone asking for the desktop site; tablets get

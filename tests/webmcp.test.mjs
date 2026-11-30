@@ -27,7 +27,7 @@ async function tools(page = stubPage()) {
     return { page, names, registered, byName, run: (name, input) => byName[name].execute(input, { signal: new AbortController().signal }) };
 }
 
-test("the five tools register, with valid names, and none deletes or overwrites (NFR-S3)", async () => {
+test("the five tools register, with valid names, and none deletes or overwrites", async () => {
     const { names, registered } = await tools();
     assert.deepEqual(names, ["list_models", "choose_model", "set_settings", "generate", "read_gallery"]);
     for (const { tool } of registered) {

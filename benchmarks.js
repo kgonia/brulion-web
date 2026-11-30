@@ -11,7 +11,7 @@ import { formatNumber, t, tp } from "./i18n.js";
 //   ggml-hexagon, `androidQnn` the app's UNets compiled for QNN, `androidLitert` the same models
 //   through LiteRT.
 // null = not measured. `reference`: a non-commercial model, measured for comparison only; Brulion
-// doesn't offer it (wiki/licensing.md).
+// doesn't offer it.
 export const BENCH_ROWS = [
     {"preset": "sd-turbo", "name": "SD-Turbo", "size": 512, "steps": 1, "web": 0.58, "desktopVulkan": 0.36, "desktopCuda": 0.14, "desktopIgpu": 8.99, "androidGpu": 8.07, "androidHexagon": 1.93, "androidQnn": null, "androidLitert": null},
     {"preset": "sd15", "name": "Stable Diffusion 1.5", "size": 512, "steps": 20, "web": null, "desktopVulkan": null, "desktopCuda": null, "desktopIgpu": null, "androidGpu": null, "androidHexagon": null, "androidQnn": 7.2, "androidLitert": 9.72},

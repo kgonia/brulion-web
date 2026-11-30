@@ -1,5 +1,5 @@
-// The composer pinned to the bottom of Create (UX-1): the prompt, chips that show the current
-// settings (UX-13) and open them in popovers (UX-2), and the inline negative prompt (UX-3).
+// The composer pinned to the bottom of Create: the prompt, chips that show the current settings
+// and open them in popovers, and the inline negative prompt.
 // The fields keep their ids, so the rest of the page reads them as before.
 import { formatNumber, t } from "./i18n.js";
 

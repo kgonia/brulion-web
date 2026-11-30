@@ -43,7 +43,7 @@ test("gb is the decimal size of the entry's files", () => {
     }
 });
 
-// Measured on the desktop (Vulkan, the peak GPU memory the app adds, rounded up; reports/desktop-s3.md).
+// Measured on the desktop (Vulkan, the peak GPU memory the app adds, rounded up).
 // sd-turbo-mobile uses TAESD instead of the full VAE, so it has none until it is measured.
 const MEASURED = { "sd-turbo": 3, "sdxl-lightning": 5, "flux2-klein-4b": 6 };
 

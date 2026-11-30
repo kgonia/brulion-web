@@ -970,7 +970,7 @@ export function setVariant(value) {
 }
 
 const STORAGE_KEY = "sd-web.lang";
-// On the web the address names the language: /pl/ is Polish, any other page English (FR-L2). The
+// On the web the address names the language: /pl/ is Polish, any other page English. The
 // desktop app has no addresses, so it keeps the saved choice, or else the system's language.
 export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && typeof window.sdInfo !== "function"
     ? (/\/pl\/(index\.html)?$/.test(location.pathname) ? "pl" : "en") : null;

@@ -1,5 +1,5 @@
-// Run with node --test from examples/web. The request and answers the collector expects
-// (sd-web-deploy collector/waitlist.py), as documented in waitlist.js.
+// Run with node --test from examples/web. The request and answers the site's collector expects,
+// as documented in waitlist.js.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CONSENT_TEXTS, consentPage, waitlistBody, waitlistOutcome, WAITLIST_SOURCES } from "../waitlist.js";
