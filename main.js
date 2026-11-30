@@ -1,6 +1,6 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, formatNumber, getLang, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, STRINGS, t, tp } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
@@ -134,11 +134,9 @@ function renderPresetMeta() {
     $("presetVram").textContent = preset.vramGb ? t("models.vram", { gb: formatNumber(preset.vramGb) }) : "";
     $("presetSize").hidden = !preset.gb;
     $("presetSize").textContent = preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "";
-    const bench = presetSeconds(key);
-    $("presetSpeed").hidden = !bench?.web;
-    if (bench?.web) {
-        $("presetSpeed").textContent = `~${bench.web < 10 ? bench.web : Math.round(bench.web)} s · ${bench.size}²`;
-    }
+    const speed = speedText(key);
+    $("presetSpeed").hidden = !speed;
+    $("presetSpeed").textContent = speed;
     const urls = Object.values(preset.urls);
     $("presetCached").hidden = urls.length === 0 || !urls.every((url) => cachedNames.has(cacheName(url)));
     $("customFiles").open ||= key === "custom";
@@ -1551,7 +1549,7 @@ async function importFiles(files) {
         }
     }
     await refreshGallery();
-    toast(t("toast.imported", { n }));
+    toast(tp("toast.imported", n));
 }
 
 $("importImages").onchange = async () => {
@@ -1601,13 +1599,13 @@ async function showViewerItem() {
         ["meta.model", p.presetName],
         ["meta.size", `${viewerRecord.width}×${viewerRecord.height}`],
         ["meta.steps", p.steps],
-        ["meta.cfg", p.cfg],
+        ["meta.cfg", Number.isFinite(p.cfg) ? formatNumber(p.cfg) : p.cfg],
         ["meta.seed", p.seed],
         ["meta.sampler", p.sampleMethod],
         ["meta.scheduler", p.scheduler],
         ["meta.negative", p.negativePrompt],
-        ["meta.input", p.inputMode === "init" ? `${t("input.init")} (${p.strength})` : p.inputMode === "ref" ? t("input.ref") : ""],
-        ["meta.loras", (p.loras ?? []).map((l) => `${l.name} ×${l.multiplier}`).join(", ")],
+        ["meta.input", p.inputMode === "init" ? `${t("input.init")} (${formatNumber(p.strength)})` : p.inputMode === "ref" ? t("input.ref") : ""],
+        ["meta.loras", (p.loras ?? []).map((l) => `${l.name} ×${formatNumber(l.multiplier)}`).join(", ")],
         ["meta.time", p.seconds ? `${formatNumber(p.seconds)} s` : ""],
         ["meta.date", new Date(viewerRecord.created).toLocaleString(getLang())],
     ].filter(([, v]) => v !== undefined && v !== null && v !== "");
@@ -2480,32 +2478,46 @@ function renderLanguageLinks() {
 function renderLanguageBanner() {
     if (HOST) return;
     const page = getLang();
-    const saved = savedLang();
-    const browser = (navigator.languages ?? []).map((tag) => tag.toLowerCase().slice(0, 2)).find((tag) => Object.hasOwn(STRINGS, tag));
-    const offered = Object.hasOwn(STRINGS, saved ?? "") ? (saved !== page ? saved : null) : (browser && browser !== page ? browser : null);
     let dismissed = [];
     try {
         dismissed = JSON.parse(localStorage.getItem(BANNER_KEY) ?? "[]");
     } catch {}
-    const pair = `${page}>${offered}`;
-    $("langBanner").hidden = !offered || dismissed.includes(pair);
-    if ($("langBanner").hidden) return;
+    const offered = languageOffer(page, savedLang(), navigator.languages ?? [], dismissed);
+    $("langBanner").hidden = !offered;
+    if (!offered) return;
     $("langBanner").lang = offered;
     $("langBanner").setAttribute("aria-label", t("lang.bannerText", {}, offered));
     $("langBannerText").textContent = t("lang.bannerText", {}, offered);
     $("langBannerLink").textContent = t("lang.bannerSwitch", {}, offered);
     $("langBannerLink").href = languageHref(offered);
     $("langBannerLink").hreflang = offered;
-    $("langBannerLink").onclick = () => saveLang(offered);
+    $("langBannerLink").onclick = (e) => switchLanguage(e, offered);
     $("langBannerClose").setAttribute("aria-label", t("lang.bannerClose", {}, offered));
     $("langBannerClose").title = t("lang.bannerClose", {}, offered);
     $("langBannerClose").onclick = () => {
-        dismissed.push(pair);
+        dismissed.push(`${page}>${offered}`);
         try {
             localStorage.setItem(BANNER_KEY, JSON.stringify(dismissed));
         } catch {}
         $("langBanner").hidden = true;
     };
+}
+
+// The other language is another page: going there stops what this page is doing, so while an
+// image, a download, the benchmark or waiting jobs run the user is told first. A link opened in
+// a new tab stops nothing. The choice is kept for the banner and the desktop app.
+async function switchLanguage(e, language) {
+    const busy = running || benchRunning || jobs.some((job) => !job.held);
+    if (!busy || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        saveLang(language);
+        return;
+    }
+    e.preventDefault();
+    const href = e.currentTarget.href;
+    if (await confirmDialog(t("lang.switchBusy"), t("lang.switchAnyway"))) {
+        saveLang(language);
+        location.href = href;
+    }
 }
 
 $("langToggle").onclick = (e) => {
@@ -2515,8 +2527,7 @@ $("langToggle").onclick = (e) => {
         translateAll();
         return;
     }
-    // The link goes to the other page; the choice is kept for the banner and the desktop app.
-    saveLang(otherLang());
+    switchLanguage(e, otherLang());
 };
 
 // ---------- start ----------

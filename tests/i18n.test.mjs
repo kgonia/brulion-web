@@ -1,7 +1,7 @@
 // Run with node --test from examples/web.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DESKTOP, STRINGS, formatNumber, setVariant, t, tp } from "../i18n.js";
+import { DESKTOP, STRINGS, formatNumber, languageOffer, setVariant, t, tp } from "../i18n.js";
 
 test("Polish plurals pick one, few, many and other", () => {
     STRINGS.en["test.steps"] = { one: "{n} step", other: "{n} steps" };
@@ -61,4 +61,17 @@ test("counts take the language's plural form and number format", () => {
     assert.match(formatNumber(12345.6, {}, "pl"), /^12\s345,6$/u, "a no-break space groups the thousands");
     assert.equal(tp("confirm.clearGallery", 1, {}, "en"), "Delete the image from this browser? Export it first if you want to keep it.");
     assert.match(tp("confirm.clearGallery", 22, {}, "pl"), /^Usunąć wszystkie obrazy \(22\)/u, "a plain string still takes {n}");
+});
+
+test("the banner offers the saved language first, else the browser's, never a dismissed pair", () => {
+    assert.equal(languageOffer("en", "pl", ["en-US"]), "pl", "a saved choice wins over the browser");
+    assert.equal(languageOffer("en", "en", ["pl-PL"]), null, "the saved choice is this page's language");
+    assert.equal(languageOffer("en", null, ["pl-PL", "en"]), "pl");
+    assert.equal(languageOffer("en", null, ["de-DE", "pl"]), "pl", "the first supported one, not the first one");
+    assert.equal(languageOffer("en", null, ["en-GB", "pl"]), null);
+    assert.equal(languageOffer("en", null, ["de", "fr"]), null, "no match: English, nothing offered");
+    assert.equal(languageOffer("pl", "en", ["pl"]), "en");
+    assert.equal(languageOffer("en", "pl", [], ["en>pl"]), null, "dismissed");
+    assert.equal(languageOffer("pl", "en", [], ["en>pl"]), "en", "another pair stays offered");
+    assert.equal(languageOffer("en", "xx", ["pl"]), "pl", "an unknown saved value counts as none");
 });

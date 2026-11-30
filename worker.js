@@ -207,7 +207,7 @@ self.onmessage = async ({ data: msg }) => {
         // The page shows the message; the stack goes to the log. Emscripten's file system errors
         // are plain objects: name their code instead of "[object Object]".
         if (e?.stack) postMessage({ type: "log", level: 4, text: e.stack });
-        const text = e?.message ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
+        const text = e?.message || (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
         postMessage({ type: "result", id: msg.id, error: text });
     } finally {
         busy = false;

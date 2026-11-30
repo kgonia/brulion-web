@@ -129,6 +129,12 @@ for (const file of SCRIPTS) {
             problems.push(`${file}: t("${key}") uses a key that doesn't exist`);
         }
     }
+    // t() gives a plural text's "other" form, which in Polish is the fraction form ("4 kroku").
+    for (const [, key] of code.matchAll(/\bt\(\s*["']([^"'`]+)["']/g)) {
+        if ([STRINGS, DESKTOP].some((table) => Object.values(table).some((strings) => typeof strings[key] === "object"))) {
+            problems.push(`${file}: t("${key}") on a text with plural forms: use tp()`);
+        }
+    }
 }
 
 // ---------- text in index.html outside data-i18n ----------
