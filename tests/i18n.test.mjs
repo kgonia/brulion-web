@@ -59,4 +59,6 @@ test("counts take the language's plural form and number format", () => {
     assert.equal(tp("gallery.infoFiltered", 1, { shown: "1" }, "pl"), "1 z 1 obrazu");
     assert.equal(tp("gallery.info", 1234, { size: "1" }, "pl"), "1234 obrazy · 1 MB w tej przeglądarce");
     assert.match(formatNumber(12345.6, {}, "pl"), /^12\s345,6$/u, "a no-break space groups the thousands");
+    assert.equal(tp("confirm.clearGallery", 1, {}, "en"), "Delete the image from this browser? Export it first if you want to keep it.");
+    assert.match(tp("confirm.clearGallery", 22, {}, "pl"), /^Usunąć wszystkie obrazy \(22\)/u, "a plain string still takes {n}");
 });

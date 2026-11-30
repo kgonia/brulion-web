@@ -1,6 +1,6 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, formatNumber, getLang, pick, setLang, setVariant, t, tp } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, STRINGS, t, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
@@ -93,7 +93,7 @@ function renderPresetOptions() {
     const current = $("preset").value || DEFAULT_PRESET;
     $("preset").replaceChildren();
     for (const [key, preset] of Object.entries(PRESETS)) {
-        const label = preset.gb ? `${pick(preset.name)} — ${preset.gb} GB` : pick(preset.name);
+        const label = preset.gb ? `${pick(preset.name)} — ${formatNumber(preset.gb)} GB` : pick(preset.name);
         $("preset").append(new Option(label, key));
     }
     $("preset").value = current;
@@ -1489,7 +1489,7 @@ $("exportZip").onclick = async () => {
     const today = new Date().toISOString().slice(0, 10);
     downloadBlob(await gallery.zipBlob(files), `sd-web-gallery-${today}.zip`);
     if (skipped) {
-        toast(t("toast.exportSkipped", { n: skipped }));
+        toast(tp("toast.exportSkipped", skipped));
     }
     await refreshGallery();
 };
@@ -1516,7 +1516,7 @@ $("importImages").onchange = async () => {
 };
 
 $("clearGallery").onclick = async () => {
-    if (await confirmDialog(t("confirm.clearGallery", { count: galleryItems.length }), t("common.delete"))) {
+    if (await confirmDialog(tp("confirm.clearGallery", galleryItems.length), t("common.delete"))) {
         if (HOST) await hostTrash(galleryItems.map((item) => item.file));
         await gallery.clearImages();
         await refreshGallery();
@@ -2177,6 +2177,7 @@ function showView(name) {
         if (link.dataset.view === name) link.setAttribute("aria-current", "page");
     }
     renderViewTitle();
+    renderLanguageLinks();
     if (name === "gallery") renderGallery();
     if (name === "benchmarks") renderBench();
     if (name === "models") refreshCached();
@@ -2384,7 +2385,7 @@ for (const [button, shown] of [[$("notesHide"), false], [$("notesShow"), true]])
 
 function translateAll() {
     applyTranslations();
-    $("langToggle").textContent = getLang() === "pl" ? "EN" : "PL";
+    renderLanguageLinks();
     translateComponents();
     renderPresetOptions();
     renderPresetMeta();
@@ -2414,9 +2415,64 @@ function translateAll() {
     }
 }
 
-$("langToggle").onclick = () => {
-    setLang(getLang() === "pl" ? "en" : "pl");
-    translateAll();
+// ---------- language: a link to the other language's page, and an offer of it ----------
+
+const otherLang = () => (getLang() === "pl" ? "en" : "pl");
+// Relative, so the pages work under any path: "/" and "/pl/" are the two pages; the view follows.
+const languageHref = (language) => (language === "pl" ? (PAGE_LANG === "pl" ? "./" : "pl/") : (PAGE_LANG === "pl" ? "../" : "./")) + location.hash;
+const BANNER_KEY = "sd-web.langBanner";
+
+function renderLanguageLinks() {
+    const other = otherLang();
+    const link = $("langToggle");
+    link.textContent = other.toUpperCase();
+    link.hreflang = other;
+    if (!HOST) link.href = languageHref(other);
+    renderLanguageBanner();
+}
+
+// Offers the saved language, or else the browser's first supported one, when it isn't this page's;
+// a dismissal is remembered for that pair. Never redirects (FR-L1).
+function renderLanguageBanner() {
+    if (HOST) return;
+    const page = getLang();
+    const saved = savedLang();
+    const browser = (navigator.languages ?? []).map((tag) => tag.toLowerCase().slice(0, 2)).find((tag) => Object.hasOwn(STRINGS, tag));
+    const offered = Object.hasOwn(STRINGS, saved ?? "") ? (saved !== page ? saved : null) : (browser && browser !== page ? browser : null);
+    let dismissed = [];
+    try {
+        dismissed = JSON.parse(localStorage.getItem(BANNER_KEY) ?? "[]");
+    } catch {}
+    const pair = `${page}>${offered}`;
+    $("langBanner").hidden = !offered || dismissed.includes(pair);
+    if ($("langBanner").hidden) return;
+    $("langBanner").lang = offered;
+    $("langBanner").setAttribute("aria-label", t("lang.bannerText", {}, offered));
+    $("langBannerText").textContent = t("lang.bannerText", {}, offered);
+    $("langBannerLink").textContent = t("lang.bannerSwitch", {}, offered);
+    $("langBannerLink").href = languageHref(offered);
+    $("langBannerLink").hreflang = offered;
+    $("langBannerLink").onclick = () => saveLang(offered);
+    $("langBannerClose").setAttribute("aria-label", t("lang.bannerClose", {}, offered));
+    $("langBannerClose").title = t("lang.bannerClose", {}, offered);
+    $("langBannerClose").onclick = () => {
+        dismissed.push(pair);
+        try {
+            localStorage.setItem(BANNER_KEY, JSON.stringify(dismissed));
+        } catch {}
+        $("langBanner").hidden = true;
+    };
+}
+
+$("langToggle").onclick = (e) => {
+    if (HOST) {
+        e.preventDefault();
+        setLang(otherLang());
+        translateAll();
+        return;
+    }
+    // The link goes to the other page; the choice is kept for the banner and the desktop app.
+    saveLang(otherLang());
 };
 
 // ---------- start ----------

@@ -44,6 +44,10 @@ foreach(asset ${SD_WEB_UI_FILES} worker.js)
     list(APPEND SD_WEB_DEPLOY_FILES ${asset})
 endforeach()
 
+# The Polish page at /pl/ (tools/build-pl.mjs). Web only: the desktop app has no addresses.
+configure_file(pl/index.html ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/pl/index.html COPYONLY)
+list(APPEND SD_WEB_DEPLOY_FILES pl/index.html)
+
 # License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})
     configure_file(licenses/models/${file} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/model-licenses/${file} COPYONLY)

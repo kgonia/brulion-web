@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title translate="no">Brulion</title>
 <meta name="description" content="Generate images with Stable Diffusion, FLUX, Z-Image and more on your own GPU, in the browser. Prompts and images stay on your computer.">
+<link rel="canonical" href="https://brulion.si/">
+<link rel="alternate" hreflang="en" href="https://brulion.si/">
+<link rel="alternate" hreflang="pl" href="https://brulion.si/pl/">
+<link rel="alternate" hreflang="x-default" href="https://brulion.si/">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -39,7 +43,7 @@
     <h1 id="viewTitle" class="view-title"></h1>
     <div class="top-actions">
         <span id="gpuChip" class="chip web-only" hidden></span>
-        <button id="langToggle" class="ghost" type="button" title="Language / Język" translate="no">PL</button>
+        <a id="langToggle" class="btn ghost lang-link" href="pl/" hreflang="pl" title="Language / Język" translate="no">PL</a>
         <div class="theme-switch" role="group" data-i18n-attr="aria-label:theme.toggle" aria-label="Theme">
             <button type="button" class="ghost icon" data-theme-choice="auto" data-i18n-attr="title:theme.auto;aria-label:theme.auto" translate="no">◐</button>
             <button type="button" class="ghost icon" data-theme-choice="light" data-i18n-attr="title:theme.light;aria-label:theme.light" translate="no">☀</button>
@@ -52,6 +56,11 @@
 <p id="support" class="banner error" hidden></p>
 
 <main id="main" tabindex="-1">
+<div id="langBanner" class="lang-banner web-only" role="region" hidden>
+    <span id="langBannerText"></span>
+    <a id="langBannerLink" class="btn secondary" href="pl/"></a>
+    <button id="langBannerClose" type="button" class="ghost icon">×</button>
+</div>
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
     <details id="setupPanel" class="setup-panel card web-only">

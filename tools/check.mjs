@@ -81,6 +81,17 @@ for (const [slot, sponsor] of Object.entries(SITE.sponsors ?? {})) {
     for (const field of ["title", "text", "label"]) checkInline(`config sponsor ${slot} ${field}`, sponsor[field]);
 }
 
+// ---------- pl/index.html is index.html for /pl/ (tools/build-pl.mjs) ----------
+
+try {
+    const { expectedPl } = await import("./build-pl.mjs");
+    if (read("pl/index.html").replace(/\r\n/g, "\n") !== await expectedPl()) {
+        problems.push("pl/index.html is out of date: run node tools/build-pl.mjs");
+    }
+} catch (e) {
+    problems.push(`pl/index.html: ${e.message}`);
+}
+
 // ---------- keys used by index.html ----------
 
 const html = read("index.html");
