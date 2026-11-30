@@ -111,9 +111,10 @@ and symbols `translate="no"`), or a module a shipped file imports is missing fro
   queue"). Each job holds every setting as it was at the click, so the form can change meanwhile;
   "× N" adds N jobs as a group, with seed, seed + 1, … or, with "New seed each time", a new seed
   each. Every job can be removed, the running one cancelled. Cancel during a model download stops
-  the download and removes the partial file. A failed load or generation pauses the queue. Jobs
-  are saved in IndexedDB when added; after a closed tab or a crash they come back paused, with
-  Continue and Clear. Load model downloads and checks a model ("Ready, loads with the first
+  the download and removes the partial file. A failed load or generation holds the jobs waiting
+  then until Continue or Clear; new jobs still run. Jobs are saved in IndexedDB when added. Each
+  tab holds a Web Lock while it lives, so after a closed tab or a crash the next tab that opens
+  takes its jobs over, held, while a tab that is still running its queue keeps it. Load model downloads and checks a model ("Ready, loads with the first
   image"); its weights load with the first image, and the model chip's dot turns green then.
 - **Desktop line** (`funnel.js`, web only): under each new image, how much faster the desktop app
   makes it, from the benchmark table (web time ÷ desktop time, rounded down), CUDA and Vulkan in
