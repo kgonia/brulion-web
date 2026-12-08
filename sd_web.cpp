@@ -10,21 +10,38 @@
 
 using emscripten::val;
 
-// Number(): with -sMEMORY64 the pointer arrives as a BigInt.
+// Number(): with -sMEMORY64 the pointer arrives as a BigInt. The engine's callbacks must not
+// throw (the tensor loader reports progress from its monitor loop while its worker threads run),
+// so a page handler's exception stops here.
 EM_JS(void, sd_web_emit_log, (int level, const char* text), {
-    if (Module.onLog)
-        Module.onLog(level, UTF8ToString(Number(text)));
+    try {
+        if (Module.onLog)
+            Module.onLog(level, UTF8ToString(Number(text)));
+    } catch (e) {}
 });
 
+// Sampling steps only; pages that show every stage use onStage.
 EM_JS(void, sd_web_emit_progress, (int step, int steps, float time), {
-    if (Module.onProgress)
-        Module.onProgress(step, steps, time);
+    try {
+        if (Module.onProgress)
+            Module.onProgress(step, steps, time);
+    } catch (e) {}
+});
+
+// A stage of a generation: "loading" (tensors), "sampling" (steps), "vae_decode" and others.
+EM_JS(void, sd_web_emit_stage, (const char* stage, const char* unit, double completed, double total), {
+    try {
+        if (Module.onStage)
+            Module.onStage(UTF8ToString(Number(stage)), UTF8ToString(Number(unit)), completed, total);
+    } catch (e) {}
 });
 
 EM_JS(void, sd_web_emit_preview, (int width, int height, int channel, const uint8_t* data), {
-    const start = Number(data);
-    if (Module.onPreview)
-        Module.onPreview(width, height, channel, HEAPU8.slice(start, start + width * height * channel));
+    try {
+        const start = Number(data);
+        if (Module.onPreview)
+            Module.onPreview(width, height, channel, HEAPU8.slice(start, start + width * height * channel));
+    } catch (e) {}
 });
 
 namespace {
@@ -106,21 +123,7 @@ namespace {
         free_context();
 
         sd_set_log_callback([](sd_log_level_t level, const char* text, void*) { sd_web_emit_log(level, text); },
-                            nullptr);
-        sd_set_progress_callback([](int step, int steps, float time, void*) { sd_web_emit_progress(step, steps, time); },
-                                 nullptr);
-        // The latent projection preview is computed on the CPU, so comparing it with the
-        // decoded image tells a broken GPU decoder apart from a broken diffusion model.
-        sd_set_preview_callback(
-            [](int, int frame_count, const sd_tensor_t* const* frames, bool, void*) {
-                if (frame_count > 0 && frames[0] != nullptr && sd_tensor_data(frames[0]) != nullptr) {
-                    sd_web_emit_preview(static_cast<int>(sd_tensor_dim(frames[0], 1)),
-                                        static_cast<int>(sd_tensor_dim(frames[0], 2)),
-                                        static_cast<int>(sd_tensor_dim(frames[0], 0)),
-                                        static_cast<const uint8_t*>(sd_tensor_data(frames[0])));
-                }
-            },
-            "proj", 0, true, false, nullptr);
+                            nullptr, false);
 
         OptPtr opt(sd_ctx_opt_create());
         OptSetter set{opt.get()};
@@ -154,6 +157,39 @@ namespace {
 
         if (sd_ctx_create(opt.get(), &g_ctx) != SD_STATUS_OK) {
             g_ctx = nullptr;
+            return false;
+        }
+        // The weights load during the first generation, so the page needs the stage, not only steps.
+        // The latent projection preview is computed on the CPU, so comparing it with the
+        // decoded image tells a broken GPU decoder apart from a broken diffusion model.
+        sd_progress_options_t progress_options{};
+        progress_options.preview = {"proj", 0, true, false};
+        const sd_status_t progress_status = sd_ctx_set_progress_callback(
+            g_ctx,
+            [](const sd_generation_progress_t* progress, void*) {
+                const std::string stage = progress->stage ? progress->stage : "";
+                sd_web_emit_stage(stage.c_str(), progress->unit ? progress->unit : "",
+                                  static_cast<double>(progress->completed), static_cast<double>(progress->total));
+                const auto* sampling = stage == "sampling" ? static_cast<const sd_sampling_progress_t*>(progress->stage_data)
+                                                           : nullptr;
+                if (progress->total > 0) {
+                    sd_web_emit_progress(static_cast<int>(progress->completed), static_cast<int>(progress->total),
+                                         sampling != nullptr ? sampling->step_seconds : 0.f);
+                }
+                if (sampling == nullptr) {
+                    return;
+                }
+                const sd_tensor_t* frame = sampling->denoised.frame_count > 0 ? sampling->denoised.frames[0] : nullptr;
+                if (frame != nullptr && sd_tensor_data(frame) != nullptr) {
+                    sd_web_emit_preview(static_cast<int>(sd_tensor_dim(frame, 1)),
+                                        static_cast<int>(sd_tensor_dim(frame, 2)),
+                                        static_cast<int>(sd_tensor_dim(frame, 0)),
+                                        static_cast<const uint8_t*>(sd_tensor_data(frame)));
+                }
+            },
+            nullptr, &progress_options);
+        if (progress_status != SD_STATUS_OK) {
+            free_context();
             return false;
         }
         return true;
