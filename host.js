@@ -2,6 +2,9 @@
 // to its in-process engine. hostWorker() then stands in for worker.js: the same messages, but
 // the models are folders the host loads (and downloads from the catalog into its models folder),
 // and the host filters and marks images natively.
+import { desktopInstallables } from "./catalog-schema.js";
+import { STRINGS, t } from "./i18n.js";
+
 export const HOST = typeof window.sdInfo === "function";
 
 export const hostInfo = HOST ? await window.sdInfo() : null;
@@ -70,8 +73,9 @@ const installable = {};
 export function hostPresets(models) {
     const presets = Object.fromEntries(hostInfo.models.map((model) => [model.key, {
         name: model.name,
-        note: [model.notice, model.contentFilter ? "A content filter checks every prompt and image, as this model's license requires." : ""]
-            .filter(Boolean).join(" "),
+        // The host's notice is the model folder's own text; the filter sentence is the page's.
+        note: Object.fromEntries(Object.keys(STRINGS).map((language) => [language,
+            [model.notice, model.contentFilter ? t("model.filterNote", {}, language) : ""].filter(Boolean).join(" ")])),
         urls: { model: `desktop:${model.key}` },
         load: {},
         gen: model.defaults,
@@ -81,12 +85,14 @@ export function hostPresets(models) {
     if (!hostInfo.canDownload) {
         return presets;
     }
-    for (const model of Object.values(models)) {
-        if (!model.platforms.includes("desktop") || presets[model.folder]) continue;
-        installable[model.folder] = model;
-        presets[model.folder] = {
+    for (const [folder, key] of Object.entries(desktopInstallables(models))) {
+        if (presets[folder]) continue;
+        const model = models[key];
+        installable[folder] = model;
+        presets[folder] = {
             name: model.name,
             gb: model.gb,
+            vramGb: model.vramGb,
             note: model.note,
             urls: { model: `desktop-install:${model.folder}` },
             load: {},

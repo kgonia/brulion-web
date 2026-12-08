@@ -1,14 +1,110 @@
 // Page text in English and Polish. Elements carry data-i18n (text), data-i18n-html (trusted markup
-// from this file) or data-i18n-attr="attr:key;attr:key".
-const STRINGS = {
+// from this file) or data-i18n-attr="attr:key;attr:key". A text that depends on a count is an object
+// of CLDR plural categories ({ one, few, many, other }), read with tp().
+export const STRINGS = {
     en: {
         "nav.create": "Create",
         "nav.gallery": "Gallery",
+        "meta.description": "Generate images with Stable Diffusion, FLUX, Z-Image and more on your own GPU, in the browser. Prompts and images stay on your computer.",
+        "lang.bannerText": "This page is also in English.",
+        "lang.bannerSwitch": "Switch to English",
+        "lang.bannerClose": "Close",
+        "lang.switchBusy": "Switching the language opens the page again. The image being made now stops; it and the waiting images come back held, to continue when you choose. A download in progress starts over. Switch now?",
+        "lang.switchAnyway": "Switch language",
+        "phone.title": "Brulion on a phone",
+        "phone.weak": "A phone's browser doesn't have enough GPU power for these models: images take very long or fail.",
+        "phone.android": "The Brulion app for Android runs them natively on the phone, and on its NPU where the phone has a supported one.",
+        "phone.androidSoon": "It's coming to Google Play.",
+        "phone.androidLink": "About the Android app",
+        "phone.androidPlay": "Get it on Google Play",
+        "phone.iphone": "The Brulion app for iPhone is coming soon.",
+        "phone.computer": "Until then, open {site} in Chrome or Edge on a computer: the images are made on your own graphics card.",
+        "phone.waitlistJoin": "Join the waiting list",
+        "phone.dontShow": "Don't show again on this device",
+        "phone.runAnyway": "Run in the browser anyway",
+        "phone.notNow": "Not now",
+        "agent.working": { one: "An AI agent is making {n} image in this page.", other: "An AI agent is making {n} images in this page." },
+        "agent.cancel": "Cancel",
+        "agent.cancelLabel": "Cancel the AI agent's images",
+        "agent.chose": "An AI agent chose the model {name}.",
+        "agent.settings": "An AI agent changed the settings.",
+        "agent.readGallery": { one: "An AI agent read {n} image from the gallery.", other: "An AI agent read {n} images from the gallery." },
+        "queue.byAgent": "for an AI agent",
+        "status.phoneNotice": "To make images on this phone, choose “Run in the browser anyway”.",
+        "toast.waitlistThanks": "You're on the waiting list.",
+        "toast.waitlistFailed": "Couldn't join the waiting list. Please try again later.",
+        "waitlist.notify": "Notify me when it's available",
+        "waitlist.email": "E-mail address",
+        "waitlist.consent": "Send me one e-mail when this app is available. CodeLoom keeps my address only for that, for at most 2 years, and I can withdraw at any time.",
+        "waitlist.consentNeeded": "Tick the box to agree first.",
+        "waitlist.join": "Notify me",
+        "waitlist.pending": "Almost there: to confirm, open the link in the e-mail we've just sent.",
+        "waitlist.badEmail": "Please check the e-mail address.",
+        "waitlist.tooMany": "Too many tries. Please wait a few minutes.",
+        "waitlist.undo": "Changed your mind? Remove the address",
+        "waitlist.trap": "Leave this field empty",
+        "waitlist.privacy": "How the address is used (privacy policy)",
+        "funnel.android": "On a phone, the Brulion app for Android runs these models natively, and on the NPU where the phone has a supported one.",
+        "funnel.cuda": "You can generate this up to {n}× faster in the desktop app, with CUDA on an NVIDIA GPU.",
+        "funnel.vulkan": "You can generate this up to {n}× faster in the desktop app, with Vulkan on any GPU.",
+        "funnel.link": "See the desktop app",
+        "funnel.note": "Measured on {date}: Chrome and the desktop app on the same laptop ({gpu}).",
+        "funnel.noteNoGpu": "Measured on {date}: Chrome and the desktop app on the same laptop.",
+        "gen.addToQueue": "Add to queue",
+        "queue.label": "Queue",
+        "queue.running": "running",
+        "queue.waiting": "waiting",
+        "queue.held": "held",
+        "queue.remove": "Remove",
+        "queue.removeAll": "Remove all",
+        "queue.continue": "Continue",
+        "queue.clear": "Clear",
+        "queue.restored": { one: "{n} image was waiting when the page closed.", other: "{n} images were waiting when the page closed." },
+        "queue.stopped": { one: "{n} image is still waiting.", other: "{n} images are still waiting." },
+        "queue.filesGone": { one: "{n} queued image was dropped: a file it needs is no longer in browser storage.", other: "{n} queued images were dropped: a file they need is no longer in browser storage." },
+        "models.busy": "Images are being generated: loading or deleting a model waits until the queue is done.",
+        "models.queued": "A queued image needs it.",
+        "models.ready": "Ready",
+        "status.ready": "Ready, loads with the first image.",
+        "model.ready": "Ready: {name}. It loads with the first image; Generate loads a different model automatically when you switch presets.",
+        "chip.modelReady": "Model: {name}, ready, loads with the first image",
+        "nav.models": "Models",
+        "model.manage": "Manage models",
+        "model.filterNote": "A content filter checks every prompt and image, as this model's license requires.",
+        "models.loaded": "Loaded",
+        "models.vram": "Needs at least about {gb} GB of free GPU memory.",
+        "models.downloaded": "Downloaded",
+        "models.absent": "Not downloaded",
+        "models.download": "Download: {gb} GB",
+        "models.onDisk": "On this device: {size}",
+        "models.speed": "{speed} in the browser",
+        "models.noSpeed": "No measurement in the browser yet",
+        "models.shared": "Shares {file} with {models}",
+        "models.licenses": "License:",
+        "models.downloadLoad": "Download and load",
+        "models.inUse": "In use by the loaded model: load another model before deleting it.",
+        "models.stillToDownload": "Still to download: {files}",
+        "models.allShared": "Its files are used by another downloaded model.",
+        "models.otherFiles": "Other downloaded files",
+        "models.otherFilesHelp": "Files of your own models, and of models that are no longer offered.",
+        "models.folderTitle": "Models folder",
+        "confirm.deletePreset": "Delete {name}? This frees {size} on this device; the model downloads again when you use it.",
+        "help.modelsLink": "Downloaded models and the storage they use: <a href=\"#models\">Models</a>.",
         "nav.benchmarks": "Benchmarks",
         "nav.apps": "Desktop & Android",
         "nav.help": "Help",
         "nav.about": "About",
+        "nav.label": "Sections",
+        "nav.skip": "Skip to content",
         "theme.toggle": "Theme: auto, light or dark",
+        "theme.auto": "Theme: automatic",
+        "theme.light": "Theme: light",
+        "theme.dark": "Theme: dark",
+        "notes.hide": "Hide notes",
+        "notes.show": "Notes",
+        "notes.showHint": "Show the notes again",
+        "model.customName": "Custom (your own files or URLs)",
+        "model.customNote": "Pick the files or URLs in Models. Models you load yourself come under their own licenses, and following them is up to you.",
 
         "model.title": "Model",
         "model.preset": "Preset",
@@ -18,7 +114,7 @@ const STRINGS = {
         "model.load": "Load model",
         "model.size": "{gb} GB download",
         "model.loaded": "Loaded: {name}. Generate loads a different model automatically when you switch presets.",
-        "model.notLoaded": "Generate downloads and loads the model on first use, or press Load model to do it now.",
+        "model.notLoaded": "Generate downloads the model on first use and loads it with the first image. Load model downloads and checks it now.",
         "model.orUrl": "or URL",
         "model.orUrlEg": "or URL, e.g. {eg}",
         "comp.model": "Checkpoint (single file)",
@@ -31,6 +127,17 @@ const STRINGS = {
         "prompt.title": "Describe the image",
         "prompt.negative": "Negative prompt",
         "prompt.negativeHint": "what to avoid, e.g. blurry, watermark",
+        "prompt.negativeHide": "Hide the negative prompt",
+        "composer.label": "Prompt and settings",
+        "chip.modelLoaded": "Model: {name}, loaded",
+        "chip.modelNotLoaded": "Model: {name}, not loaded yet",
+        "chip.steps": "Steps {n}",
+        "chip.cfg": "CFG {n}",
+        "chip.seed": "Seed {n}",
+        "chip.seedRandom": "Seed: random",
+        "chip.size": "Size {value}",
+        "chip.loras": "LoRA, {n}",
+        "input.slotSet": "Start from a picture: a picture is chosen",
         "gen.generate": "Generate",
         "gen.cancel": "Cancel",
         "gen.count": "Number of images",
@@ -98,6 +205,11 @@ const STRINGS = {
         "terms.cancel": "Not now",
         "status.loadFailedMsg": "Load failed: {msg}",
         "status.generating": "Generating…",
+        "status.loadingModel": "Loading the model…",
+        "status.loadingShare": "Loading the model… {share}",
+        "status.preparing": "Preparing…",
+        "status.encoding": "Encoding the input image…",
+        "status.working": "Working…",
         "status.batch": "Image {i} of {n}",
         "status.step": "Step {step} of {steps}",
         "status.stepRate": "Step {step} of {steps} · {rate} s/step",
@@ -151,8 +263,8 @@ const STRINGS = {
         "gallery.clear": "Delete all",
         "gallery.empty": "Nothing here yet",
         "gallery.emptySub": "Generate an image and it will show up here.",
-        "gallery.info": "{count} images · {size} MB in this browser",
-        "gallery.infoFiltered": "{shown} of {count} images",
+        "gallery.info": { one: "{n} image · {size} MB in this browser", other: "{n} images · {size} MB in this browser" },
+        "gallery.infoFiltered": { one: "{shown} of {n} image", other: "{shown} of {n} images" },
         "gallery.persisted": "The browser keeps this storage even when disk space runs low.",
         "gallery.notPersisted": "The browser may delete this storage if disk space runs low. Export images you want to keep.",
 
@@ -176,16 +288,16 @@ const STRINGS = {
         "meta.time": "Took",
         "meta.date": "Made",
 
-        "confirm.clearGallery": "Delete all {count} images from this browser? Export them first if you want to keep them.",
+        "confirm.clearGallery": { one: "Delete the image from this browser? Export it first if you want to keep it.", other: "Delete all {n} images from this browser? Export them first if you want to keep them." },
         "confirm.deleteImage": "Delete this image?",
-        "confirm.deleteModel": "Delete {name} ({size} MB) from browser storage? It will be downloaded again when needed.",
-        "confirm.bench": "The benchmark loads SD-Turbo (1.9 GB download the first time) in place of the current model. Continue?",
+        "confirm.deleteModel": "Delete {name} ({size}) from browser storage? It will be downloaded again when needed.",
+        "confirm.bench": "The benchmark loads SD-Turbo (2 GB download the first time) in place of the current model. Continue?",
         "common.ok": "OK",
         "common.cancel": "Cancel",
         "common.delete": "Delete",
 
         "toast.copied": "Prompt copied.",
-        "toast.imported": "Imported {n} images.",
+        "toast.imported": { one: "Imported {n} image.", other: "Imported {n} images." },
         "toast.settingsApplied": "Settings applied.",
         "toast.voteThanks": "Thanks! Your vote is counted.",
         "toast.exporting": "Preparing the zip…",
@@ -194,12 +306,12 @@ const STRINGS = {
         "toast.modelInUse": "This file is in use by the loaded model. Load another model first, or reload the page.",
         "toast.noFolderApi": "This browser can't save to folders; use Download or Export instead.",
         "toast.markFailed": "This image could not be marked as AI-generated, so it can't be downloaded. See the log.",
-        "toast.exportSkipped": "{n} images could not be marked as AI-generated and were left out of the zip.",
+        "toast.exportSkipped": { one: "{n} image could not be marked as AI-generated and was left out of the zip.", other: "{n} images could not be marked as AI-generated and were left out of the zip." },
 
         "bench.title": "Benchmarks",
         "bench.lead": "How long one image takes, measured with the model already loaded. The first image after loading also compiles GPU shaders and takes longer.",
         "bench.runTitle": "Test your GPU",
-        "bench.runHelp": "Runs SD-Turbo at 512×512 (1.9 GB download the first time): one warm-up image, then three timed ones. Images are not saved to the gallery.",
+        "bench.runHelp": "Runs SD-Turbo at 512×512 (2 GB download the first time): one warm-up image, then three timed ones. Images are not saved to the gallery.",
         "bench.run": "Run benchmark",
         "bench.loading": "Loading SD-Turbo…",
         "bench.warmup": "Warm-up image (compiles shaders)…",
@@ -223,8 +335,7 @@ const STRINGS = {
         "bench.colNpu": "NPU, {engine}",
         "bench.you": "Your GPU",
         "bench.reference": "Non-commercial license; measured for reference, not offered in Brulion",
-        "bench.steps": "{n} steps",
-        "bench.step": "1 step",
+        "bench.steps": { one: "{n} step", other: "{n} steps" },
 
         "apps.title": "More than a browser tab",
         "apps.lead": "The web app is free and stays free. Native apps for Windows and Android are in the works: same engine, more speed and bigger models.",
@@ -241,7 +352,7 @@ const STRINGS = {
         "apps.desktop3": "Your own model and LoRA folders, files on disk",
         "apps.desktop4": "Works offline, no account",
         "apps.androidTitle": "Android",
-        "apps.androidTag": "In development",
+        "apps.androidTag": "In development · coming to Google Play",
         "apps.android1": "Uses the phone's NPU on Snapdragon 8 Gen 2 and newer",
         "apps.android2": "About 4 s per SD-Turbo image on a Galaxy S23 Ultra",
         "apps.android3": "Fully offline",
@@ -255,6 +366,7 @@ const STRINGS = {
         "support.soon": "The coffee link is coming soon.",
 
         "promo.label": "From the author",
+        "promo.sponsored": "Sponsored",
         "promo.desktopTitle": "Faster on the desktop",
         "promo.desktopText": "The Windows app runs bigger models with native GPU access.",
         "promo.desktopCta": "Learn more →",
@@ -272,8 +384,6 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
 <li><b>Memory:</b> browsers can't report VRAM, so weights stay on the GPU with no limit. Set "Max VRAM" in Advanced to cap usage, or enable auto-fit to stream weights from disk.</li>`,
         "help.storageTitle": "Storage on this device",
         "help.storageUsage": "This site uses {used} GB of {quota} GB the browser allows.",
-        "help.cachedModels": "Downloaded models",
-        "help.noCached": "No models downloaded yet.",
         "help.privacyTitle": "Privacy",
         "help.privacy": "Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If \"Send diagnostics\" is on (under the Generate button), the page sends browser and GPU details and timings, and the engine's log only when something fails (with prompts removed).",
         "help.gpu": "Chrome gave this page the GPU: {gpu}. On a laptop with a discrete GPU this should name that GPU (for example nvidia); if not, see the setup below.",
@@ -287,6 +397,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "footer.licenses": "About and licenses",
         "footer.changelog": "What's new",
         "footer.verify": "Check an image",
+        "footer.privacy": "Privacy",
         "verify.title": "Check an image",
         "verify.lead": "Find out whether an image was made with Brulion. The check runs in your browser; the image is not uploaded.",
         "verify.pick": "Choose an image",
@@ -316,6 +427,10 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "about.modelsTitle": "Models",
         "about.models": "Model files are downloaded from Hugging Face; Brulion does not host them. Each comes under its own license, which you accept by using it:",
         "about.modelNotices": "All model notices as a text file",
+        "about.licKrea": "<b>Krea 2 Turbo</b> (Krea): <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a>, <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Acceptable Use Policy</a>. Its content filter uses <b>Falconsai/nsfw_image_detection</b> (Apache-2.0).<br><span class=\"dim\">Krea 2 is licensed under the Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.</span>",
+        "about.licAnimagine": "<b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a>",
+        "about.licIllustrious": "<b>Illustrious XL v1.0</b> (OnomaAI): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a>",
+        "about.licApache": "<b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b> and <b>Qwen3-VL-4B</b> text encoders (Qwen), the <b>Wan 2.1</b> VAE (Wan team): <a href=\"model-licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noopener\">Apache-2.0</a>",
         "about.termsTitle": "Terms of use",
         "about.terms": "<p>By using Brulion you agree to these terms.</p><ol><li>Images are generated on your own device. You are responsible for what you create and how you use it.</li><li>Each model comes under its own license, listed on the About page, and you must follow it. The use restrictions of the <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M license (paragraph 5 and Attachment A)</a> apply to SDXL, the SDXL-Lightning LoRA, Animagine XL 4.0 and Illustrious XL, the <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">Hyper-SD license</a> applies to the Hyper-SDXL LoRAs, the <a href=\"https://stability.ai/use-policy\" target=\"_blank\" rel=\"noopener\">Stability AI Acceptable Use Policy</a> applies to SD-Turbo, and the <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a> and <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Krea's Acceptable Use Policy</a> apply to Krea 2 Turbo. All of them are part of these terms.</li><li>Don't use Brulion for anything illegal, including sexual content involving minors, intimate images of real people without their consent, or content meant to mislead people about real persons or events. Don't try to get around the content filters.</li><li>Images made with Brulion are generated by AI. Don't present them as real photographs, and say they are AI-generated wherever the law or a platform requires it.</li><li>Models you load yourself are your responsibility, including following their licenses.</li><li>Brulion is provided as is, without warranty.</li></ol>",
         "footer.stability": "Powered by Stability AI",
@@ -346,11 +461,106 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
     pl: {
         "nav.create": "Twórz",
         "nav.gallery": "Galeria",
+        "meta.description": "Generuj obrazy modelami Stable Diffusion, FLUX, Z-Image i innymi na własnej karcie graficznej, w przeglądarce. Prompty i obrazy zostają na Twoim komputerze.",
+        "lang.bannerText": "Ta strona jest też po polsku.",
+        "lang.bannerSwitch": "Przejdź na polski",
+        "lang.bannerClose": "Zamknij",
+        "lang.switchBusy": "Zmiana języka otworzy stronę ponownie. Obraz, który teraz powstaje, zostanie przerwany; on i czekające obrazy wrócą wstrzymane, do wznowienia, kiedy zechcesz. Trwające pobieranie zacznie się od nowa. Zmienić teraz?",
+        "lang.switchAnyway": "Zmień język",
+        "phone.title": "Brulion na telefonie",
+        "phone.weak": "Przeglądarka w telefonie ma za mało mocy GPU dla tych modeli: obrazy powstają bardzo długo albo wcale.",
+        "phone.android": "Aplikacja Brulion na Androida uruchamia je bezpośrednio na telefonie, a jeśli telefon ma obsługiwany układ NPU, korzysta z niego.",
+        "phone.androidSoon": "Wkrótce pojawi się w Google Play.",
+        "phone.androidLink": "O aplikacji na Androida",
+        "phone.androidPlay": "Pobierz z Google Play",
+        "phone.iphone": "Aplikacja Brulion na iPhone'a pojawi się wkrótce.",
+        "phone.computer": "Do tego czasu otwórz {site} w Chrome albo Edge na komputerze: obrazy powstaną na Twojej karcie graficznej.",
+        "phone.waitlistJoin": "Zapisz się na listę oczekujących",
+        "phone.dontShow": "Nie pokazuj więcej na tym urządzeniu",
+        "phone.runAnyway": "Uruchom mimo to w przeglądarce",
+        "phone.notNow": "Nie teraz",
+        "agent.working": { one: "Agent AI tworzy na tej stronie {n} obraz.", few: "Agent AI tworzy na tej stronie {n} obrazy.", many: "Agent AI tworzy na tej stronie {n} obrazów.", other: "Agent AI tworzy na tej stronie {n} obrazu." },
+        "agent.cancel": "Anuluj",
+        "agent.cancelLabel": "Anuluj obrazy agenta AI",
+        "agent.chose": "Agent AI wybrał model {name}.",
+        "agent.settings": "Agent AI zmienił ustawienia.",
+        "agent.readGallery": { one: "Agent AI odczytał z galerii {n} obraz.", few: "Agent AI odczytał z galerii {n} obrazy.", many: "Agent AI odczytał z galerii {n} obrazów.", other: "Agent AI odczytał z galerii {n} obrazu." },
+        "queue.byAgent": "dla agenta AI",
+        "status.phoneNotice": "Aby tworzyć obrazy na tym telefonie, wybierz „Uruchom mimo to w przeglądarce”.",
+        "toast.waitlistThanks": "Jesteś na liście oczekujących.",
+        "toast.waitlistFailed": "Nie udało się zapisać na listę oczekujących. Spróbuj ponownie później.",
+        "waitlist.notify": "Powiadom mnie, gdy będzie dostępna",
+        "waitlist.email": "Adres e-mail",
+        "waitlist.consent": "Chcę dostać jedną wiadomość, gdy ta aplikacja będzie dostępna. CodeLoom przechowuje mój adres tylko w tym celu, najdłużej 2 lata, a zgodę mogę wycofać w każdej chwili.",
+        "waitlist.consentNeeded": "Najpierw zaznacz zgodę.",
+        "waitlist.join": "Powiadom mnie",
+        "waitlist.pending": "Prawie gotowe: aby potwierdzić, otwórz link z wiadomości, którą właśnie wysłaliśmy.",
+        "waitlist.badEmail": "Sprawdź adres e-mail.",
+        "waitlist.tooMany": "Za dużo prób. Odczekaj kilka minut.",
+        "waitlist.undo": "Zmiana zdania? Usuń adres",
+        "waitlist.trap": "Zostaw to pole puste",
+        "waitlist.privacy": "Jak używamy adresu (polityka prywatności)",
+        "funnel.android": "Na telefonie aplikacja Brulion na Androida uruchamia te modele bezpośrednio, a jeśli telefon ma obsługiwany układ NPU, korzysta z niego.",
+        "funnel.cuda": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z CUDA na karcie NVIDIA.",
+        "funnel.vulkan": "W aplikacji na komputer wygenerujesz to nawet {n}× szybciej, z Vulkanem na dowolnej karcie graficznej.",
+        "funnel.link": "Zobacz aplikację na komputer",
+        "funnel.note": "Zmierzono {date}: Chrome i aplikacja na komputer na tym samym laptopie ({gpu}).",
+        "funnel.noteNoGpu": "Zmierzono {date}: Chrome i aplikacja na komputer na tym samym laptopie.",
+        "gen.addToQueue": "Dodaj do kolejki",
+        "queue.label": "Kolejka",
+        "queue.running": "trwa",
+        "queue.waiting": "czeka",
+        "queue.held": "wstrzymany",
+        "queue.remove": "Usuń z kolejki",
+        "queue.removeAll": "Usuń wszystkie",
+        "queue.continue": "Kontynuuj",
+        "queue.clear": "Wyczyść",
+        "queue.restored": { one: "{n} obraz czekał, gdy strona została zamknięta.", few: "{n} obrazy czekały, gdy strona została zamknięta.", many: "{n} obrazów czekało, gdy strona została zamknięta.", other: "{n} obrazu czekało, gdy strona została zamknięta." },
+        "queue.stopped": { one: "{n} obraz nadal czeka.", few: "{n} obrazy nadal czekają.", many: "{n} obrazów nadal czeka.", other: "{n} obrazu nadal czeka." },
+        "queue.filesGone": { one: "Usunięto z kolejki {n} obraz: potrzebnego pliku nie ma już w pamięci przeglądarki.", few: "Usunięto z kolejki {n} obrazy: potrzebnego pliku nie ma już w pamięci przeglądarki.", many: "Usunięto z kolejki {n} obrazów: potrzebnego pliku nie ma już w pamięci przeglądarki.", other: "Usunięto z kolejki {n} obrazu: potrzebnego pliku nie ma już w pamięci przeglądarki." },
+        "models.busy": "Trwa generowanie: wczytanie lub usunięcie modelu będzie możliwe po zakończeniu kolejki.",
+        "models.queued": "Potrzebny dla obrazu w kolejce.",
+        "models.ready": "Gotowy",
+        "status.ready": "Gotowy, wczyta się przy pierwszym obrazie.",
+        "model.ready": "Gotowy: {name}. Wczyta się przy pierwszym obrazie; po zmianie zestawu „Generuj” sam wczyta nowy model.",
+        "chip.modelReady": "Model: {name}, gotowy, wczyta się przy pierwszym obrazie",
+        "nav.models": "Modele",
+        "model.manage": "Zarządzaj modelami",
+        "model.filterNote": "Filtr treści sprawdza każdy prompt i obraz, jak wymaga licencja tego modelu.",
+        "models.loaded": "Wczytany",
+        "models.vram": "Wymaga co najmniej ok. {gb} GB wolnej pamięci GPU.",
+        "models.downloaded": "Pobrany",
+        "models.absent": "Niepobrany",
+        "models.download": "Do pobrania: {gb} GB",
+        "models.onDisk": "Na tym urządzeniu: {size}",
+        "models.speed": "{speed} w przeglądarce",
+        "models.noSpeed": "Brak pomiaru w przeglądarce",
+        "models.shared": "Plik {file} jest wspólny z: {models}",
+        "models.licenses": "Licencja:",
+        "models.downloadLoad": "Pobierz i wczytaj",
+        "models.inUse": "Używany przez wczytany model: przed usunięciem wczytaj inny model.",
+        "models.stillToDownload": "Jeszcze do pobrania: {files}",
+        "models.allShared": "Jego pliki są używane przez inny pobrany model.",
+        "models.otherFiles": "Inne pobrane pliki",
+        "models.otherFilesHelp": "Pliki Twoich własnych modeli i modeli, których już nie oferujemy.",
+        "models.folderTitle": "Folder z modelami",
+        "confirm.deletePreset": "Usunąć {name}? Zwolni to {size} na tym urządzeniu; model pobierze się ponownie, gdy go użyjesz.",
+        "help.modelsLink": "Pobrane modele i zajęta przez nie pamięć: <a href=\"#models\">Modele</a>.",
         "nav.benchmarks": "Testy szybkości",
         "nav.apps": "Komputer i Android",
         "nav.help": "Pomoc",
         "nav.about": "O aplikacji",
+        "nav.label": "Sekcje",
+        "nav.skip": "Przejdź do treści",
         "theme.toggle": "Motyw: automatyczny, jasny lub ciemny",
+        "theme.auto": "Motyw: automatyczny",
+        "theme.light": "Motyw: jasny",
+        "theme.dark": "Motyw: ciemny",
+        "notes.hide": "Ukryj notatki",
+        "notes.show": "Notatki",
+        "notes.showHint": "Pokaż notatki z powrotem",
+        "model.customName": "Własny (Twoje pliki lub URL-e)",
+        "model.customNote": "Wybierz pliki lub URL-e w widoku Modele. Modele wczytane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie.",
 
         "model.title": "Model",
         "model.preset": "Gotowy zestaw",
@@ -360,7 +570,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "model.load": "Wczytaj model",
         "model.size": "{gb} GB do pobrania",
         "model.loaded": "Wczytany: {name}. Po zmianie zestawu „Generuj” sam wczyta nowy model.",
-        "model.notLoaded": "„Generuj” pobierze i wczyta model przy pierwszym użyciu. Możesz też od razu nacisnąć „Wczytaj model”.",
+        "model.notLoaded": "„Generuj” pobierze model przy pierwszym użyciu i wczyta go z pierwszym obrazem. „Wczytaj model” pobiera i sprawdza go od razu.",
         "model.orUrl": "albo URL",
         "model.orUrlEg": "albo URL, np. {eg}",
         "comp.model": "Checkpoint (jeden plik)",
@@ -373,6 +583,17 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "prompt.title": "Opisz obraz",
         "prompt.negative": "Prompt negatywny",
         "prompt.negativeHint": "czego unikać, np. rozmazane, znak wodny",
+        "prompt.negativeHide": "Ukryj prompt negatywny",
+        "composer.label": "Opis i ustawienia",
+        "chip.modelLoaded": "Model: {name}, wczytany",
+        "chip.modelNotLoaded": "Model: {name}, jeszcze niewczytany",
+        "chip.steps": "Kroki {n}",
+        "chip.cfg": "CFG {n}",
+        "chip.seed": "Ziarno {n}",
+        "chip.seedRandom": "Ziarno: losowe",
+        "chip.size": "Rozmiar {value}",
+        "chip.loras": "LoRA, {n}",
+        "input.slotSet": "Zacznij od obrazka: obrazek wybrany",
         "gen.generate": "Generuj",
         "gen.cancel": "Anuluj",
         "gen.count": "Liczba obrazów",
@@ -440,6 +661,11 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "terms.cancel": "Nie teraz",
         "status.loadFailedMsg": "Błąd wczytywania: {msg}",
         "status.generating": "Generowanie…",
+        "status.loadingModel": "Wczytywanie modelu…",
+        "status.loadingShare": "Wczytywanie modelu… {share}",
+        "status.preparing": "Przygotowywanie…",
+        "status.encoding": "Kodowanie obrazu wejściowego…",
+        "status.working": "Przetwarzanie…",
         "status.batch": "Obraz {i} z {n}",
         "status.step": "Krok {step} z {steps}",
         "status.stepRate": "Krok {step} z {steps} · {rate} s/krok",
@@ -493,8 +719,8 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "gallery.clear": "Usuń wszystko",
         "gallery.empty": "Jeszcze nic tu nie ma",
         "gallery.emptySub": "Wygeneruj obraz, a pojawi się tutaj.",
-        "gallery.info": "{count} obrazów · {size} MB w tej przeglądarce",
-        "gallery.infoFiltered": "{shown} z {count} obrazów",
+        "gallery.info": { one: "{n} obraz · {size} MB w tej przeglądarce", few: "{n} obrazy · {size} MB w tej przeglądarce", many: "{n} obrazów · {size} MB w tej przeglądarce", other: "{n} obrazu · {size} MB w tej przeglądarce" },
+        "gallery.infoFiltered": { one: "{shown} z {n} obrazu", few: "{shown} z {n} obrazów", many: "{shown} z {n} obrazów", other: "{shown} z {n} obrazu" },
         "gallery.persisted": "Przeglądarka zachowa te dane nawet przy braku miejsca na dysku.",
         "gallery.notPersisted": "Przy braku miejsca na dysku przeglądarka może usunąć te dane. Eksportuj obrazy, które chcesz zachować.",
 
@@ -518,10 +744,10 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "meta.time": "Czas",
         "meta.date": "Utworzono",
 
-        "confirm.clearGallery": "Usunąć wszystkie obrazy ({count}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.",
+        "confirm.clearGallery": { one: "Usunąć obraz z tej przeglądarki? Jeśli chcesz go zachować, najpierw go wyeksportuj.", few: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.", many: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj.", other: "Usunąć wszystkie obrazy ({n}) z tej przeglądarki? Jeśli chcesz je zachować, najpierw je wyeksportuj." },
         "confirm.deleteImage": "Usunąć ten obraz?",
-        "confirm.deleteModel": "Usunąć {name} ({size} MB) z pamięci przeglądarki? W razie potrzeby pobierze się ponownie.",
-        "confirm.bench": "Test wczyta SD-Turbo (1,9 GB do pobrania za pierwszym razem) w miejsce bieżącego modelu. Kontynuować?",
+        "confirm.deleteModel": "Usunąć {name} ({size}) z pamięci przeglądarki? W razie potrzeby pobierze się ponownie.",
+        "confirm.bench": "Test wczyta SD-Turbo (2 GB do pobrania za pierwszym razem) w miejsce bieżącego modelu. Kontynuować?",
         "common.ok": "OK",
         "common.cancel": "Anuluj",
         "common.delete": "Usuń",
@@ -541,7 +767,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "bench.title": "Testy szybkości",
         "bench.lead": "Ile trwa jeden obraz, gdy model jest już wczytany. Pierwszy obraz po wczytaniu kompiluje też shadery GPU i trwa dłużej.",
         "bench.runTitle": "Sprawdź swoją kartę",
-        "bench.runHelp": "Uruchamia SD-Turbo w 512×512 (1,9 GB do pobrania za pierwszym razem): jeden obraz na rozgrzewkę, potem trzy mierzone. Obrazy nie trafiają do galerii.",
+        "bench.runHelp": "Uruchamia SD-Turbo w 512×512 (2 GB do pobrania za pierwszym razem): jeden obraz na rozgrzewkę, potem trzy mierzone. Obrazy nie trafiają do galerii.",
         "bench.run": "Uruchom test",
         "bench.loading": "Wczytywanie SD-Turbo…",
         "bench.warmup": "Rozgrzewka (kompilacja shaderów)…",
@@ -565,8 +791,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "bench.colNpu": "NPU, {engine}",
         "bench.you": "Twoja karta",
         "bench.reference": "Licencja niekomercyjna; zmierzony dla porównania, Brulion go nie oferuje",
-        "bench.steps": "{n} kroków",
-        "bench.step": "1 krok",
+        "bench.steps": { one: "{n} krok", few: "{n} kroki", many: "{n} kroków", other: "{n} kroku" },
 
         "apps.title": "Więcej niż karta przeglądarki",
         "apps.lead": "Aplikacja webowa jest i będzie darmowa. Powstają aplikacje na Windows i Androida: ten sam silnik, większa szybkość i większe modele.",
@@ -583,7 +808,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "apps.desktop3": "Własne foldery z modelami i LoRA, pliki na dysku",
         "apps.desktop4": "Działa offline, bez konta",
         "apps.androidTitle": "Android",
-        "apps.androidTag": "W przygotowaniu",
+        "apps.androidTag": "W przygotowaniu · wkrótce w Google Play",
         "apps.android1": "Korzysta z NPU telefonu na Snapdragonie 8 Gen 2 i nowszych",
         "apps.android2": "Około 4 s na obraz SD-Turbo na Galaxy S23 Ultra",
         "apps.android3": "W pełni offline",
@@ -597,6 +822,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "support.soon": "Link do kawy pojawi się wkrótce.",
 
         "promo.label": "Od autora",
+        "promo.sponsored": "Sponsorowane",
         "promo.desktopTitle": "Szybciej na komputerze",
         "promo.desktopText": "Aplikacja na Windows uruchamia większe modele z bezpośrednim dostępem do GPU.",
         "promo.desktopCta": "Dowiedz się więcej →",
@@ -614,8 +840,6 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
 <li><b>Pamięć:</b> przeglądarki nie podają ilości VRAM, więc wagi zostają na GPU bez limitu. Ustaw „Maks. VRAM” w Zaawansowanych, aby ograniczyć użycie, albo włącz auto-dopasowanie, by czytać wagi z dysku.</li>`,
         "help.storageTitle": "Pamięć na tym urządzeniu",
         "help.storageUsage": "Ta strona zajmuje {used} GB z {quota} GB dostępnych w przeglądarce.",
-        "help.cachedModels": "Pobrane modele",
-        "help.noCached": "Nie pobrano jeszcze żadnych modeli.",
         "help.privacyTitle": "Prywatność",
         "help.privacy": "Prompty i obrazy są przetwarzane i zapisywane tylko w tej przeglądarce. Pliki modeli pobierają się z Hugging Face. Gdy „Wysyłaj diagnostykę” jest włączone (pod przyciskiem „Generuj”), strona wysyła dane przeglądarki i GPU oraz czasy, a log silnika tylko wtedy, gdy coś się nie uda (bez promptów).",
         "help.gpu": "Chrome przydzielił tej stronie kartę: {gpu}. Na laptopie z kartą dedykowaną powinna tu być jej nazwa (np. nvidia); jeśli nie, zobacz ustawienia poniżej.",
@@ -629,6 +853,7 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
         "footer.licenses": "O aplikacji i licencje",
         "footer.changelog": "Co nowego",
         "footer.verify": "Sprawdź obraz",
+        "footer.privacy": "Prywatność",
         "verify.title": "Sprawdź obraz",
         "verify.lead": "Sprawdź, czy obraz powstał w Brulionie. Sprawdzenie działa w Twojej przeglądarce; obraz nie jest nigdzie wysyłany.",
         "verify.pick": "Wybierz obraz",
@@ -658,6 +883,10 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
         "about.modelsTitle": "Modele",
         "about.models": "Pliki modeli pobierają się z Hugging Face; Brulion ich nie hostuje. Każdy ma własną licencję, którą akceptujesz, używając go:",
         "about.modelNotices": "Wszystkie informacje o modelach jako plik tekstowy",
+        "about.licKrea": "<b>Krea 2 Turbo</b> (Krea): <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">Krea 2 Community License</a>, <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">Acceptable Use Policy</a>. Jego filtr treści korzysta z <b>Falconsai/nsfw_image_detection</b> (Apache-2.0).<br><span class=\"dim\">Krea 2 is licensed under the Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.</span>",
+        "about.licAnimagine": "<b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a>",
+        "about.licIllustrious": "<b>Illustrious XL v1.0</b> (OnomaAI): <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a>",
+        "about.licApache": "<b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> i jego VAE, autoenkoder FLUX (Black Forest Labs), enkodery tekstu <b>Qwen3-4B</b> i <b>Qwen3-VL-4B</b> (Qwen), VAE <b>Wan 2.1</b> (zespół Wan): <a href=\"model-licenses/apache-2.0.txt\" target=\"_blank\" rel=\"noopener\">Apache-2.0</a>",
         "about.termsTitle": "Warunki korzystania",
         "about.terms": "<p>Korzystając z Brulionu, akceptujesz te warunki.</p><ol><li>Obrazy powstają na Twoim urządzeniu. Odpowiadasz za to, co tworzysz, i za to, jak tego używasz.</li><li>Każdy model ma własną licencję (lista na stronie O aplikacji) i musisz jej przestrzegać. Ograniczenia użycia z <a href=\"model-licenses/creativeml-openrail-pp-m.md\" target=\"_blank\" rel=\"noopener\">licencji CreativeML Open RAIL++-M (punkt 5 i załącznik A)</a> dotyczą SDXL, LoRA SDXL-Lightning, Animagine XL 4.0 i Illustrious XL, <a href=\"model-licenses/hyper-sd.md\" target=\"_blank\" rel=\"noopener\">licencja Hyper-SD</a> dotyczy LoRA Hyper-SDXL, <a href=\"https://stability.ai/use-policy\" target=\"_blank\" rel=\"noopener\">zasady dopuszczalnego użytkowania Stability AI</a> dotyczą SD-Turbo, a <a href=\"model-licenses/krea-2-community-license.pdf\" target=\"_blank\" rel=\"noopener\">licencja Krea 2 Community</a> i <a href=\"https://www.krea.ai/krea-2-use-policy\" target=\"_blank\" rel=\"noopener\">zasady dopuszczalnego użytkowania Krea</a> dotyczą Krea 2 Turbo. Wszystkie te dokumenty są częścią tych warunków.</li><li>Nie używaj Brulionu do niczego nielegalnego, w tym do treści seksualnych z udziałem małoletnich, intymnych wizerunków prawdziwych osób bez ich zgody ani treści mających wprowadzać w błąd co do prawdziwych osób lub zdarzeń. Nie próbuj omijać filtrów treści.</li><li>Obrazy z Brulionu są wygenerowane przez AI. Nie przedstawiaj ich jako prawdziwych zdjęć i oznaczaj je jako wygenerowane przez AI wszędzie tam, gdzie wymaga tego prawo lub platforma.</li><li>Za modele wczytane samodzielnie, w tym za przestrzeganie ich licencji, odpowiadasz Ty.</li><li>Brulion jest udostępniany w obecnej postaci, bez żadnych gwarancji.</li></ol>",
         "footer.stability": "Powered by Stability AI",
@@ -689,13 +918,13 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
 
 // Text that differs in the desktop app (examples/desktop), which shows this page with the model
 // folders next to it instead of downloads. Keys missing here fall back to STRINGS.
-const DESKTOP = {
+export const DESKTOP = {
     en: {
         "model.preset": "Model",
-        "model.notLoaded": "Generate loads the model on first use, downloading it into your models folder if it is not there yet, or press Load model to do it now.",
+        "model.notLoaded": "Generate loads the model with the first image, downloading it into your models folder first if it is not there yet. Load model checks or downloads it now.",
         "stage.aiNote": "Images are AI-generated. Every saved file carries AI-generated metadata, an invisible watermark and signed Content Credentials.",
         "gallery.lead": "Every image you make is kept in the app on this computer, with its prompt and settings. Downloaded PNGs carry the settings too: drop one back on the window to reuse them.",
-        "gallery.info": "{count} images · {size} MB",
+        "gallery.info": { one: "{n} image · {size} MB", other: "{n} images · {size} MB" },
         "gallery.persisted": "Stored in your user profile.",
         "gallery.notPersisted": "Stored in your user profile.",
         "about.lead": "Image generation on your own graphics card.",
@@ -708,15 +937,15 @@ const DESKTOP = {
         "desktop.galleryFolder": "Every image is also saved as a Brulion-….png file in {path}. Such files put there show up here, and deleting here moves the file to the Recycle Bin. Other files in the folder are left alone.",
         "desktop.change": "Change…",
         "desktop.openFolder": "Open the folder",
-        "confirm.clearGallery": "Move all {count} images to the Recycle Bin?",
+        "confirm.clearGallery": { one: "Move the image to the Recycle Bin?", other: "Move all {n} images to the Recycle Bin?" },
         "confirm.deleteImage": "Move this image to the Recycle Bin?",
     },
     pl: {
         "model.preset": "Model",
-        "model.notLoaded": "„Generuj” wczyta model przy pierwszym użyciu, a jeśli nie ma go jeszcze w Twoim folderze z modelami, najpierw go tam pobierze. Możesz też od razu nacisnąć „Wczytaj model”.",
+        "model.notLoaded": "„Generuj” wczyta model z pierwszym obrazem, a jeśli nie ma go jeszcze w Twoim folderze z modelami, najpierw go tam pobierze. „Wczytaj model” sprawdza go albo pobiera od razu.",
         "stage.aiNote": "Obrazy są generowane przez AI. Każdy zapisany plik ma metadane AI, niewidoczny znak wodny i podpisane Content Credentials.",
         "gallery.lead": "Każdy obraz zostaje w aplikacji na tym komputerze, razem z promptem i ustawieniami. Pobrane pliki PNG też zawierają ustawienia: upuść taki plik z powrotem na okno, żeby ich użyć.",
-        "gallery.info": "{count} obrazów · {size} MB",
+        "gallery.info": { one: "{n} obraz · {size} MB", few: "{n} obrazy · {size} MB", many: "{n} obrazów · {size} MB", other: "{n} obrazu · {size} MB" },
         "gallery.persisted": "Zapisane w Twoim profilu użytkownika.",
         "gallery.notPersisted": "Zapisane w Twoim profilu użytkownika.",
         "about.lead": "Generowanie obrazów na Twojej karcie graficznej.",
@@ -729,7 +958,7 @@ const DESKTOP = {
         "desktop.galleryFolder": "Każdy obraz jest też zapisywany jako plik Brulion-….png w {path}. Takie pliki wrzucone tam pojawią się tutaj, a usunięcie tutaj przenosi plik do Kosza. Innych plików w folderze aplikacja nie rusza.",
         "desktop.change": "Zmień…",
         "desktop.openFolder": "Otwórz folder",
-        "confirm.clearGallery": "Przenieść wszystkie obrazy ({count}) do Kosza?",
+        "confirm.clearGallery": { one: "Przenieść obraz do Kosza?", few: "Przenieść wszystkie obrazy ({n}) do Kosza?", many: "Przenieść wszystkie obrazy ({n}) do Kosza?", other: "Przenieść wszystkie obrazy ({n}) do Kosza?" },
         "confirm.deleteImage": "Przenieść ten obraz do Kosza?",
     },
 };
@@ -741,10 +970,35 @@ export function setVariant(value) {
 }
 
 const STORAGE_KEY = "sd-web.lang";
-let lang = "en";
-try {
-    lang = localStorage.getItem(STORAGE_KEY) ?? "";
-} catch {}
+// On the web the address names the language: /pl/ is Polish, any other page English. The
+// desktop app has no addresses, so it keeps the saved choice, or else the system's language.
+export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && typeof window.sdInfo !== "function"
+    ? (/\/pl\/(index\.html)?$/.test(location.pathname) ? "pl" : "en") : null;
+
+// The language the banner offers, or null: the saved choice when it isn't the page's language, or
+// else (nothing saved) the browser's first supported language when it isn't; a dismissed
+// page>offer pair is not offered again.
+export function languageOffer(page, saved, browserLanguages = [], dismissed = []) {
+    const browser = browserLanguages.map((tag) => tag.toLowerCase().slice(0, 2)).find((tag) => Object.hasOwn(STRINGS, tag));
+    const offered = Object.hasOwn(STRINGS, saved ?? "") ? (saved !== page ? saved : null) : (browser && browser !== page ? browser : null);
+    return offered && !dismissed.includes(`${page}>${offered}`) ? offered : null;
+}
+
+export function savedLang() {
+    try {
+        return localStorage.getItem(STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+export function saveLang(value) {
+    try {
+        localStorage.setItem(STORAGE_KEY, value);
+    } catch {}
+}
+
+let lang = PAGE_LANG ?? savedLang() ?? "";
 if (!STRINGS[lang]) {
     lang = navigator.languages?.some((l) => l.toLowerCase().startsWith("pl")) ? "pl" : "en";
 }
@@ -754,9 +1008,39 @@ export const getLang = () => lang;
 // The text for `key` in every language.
 export const allLanguages = (key) => Object.values(STRINGS).map((strings) => strings[key] ?? "");
 
-export function t(key, vars = {}) {
-    const text = variant?.[lang]?.[key] ?? variant?.en[key] ?? STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+function lookup(key, language) {
+    return variant?.[language]?.[key] ?? variant?.en[key] ?? STRINGS[language]?.[key] ?? STRINGS.en[key] ?? key;
+}
+
+function fill(text, vars) {
     return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? `{${name}}`);
+}
+
+export function t(key, vars = {}, language = lang) {
+    const text = lookup(key, language);
+    return fill(typeof text === "object" ? text.other : text, vars);
+}
+
+// The text for count n, in the plural form the language uses for it; {n} is n, formatted.
+export function tp(key, n, vars = {}, language = lang) {
+    const forms = lookup(key, language);
+    const text = typeof forms === "object" ? forms[new Intl.PluralRules(language).select(n)] ?? forms.other : forms;
+    return fill(text, { n: formatNumber(n, {}, language), ...vars });
+}
+
+// Numbers as the language writes them: 0,58 and 12 345 in Polish.
+export function formatNumber(value, options = {}, language = lang) {
+    return new Intl.NumberFormat(language, options).format(value);
+}
+
+// A short hash of a text (FNV-1a, 32 bits): the version of a text people agree to (the terms, the
+// waiting list's consent).
+export function textHash(text) {
+    let h = 0x811c9dc5;
+    for (const c of text) {
+        h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
 }
 
 // Picks the current language from a { en, pl } object or returns a plain string as is.
@@ -780,10 +1064,9 @@ export function applyTranslations(root = document) {
     }
 }
 
+// The desktop app switches in place; the web page goes to the other language's address instead.
 export function setLang(value) {
     lang = STRINGS[value] ? value : "en";
-    try {
-        localStorage.setItem(STORAGE_KEY, lang);
-    } catch {}
+    saveLang(lang);
     applyTranslations();
 }

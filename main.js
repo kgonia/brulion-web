@@ -1,14 +1,20 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
-import { allLanguages, applyTranslations, getLang, pick, setLang, setVariant, t } from "./i18n.js";
+import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, textHash, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
 import { SITE } from "./config.js";
-import { cacheName, deleteCachedModel, listCachedModels } from "./storage.js";
+import { cacheName, deleteCachedModel, listCachedModels, modelDir } from "./storage.js";
+import { fromStored, groupSeeds, groupsOf, makeJobs, neededFiles, nextWaiting, ownedBy, ownerLock, ownersOf, toStored } from "./queue.js";
+import { detectPhone } from "./device.js";
+import { consentPage, waitlistBody, waitlistOutcome } from "./waitlist.js";
+import * as queueStore from "./queue-store.js";
 import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
 import { imageAllowed, promptAllowed } from "./safety.js";
-import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
+import { initComposer, renderComposer, showNegative } from "./composer.js";
+import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, BENCH_SOURCE, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
+import { backendFor, benchRow, speedUp } from "./funnel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,8 +48,8 @@ function translateComponents() {
 const PRESETS = {
     ...Object.fromEntries(Object.entries(CATALOG).filter(([, model]) => model.platforms.includes("web"))),
     custom: {
-        name: { en: "Custom (your own files or URLs)", pl: "Własny (Twoje pliki lub URL-e)" },
-        note: { en: "Open \"Model files\" below and pick the parts. Models you load yourself come under their own licenses, and following them is up to you.", pl: "Otwórz „Pliki modelu” poniżej i wybierz części. Modele wczytane samodzielnie mają własne licencje i to Ty odpowiadasz za ich przestrzeganie." },
+        get name() { return t("model.customName"); },
+        get note() { return t("model.customNote"); },
         urls: {}, load: {}, gen: {},
     },
 };
@@ -60,42 +66,224 @@ const DEFAULT_PRESET = HOST ? (PRESETS[hostInfo.last] ? hostInfo.last : Object.k
 const presetName = (key) => pick(PRESETS[key]?.name) ?? key;
 
 function presetSeconds(key) {
-    return BENCH_ROWS.find((row) => row.preset === (key === "sd-turbo-mobile" ? "sd-turbo" : key));
+    return benchRow(BENCH_ROWS, key);
+}
+
+// ---------- phones (web only): recommend the app before anything downloads ----------
+
+// "android", "iphone" or null (a computer or a tablet: the normal page).
+const PHONE = HOST ? null : detectPhone({
+    userAgentData: navigator.userAgentData, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    screen: { width: screen.width, height: screen.height }, coarsePointer: matchMedia("(pointer: coarse)").matches,
+});
+const PHONE_KEY = "sd-web.phoneNotice";
+const stored = (storage) => {
+    try {
+        return storage.getItem(PHONE_KEY);
+    } catch {
+        return null;
+    }
+};
+// "Don't show again" is kept on the device; "Run in the browser anyway" for this tab's visit.
+let phoneAnswered = !PHONE || stored(localStorage) === "hidden" || stored(sessionStorage) === "run";
+let phoneQuestion = null;
+
+// Resolves true once the page may download and run models here; the notice asks first on a phone,
+// before any download. Closing it without an answer, or leaving for the app, asks again next time.
+function phoneNoticeAnswered() {
+    if (phoneAnswered) return Promise.resolve(true);
+    phoneQuestion ??= new Promise((resolve) => {
+        const dialog = $("phoneNotice");
+        renderPhoneNotice();
+        $("phoneDontShow").checked = false;
+        dialog.returnValue = "";
+        dialog.showModal();
+        dialog.addEventListener("close", () => {
+            const remember = $("phoneDontShow").checked;
+            try {
+                if (remember) localStorage.setItem(PHONE_KEY, "hidden");
+                if (dialog.returnValue === "run") sessionStorage.setItem(PHONE_KEY, "run");
+            } catch {}
+            phoneAnswered = remember || dialog.returnValue === "run";
+            phoneQuestion = null;
+            resolve(phoneAnswered);
+        }, { once: true });
+    });
+    return phoneQuestion;
+}
+
+function renderPhoneNotice() {
+    if (!PHONE) return;
+    $("phoneAndroid").hidden = PHONE !== "android";
+    $("phoneIphone").hidden = PHONE !== "iphone";
+    $("phoneAndroidSoon").hidden = !!SITE.playUrl;
+    const app = $("phoneAppLink");
+    app.hidden = PHONE !== "android";
+    app.textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
+    app.href = SITE.playUrl || "#apps";
+    app.target = SITE.playUrl ? "_blank" : "";
+    app.rel = SITE.playUrl ? "noopener" : "";
+    $("phoneComputer").textContent = t("phone.computer", { site: location.host || "Brulion" });
+    // The waiting list needs both addresses; until then the vote stands in for it.
+    $("waitlist").hidden = !WAITLIST_ON;
+    $("phoneVoteBox").hidden = WAITLIST_ON;
+}
+
+$("phoneAppLink").onclick = () => $("phoneNotice").close("app");
+
+// ---------- waiting lists (web only; the request and answers are documented in waitlist.js) ----------
+
+const WAITLIST_ON = !HOST && !!(SITE.waitlistUrl && pick(SITE.privacyUrl));
+// The consent record names this version; waitlist.js lists the text behind each one.
+const WAITLIST_CONSENT_VERSION = textHash(allLanguages("waitlist.consent").join("\n"));
+
+// Fills `slot` with a copy of the form. The phone notice is modal, so a toast would sit under it:
+// every result shows in the form itself.
+function setupWaitlist(slot, source, joinKey = "waitlist.join") {
+    const box = $("waitlistTemplate").content.firstElementChild.cloneNode(true);
+    const email = box.querySelector(".waitlist-email");
+    const consent = box.querySelector(".waitlist-consent");
+    const trap = box.querySelector(".waitlist-trap input");
+    const join = box.querySelector(".waitlist-join");
+    const status = box.querySelector(".waitlist-status");
+    const undo = box.querySelector(".waitlist-undo");
+    join.dataset.i18n = joinKey;
+    box.querySelector(".waitlist-privacy").href = pick(SITE.privacyUrl);
+    applyTranslations(box);
+    slot.replaceChildren(box);
+    email.oninput = () => email.setCustomValidity("");
+    consent.onchange = () => consent.setCustomValidity("");
+    // In the phone notice's form, Enter would close the notice instead.
+    email.onkeydown = (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            join.click();
+        }
+    };
+    join.onclick = async () => {
+        email.setCustomValidity("");
+        if (!email.value.trim() || !email.checkValidity()) {
+            email.setCustomValidity(t("waitlist.badEmail"));
+            email.reportValidity();
+            return;
+        }
+        if (!consent.checked) {
+            consent.setCustomValidity(t("waitlist.consentNeeded"));
+            consent.reportValidity();
+            return;
+        }
+        join.disabled = true;
+        status.textContent = "";
+        let outcome;
+        try {
+            const body = waitlistBody({ email: email.value, lang: getLang(), source, consentVersion: WAITLIST_CONSENT_VERSION,
+                                        page: consentPage(location.pathname, location.hash), trap: trap.value });
+            const response = await fetch(SITE.waitlistUrl, { method: "POST", body });
+            outcome = waitlistOutcome(response.status, await response.json().catch(() => null), location.origin);
+            if (!outcome.done) appendLog(3, `waiting list: HTTP ${response.status}`);
+        } catch (e) {
+            appendLog(3, `waiting list: ${e.message}`);
+            outcome = waitlistOutcome(0, null, location.origin);
+        }
+        status.textContent = t(outcome.key);
+        join.disabled = email.disabled = consent.disabled = outcome.done;
+        if (outcome.done) email.value = "";
+        undo.hidden = !outcome.remove;
+        if (outcome.remove) undo.href = outcome.remove;
+    };
+}
+
+// ---------- the desktop app's speed-up, under each new image (web only) ----------
+
+let funnelShown = 0;
+let funnel = null;
+
+function showFunnel(preset) {
+    if (PHONE) {
+        funnel = PHONE === "android" ? { android: true } : null;
+    } else {
+        const figures = HOST ? null : speedUp(BENCH_ROWS, preset);
+        funnel = figures && { figures, backend: backendFor(figures, funnelShown++) };
+    }
+    renderFunnel();
+}
+
+function renderFunnel() {
+    $("funnel").hidden = !funnel;
+    if (!funnel) return;
+    if (funnel.android) {
+        // No speed figure until the web is measured on a phone.
+        $("funnelText").textContent = t("funnel.android");
+        $("funnelLink").textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
+        $("funnelLink").href = SITE.playUrl || "#apps";
+        $("funnelLink").target = SITE.playUrl ? "_blank" : "";
+        $("funnelLink").rel = SITE.playUrl ? "noopener" : "";
+        $("funnelNote").textContent = "";
+        return;
+    }
+    $("funnelLink").textContent = t("funnel.link");
+    const { figures, backend } = funnel;
+    $("funnelText").textContent = t(backend === "cuda" ? "funnel.cuda" : "funnel.vulkan",
+                                    { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
+    $("funnelLink").href = SITE.landingUrl || "#apps";
+    const date = new Date(`${BENCH_SOURCE.date}T12:00:00`).toLocaleDateString(getLang(), { year: "numeric", month: "long", day: "numeric" });
+    $("funnelNote").textContent = BENCH_SOURCE.gpu ? t("funnel.note", { date, gpu: BENCH_SOURCE.gpu }) : t("funnel.noteNoGpu", { date });
 }
 
 function renderPresetOptions() {
     const current = $("preset").value || DEFAULT_PRESET;
     $("preset").replaceChildren();
     for (const [key, preset] of Object.entries(PRESETS)) {
-        const label = preset.gb ? `${pick(preset.name)} — ${preset.gb} GB` : pick(preset.name);
+        const label = preset.gb ? `${pick(preset.name)} — ${formatNumber(preset.gb)} GB` : pick(preset.name);
         $("preset").append(new Option(label, key));
     }
     $("preset").value = current;
 }
 
 let cachedNames = new Set();
+const GB = 1e9;
+// A number with exactly `digits` decimals, as the page's language writes it ("0,58" in Polish).
+const fixed = (value, digits) => formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+// A size with its unit: MB below 0.1 GB, where one decimal of a GB would read 0.0.
+const formatSize = (bytes) => bytes < GB / 10 ? `${formatNumber(Math.max(1, Math.round(bytes / 1e6)))} MB`
+    : `${formatNumber(bytes / GB, { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10 * GB ? 1 : 0 })} GB`;
+// The files a preset downloads, by their cache name.
+const presetFiles = (preset) => [...Object.values(preset.urls), ...(preset.loras ?? []).map((lora) => lora.url)]
+    .filter((url) => !/^desktop/.test(url)).map(cacheName);
+const sourceName = (source) => (typeof source === "string" ? cacheName(source) : source.name);
+const sizeOf = new Map();
+// Files the worker holds open, which OPFS refuses to delete: the loaded model's, and the LoRAs of
+// the last generation (the worker releases those when the next model loads).
+let modelFiles = new Set();
+let loraFiles = new Set();
+let loadedPreset = "";
 
 async function refreshCached() {
-    cachedNames = new Set((await listCachedModels()).map((f) => f.name));
+    const files = await listCachedModels();
+    cachedNames = new Set(files.map((f) => f.name));
+    sizeOf.clear();
+    for (const { name, size } of files) sizeOf.set(name, size);
     renderPresetMeta();
+    if (currentView === "models") renderModelsView();
 }
 
 function renderPresetMeta() {
     const key = $("preset").value;
     const preset = PRESETS[key];
     $("presetNote").textContent = pick(preset.note) ?? "";
+    $("presetVram").hidden = !preset.vramGb;
+    $("presetVram").textContent = preset.vramGb ? t("models.vram", { gb: formatNumber(preset.vramGb) }) : "";
     $("presetSize").hidden = !preset.gb;
-    $("presetSize").textContent = preset.gb ? t("model.size", { gb: preset.gb.toLocaleString(getLang()) }) : "";
-    const bench = presetSeconds(key);
-    $("presetSpeed").hidden = !bench?.web;
-    if (bench?.web) {
-        $("presetSpeed").textContent = `~${bench.web < 10 ? bench.web : Math.round(bench.web)} s · ${bench.size}²`;
-    }
+    $("presetSize").textContent = preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "";
+    const speed = speedText(key);
+    $("presetSpeed").hidden = !speed;
+    $("presetSpeed").textContent = speed;
     const urls = Object.values(preset.urls);
     $("presetCached").hidden = urls.length === 0 || !urls.every((url) => cachedNames.has(cacheName(url)));
     $("customFiles").open ||= key === "custom";
     $("modelLicense").hidden = !preset.hasLicense;
     renderModelState();
+    renderPresetList();
 }
 
 function applyPreset(name) {
@@ -131,8 +319,10 @@ function renderAspect() {
     const ratio = Number($("width").value) / Number($("height").value);
     for (const button of document.querySelectorAll("[data-aspect]")) {
         const [w, h] = button.dataset.aspect.split(":").map(Number);
-        button.setAttribute("aria-pressed", String(Math.abs(w / h - ratio) < 0.05));
+        // Sizes are rounded to multiples of 64, so 16:9 at 512² is 704 × 384: within 5 % counts.
+        button.setAttribute("aria-pressed", String(Math.abs(Math.log((w / h) / ratio)) < 0.05));
     }
+    renderComposer();
 }
 
 for (const button of document.querySelectorAll("[data-aspect]")) {
@@ -147,7 +337,10 @@ for (const button of document.querySelectorAll("[data-aspect]")) {
 $("width").oninput = $("height").oninput = renderAspect;
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
-$("randomSeedBtn").onclick = () => { $("seed").value = randomSeed(); };
+$("randomSeedBtn").onclick = () => {
+    $("seed").value = randomSeed();
+    renderComposer();
+};
 
 // ---------- input image ----------
 
@@ -168,10 +361,10 @@ async function setInputImage(blob) {
     $("applyInputSettings").hidden = !inputParams;
     if (inputImage) {
         $("inputThumb").src = URL.createObjectURL(blob);
-        $("inputImage").closest("details").open = true;
     } else {
         $("inputImage").value = "";
     }
+    renderComposer();
 }
 
 $("inputImage").onchange = () => setInputImage($("inputImage").files[0] ?? null);
@@ -244,13 +437,20 @@ function addLora(url = "", multiplier = 1, path = "") {
         row.querySelector(".url").value = url;
     }
     row.querySelector(".multiplier").value = multiplier;
-    row.querySelector(".remove").onclick = () => { row.remove(); renderLoraCount(); };
+    row.querySelector(".remove").onclick = () => {
+        const next = row.nextElementSibling ?? row.previousElementSibling;
+        row.remove();
+        renderLoraCount();
+        // The removed button had the focus; a keyboard user keeps their place in the popover.
+        (next?.querySelector(".remove") ?? $("addLora")).focus();
+    };
     $("loras").append(row);
     renderLoraCount();
 }
 
 function renderLoraCount() {
     $("loraCount").textContent = $("loras").children.length || "";
+    renderComposer();
 }
 
 function loraSources() {
@@ -264,7 +464,7 @@ function loraSources() {
 
 $("addLora").onclick = () => addLora();
 // A desktop host without a file picker has no way to pass a LoRA.
-if (HOST && !hostChooseLora) $("loras").closest("details").hidden = true;
+if (HOST && !hostChooseLora) $("chipLora").hidden = true;
 
 // ---------- worker ----------
 
@@ -279,9 +479,63 @@ let cancelRequested = false;
 let deviceLost = false;
 let previewStats = null;
 let phase = "";
+// Where the step rate counts from: a lazy load in the middle of sampling restarts it.
+let samplingFrom = { time: 0, step: 0 };
+// The stage a lazy load interrupted: the engine loads weights inside a stage (the diffusion model
+// at sampling's first event, the VAE in its decode) and doesn't send that stage again afterwards.
+let resumeStage = null;
+const STAGE_STATUS = { loading: "status.loadingModel", preparing: "status.preparing", vae_encode: "status.encoding",
+                       vae_decode: "status.decoding" };
+
+// A stage's bar and, while generating, its status. Weights load whenever a part of the model is
+// first needed, also during sampling, and every such load shows "Loading the model…" with its
+// share of the tensors.
+function showStage(msg) {
+    // A stage without a count shows a moving bar, not one stuck at 0.
+    if (msg.total > 0) {
+        $("progress").max = msg.total;
+        $("progress").value = msg.completed;
+    } else {
+        $("progress").removeAttribute("value");
+    }
+    if (phase !== "generate") return;
+    if (msg.stage === "sampling" && msg.total > 0) {
+        if (msg.completed === 0) samplingFrom = { time: performance.now(), step: 0 };
+        const steps = msg.completed - samplingFrom.step;
+        const seconds = steps > 0 ? (performance.now() - samplingFrom.time) / 1000 / steps : 0;
+        const rate = seconds > 0 && seconds < 1000 ? fixed(seconds, seconds < 10 ? 2 : 1) : "";
+        setStatus(rate ? "status.stepRate" : "status.step", { step: msg.completed, steps: msg.total, rate });
+    } else if (msg.stage === "loading" && msg.total > 0) {
+        setStatus("status.loadingShare", { share: formatNumber(msg.completed / msg.total, { style: "percent" }) });
+    } else {
+        // A stage the page has no name for says "Working…" rather than keep the last status.
+        setStatus(STAGE_STATUS[msg.stage] ?? "status.working");
+    }
+}
 let batch = null;
 let status = { key: "status.pickModel", vars: {} };
 let benchLabel = null;
+// Choosing a model only prepares it; its weights load with the first image, lazily, also
+// mid-sampling, so only a finished first image proves them loaded: a cancelled or
+// failed one leaves the dot neutral.
+let weightsReady = false;
+// The queue (queue.js): the waiting jobs and the running one, in order.
+let jobs = [];
+let currentJob = null;
+let queueRestored = false;
+const held = () => jobs.filter((job) => job.held);
+// This tab's saved jobs carry its id; the lock tells other tabs it is still running them.
+const TAB = crypto.randomUUID();
+const tabLocked = navigator.locks
+    ? new Promise((resolve) => navigator.locks.request(ownerLock(TAB), () => {
+        resolve();
+        return new Promise(() => {});
+    }))
+    : Promise.resolve();
+let benchRunning = false;
+let nextGroup = 1;
+let lastJobId = 0;
+const nextJobId = () => (lastJobId = Math.max(lastJobId + 1, Date.now() * 1000));
 
 worker.onmessage = ({ data: msg }) => {
     switch (msg.type) {
@@ -294,15 +548,26 @@ worker.onmessage = ({ data: msg }) => {
         case "download":
             $("progress").max = msg.total > 0 ? msg.total : 1;
             $("progress").value = msg.total > 0 ? msg.done : 0;
-            setStatus("status.downloading", { name: msg.name, done: Math.round(msg.done / 2 ** 20),
-                                              total: msg.total > 0 ? Math.round(msg.total / 2 ** 20) : "?" });
+            setStatus("status.downloading", { name: msg.name, done: formatNumber(Math.round(msg.done / 1e6)),
+                                              total: msg.total > 0 ? formatNumber(Math.round(msg.total / 1e6)) : "?" });
+            break;
+        // The web engine's stages. The desktop host still sends "progress" (sampling steps only).
+        case "stage":
+            showStage(msg);
+            if (phase !== "generate") break;
+            if (msg.stage !== "loading" && msg.stage !== "preparing") {
+                resumeStage = msg;
+            } else if (msg.stage === "loading" && msg.total > 0 && msg.completed >= msg.total && resumeStage) {
+                if (resumeStage.stage === "sampling") samplingFrom = { time: performance.now(), step: resumeStage.completed };
+                showStage(resumeStage);
+            }
             break;
         case "progress":
             $("progress").max = msg.steps;
             $("progress").value = msg.step;
             if (phase === "generate") {
                 const done = msg.step >= msg.steps;
-                const rate = msg.time > 0 && msg.time < 1000 ? msg.time.toFixed(msg.time < 10 ? 2 : 1) : "";
+                const rate = msg.time > 0 && msg.time < 1000 ? fixed(msg.time, msg.time < 10 ? 2 : 1) : "";
                 setStatus(done ? "status.decoding" : rate ? "status.stepRate" : "status.step",
                           { step: msg.step, steps: msg.steps, rate });
             }
@@ -363,9 +628,18 @@ function renderStatus() {
 function setRunning(value) {
     running = value;
     $("load").disabled = value || deviceLost;
-    $("generate").disabled = value || deviceLost;
+    $("generate").disabled = benchRunning || deviceLost;
+    $("modelsBusy").hidden = !value;
     $("cancel").disabled = !value;
     $("runBench").disabled = value || deviceLost;
+    // A stage without a count leaves the bar moving; idle, it stands still.
+    if (!value && $("progress").matches(":indeterminate")) $("progress").value = 0;
+    for (const button of document.querySelectorAll("#modelCards button[data-state]")) {
+        button.disabled = value || deviceLost || button.dataset.state === "loaded";
+    }
+    for (const button of document.querySelectorAll("#modelCards button[data-action=delete], #cachedModels button")) {
+        button.disabled = value || button.dataset.blocked === "1";
+    }
 }
 
 // Luminance mean and spread, plus the mean difference between horizontal neighbours:
@@ -435,7 +709,7 @@ async function checkSupport() {
             adapterName = [vendor || "unknown", architecture].filter(Boolean).join(" / ");
             $("gpuChip").textContent = description || adapterName;
             $("gpuChip").title = adapterName;
-            $("gpuChip").className = "chip ok";
+            $("gpuChip").classList.add("ok");
             $("gpuChip").hidden = false;
             // Phones report small binding limits (128 MiB on Adreno); desktops report 1-4 GiB.
             if (adapter.limits.maxStorageBufferBindingSize < 2 ** 30 || navigator.userAgentData?.mobile) {
@@ -456,6 +730,7 @@ async function checkSupport() {
 }
 
 let supportProblems = [];
+let setupAutoOpened = false;
 let sessionEvent = null;
 
 // Visitors whose time zone is in Europe (EU, EEA, UK, Switzerland and EU regions elsewhere) start
@@ -485,22 +760,31 @@ function renderSupport() {
     $("setupGpu").hidden = !adapterName && !problems;
     $("setupGpu").textContent = problems ? t("setup.problem") : t("setup.ok", { gpu: $("gpuChip").textContent });
     $("setupGpu").className = problems ? "chip warn" : "chip ok";
-    if (problems) {
-        $("setupPanel").open = true;
+    // Once per page load: a language switch renders this again and must not reopen a closed panel.
+    if (problems && !setupAutoOpened) {
+        setupAutoOpened = true;
+        if (!$("setupPanel").open) {
+            setupOpenedByPage = true;
+            $("setupPanel").open = true;
+        }
     }
 }
 
-// The setup panel starts open on desktops, where the dual-GPU steps matter, and remembers
-// whether the visitor closed it.
-const SETUP_KEY = "sd-web.setupClosed";
-let setupClosed = null;
+// The setup panel is a slim bar showing the GPU in use. It opens by itself only when the browser
+// or GPU needs attention, and otherwise stays as the visitor last left it. The older
+// sd-web.setupClosed key was also written when the page opened the panel, so it isn't read.
+const SETUP_KEY = "sd-web.setupOpen";
+let setupOpenedByPage = false;
 try {
-    setupClosed = localStorage.getItem(SETUP_KEY);
+    $("setupPanel").open = localStorage.getItem(SETUP_KEY) === "1";
 } catch {}
-$("setupPanel").open = setupClosed === null ? !matchMedia("(max-width: 900px)").matches : setupClosed !== "1";
 $("setupPanel").addEventListener("toggle", () => {
+    if (setupOpenedByPage) {
+        setupOpenedByPage = false;
+        return;
+    }
     try {
-        localStorage.setItem(SETUP_KEY, $("setupPanel").open ? "0" : "1");
+        localStorage.setItem(SETUP_KEY, $("setupPanel").open ? "1" : "0");
     } catch {}
 });
 
@@ -555,22 +839,31 @@ function loadKeyOf(sources, options) {
 }
 
 function renderModelState() {
-    $("modelState").textContent = modelLoaded ? t("model.loaded", { name: loadedName }) : t("model.notLoaded");
+    $("modelState").textContent = !modelLoaded ? t("model.notLoaded")
+        : t(weightsReady ? "model.loaded" : "model.ready", { name: loadedName });
+    renderComposer();
 }
+
+function markWeightsReady() {
+    if (weightsReady || !modelLoaded) return;
+    weightsReady = true;
+    renderModelState();
+    if (currentView === "models") renderModelCards();
+}
+
+// The model chip names the model Generate will use; its dot is on when that model is loaded.
+initComposer({
+    modelInfo() {
+        const current = modelLoaded && loadKeyOf(currentSources(), currentLoadOptions()) === loadedKey;
+        return { name: current ? loadedName : presetName($("preset").value), loaded: current && weightsReady, ready: current };
+    },
+});
 
 // The model licenses (CreativeML Open RAIL++-M, Stability AI Community License) require their
 // use restrictions to be an enforceable part of the user's agreement, so the terms are accepted
 // explicitly once per browser and the acceptance is kept with its time. The version is a hash of
 // the terms in every language, so any change to them asks for acceptance again.
 const TERMS_KEY = "sd-web.termsAccepted";
-
-function textHash(text) {
-    let h = 0x811c9dc5;
-    for (const c of text) {
-        h = Math.imul(h ^ c.codePointAt(0), 0x01000193) >>> 0;
-    }
-    return h.toString(16).padStart(8, "0");
-}
 
 const TERMS_VERSION = textHash(["about.terms", "terms.agree"].flatMap(allLanguages).join("\n"));
 let termsAccepted = false;
@@ -613,13 +906,17 @@ $("termsAgree").onchange = () => {
 };
 
 // Loads the model described by the form unless it is already loaded. Callers own setRunning.
-async function ensureLoaded() {
+async function ensureLoaded(job = formSnapshot()) {
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
+        return false;
+    }
     if (!(await ensureTermsAccepted())) {
         setStatus("status.termsNeeded");
         return false;
     }
-    const sources = currentSources();
-    const options = currentLoadOptions();
+    const sources = job.sources;
+    const options = job.loadOptions;
     const key = loadKeyOf(sources, options);
     if (modelLoaded && key === loadedKey) {
         return true;
@@ -633,18 +930,29 @@ async function ensureLoaded() {
     $("progress").value = 0;
     setStatus("status.loading", { name: main.name ?? cacheName(main) });
     const sourceNames = Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, v.name ?? v]));
-    track("load_start", { preset: $("preset").value, sources: sourceNames, options });
+    track("load_start", { preset: job.params.preset, sources: sourceNames, options });
     modelLoaded = false;
+    weightsReady = false;
     try {
-        const { ok, seconds } = await call("load", { sources, options });
+        const loras = HOST ? [] : job.loraSources.map(({ source }) => source);
+        loraFiles = new Set();
+        modelFiles = new Set();
+        const { ok, seconds } = await call("load", { sources, options, loras });
+        if (!HOST) modelFiles = new Set(Object.values(sources).map(sourceName));
         modelLoaded = ok;
         loadedKey = ok ? key : "";
-        loadedName = $("preset").value === "custom" ? (main.name ?? cacheName(main)) : presetName($("preset").value);
-        setStatus(ok ? "status.loaded" : "status.loadFailed", { s: seconds.toFixed(1) });
+        loadedName = job.params.presetName;
+        loadedPreset = ok ? job.params.preset : "";
+        setStatus(ok ? "status.ready" : "status.loadFailed", { s: fixed(seconds, 1) });
         (ok ? track : trackFailure)("load_end", { ok, seconds, phases: takePhases() });
     } catch (e) {
-        setStatus("status.loadFailedMsg", { msg: e.message });
-        trackFailure("load_end", { ok: false, error: redactError(e.message) });
+        if (cancelRequested) {
+            setStatus("status.cancelled");
+            track("load_end", { ok: false, cancelled: true });
+        } else {
+            setStatus("status.loadFailedMsg", { msg: e.message });
+            trackFailure("load_end", { ok: false, error: redactError(e.message) });
+        }
     } finally {
         phase = "";
         if (deviceLost) {
@@ -664,6 +972,8 @@ $("load").onclick = async () => {
         await ensureLoaded();
     } finally {
         setRunning(false);
+        // Jobs added while it loaded start now.
+        pumpQueue();
     }
 };
 
@@ -690,8 +1000,23 @@ function generationParams() {
     };
 }
 
-// Runs one generation and returns { image, seconds, options } or null.
-async function runGeneration(params, { telemetry = true } = {}) {
+// Everything a generation needs, read from the form when Generate is pressed.
+function formSnapshot() {
+    const params = generationParams();
+    const sources = currentSources();
+    const main = sources.model ?? sources.diffusionModel;
+    return {
+        params: { ...params, presetName: params.preset === "custom" && main ? sourceName(main) : presetName(params.preset) },
+        sources,
+        loadOptions: currentLoadOptions(),
+        loraSources: loraSources(),
+        input: params.inputMode ? inputBlob : null,
+    };
+}
+
+// Runs one generation and returns { image, seconds, options } or null. A job brings its own LoRAs
+// and input image; without one they come from the form (the benchmark).
+async function runGeneration(params, { telemetry = true, job = null } = {}) {
     const preset = PRESETS[params.preset] ?? PRESETS.custom;
     if (preset.contentFilter && !promptAllowed(params.prompt)) {
         setStatus("status.blockedPrompt");
@@ -710,15 +1035,24 @@ async function runGeneration(params, { telemetry = true } = {}) {
         vaeTileSize: params.vaeTileSize,
         strength: params.strength,
         extraSampleArgs: preset.extraSampleArgs ?? "",
-        loras: loraSources(),
+        loras: job ? job.loraSources : loraSources(),
     };
-    const input = params.inputMode ? inputBlob : null;
-    if (params.inputMode === "init") {
-        options.initImage = imagePixels(inputImage, options.width, options.height, true);
-    } else if (params.inputMode === "ref") {
-        options.refImages = [imagePixels(inputImage, options.width, options.height, false)];
+    const input = params.inputMode ? (job ? job.input : inputBlob) : null;
+    if (input) {
+        // Each job decodes its own picture, so the one in the form can change meanwhile.
+        const bitmap = await createImageBitmap(input);
+        try {
+            if (params.inputMode === "init") {
+                options.initImage = imagePixels(bitmap, options.width, options.height, true);
+            } else if (params.inputMode === "ref") {
+                options.refImages = [imagePixels(bitmap, options.width, options.height, false)];
+            }
+        } finally {
+            bitmap.close();
+        }
     }
     phase = "generate";
+    resumeStage = null;
     $("progress").value = 0;
     setStatus("status.generating");
     setPrompts([params.prompt, options.prompt, options.negativePrompt]);
@@ -729,9 +1063,13 @@ async function runGeneration(params, { telemetry = true } = {}) {
         track("generate_start", { ...rest, promptLength: prompt.length, negativePromptLength: negativePrompt.length,
                                   inputMode: params.inputMode, loraCount: loras.length });
     }
+    const started = performance.now();
     try {
+        if (!HOST) loraFiles = new Set(loras.map(({ source }) => sourceName(source)));
         const { image, seconds, blocked } = await call("generate", { options });
         if (blocked) {
+            // An image blocked after it was made still loaded the weights; a blocked prompt didn't run.
+            if (blocked !== "prompt") markWeightsReady();
             setStatus(blocked === "prompt" ? "status.blockedPrompt" : "status.blockedImage");
             return null;
         }
@@ -745,6 +1083,7 @@ async function runGeneration(params, { telemetry = true } = {}) {
         // Fails closed: if the filter cannot run, the error below keeps the image hidden. The
         // desktop host has filtered and marked its PNG already.
         if (preset.contentFilter && !image.png && !(await imageAllowed(image)).allowed) {
+            markWeightsReady();
             setStatus("status.blockedImage");
             return null;
         }
@@ -755,8 +1094,15 @@ async function runGeneration(params, { telemetry = true } = {}) {
             (flat ? trackFailure : track)("generate_end", { ok: true, flat, seconds, phases: takePhases(), width: image.width,
                                                            height: image.height, brightness, preview: previewStats });
         }
+        markWeightsReady();
         return { image, seconds, input };
     } catch (e) {
+        // Engines built before the LTO exception fix end a cancelled generation by throwing.
+        if (cancelRequested) {
+            setStatus("status.cancelled");
+            if (telemetry) track("generate_end", { ok: false, cancelled: true, seconds: (performance.now() - started) / 1000 });
+            return null;
+        }
         setStatus("status.genFailedMsg", { msg: e.message });
         if (telemetry) trackFailure("generate_end", { ok: false, error: redactError(e.message) });
         return null;
@@ -779,12 +1125,13 @@ async function markedPng(image, params, { input = null, created = Date.now() } =
     const canvas = new OffscreenCanvas(image.width, image.height);
     canvas.getContext("2d").putImageData(await watermark(toImageData(image)), 0, 0);
     const edited = params.inputMode === "init" || params.inputMode === "ref";
+    const shared = gallery.shareableParams(params);
     const png = await gallery.withPngText(await canvas.convertToBlob({ type: "image/png" }), {
-        parameters: gallery.a1111Parameters(params),
-        "sd-web": JSON.stringify(params),
-        "XML:com.adobe.xmp": aiXmp({ model: params.presetName, created, edited }),
+        parameters: gallery.a1111Parameters(shared),
+        "sd-web": JSON.stringify(shared),
+        "XML:com.adobe.xmp": aiXmp({ model: shared.presetName, created, edited }),
     });
-    return signContentCredentials(png, { model: params.presetName, edited, input, tsaUrl: SITE.tsaUrl,
+    return signContentCredentials(png, { model: shared.presetName, edited, input, tsaUrl: SITE.tsaUrl,
                                          warn: (message) => appendLog(3, message) });
 }
 
@@ -846,64 +1193,436 @@ async function saveToGallery(params, image, input) {
         }
     }
     await refreshGallery();
-    return true;
+    return record;
 }
 
+// ---------- queue ----------
+
+// The folder permission needs the click's user gesture, so it is asked when jobs are added or continued.
+async function askFolderPermission() {
+    if (!folderHandle) return;
+    let granted = false;
+    try {
+        granted = await gallery.ensureFolderPermission(folderHandle);
+    } catch {}
+    if (!granted) {
+        toast(t("toast.folderDenied"));
+    }
+}
+
+// Generate adds "× N" jobs with every setting as it is now, while one may be running.
 $("generate").onclick = async () => {
-    if (running) return;
-    if (PRESETS[$("preset").value]?.contentFilter && !promptAllowed($("prompt").value)) {
-        setStatus("status.blockedPrompt"); // before loading a multi-GB model for nothing
+    if (benchRunning || deviceLost) return;
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
         return;
     }
-    if (folderHandle) {
-        // Must run while the click still counts as a user gesture.
-        let granted = false;
-        try {
-            granted = await gallery.ensureFolderPermission(folderHandle);
-        } catch {}
-        if (!granted) {
-            toast(t("toast.folderDenied"));
-        }
+    if (PRESETS[$("preset").value]?.contentFilter && !promptAllowed($("prompt").value)) {
+        setStatus("status.blockedPrompt"); // before queueing a multi-GB model for nothing
+        return;
     }
-    const count = Math.min(16, Math.max(1, Number($("count").value) || 1));
-    cancelRequested = false;
-    setRunning(true);
-    try {
-        if (!(await ensureLoaded())) {
-            return;
-        }
-        if (matchMedia("(max-width: 900px)").matches) {
-            $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-        const firstSeed = Number($("seed").value);
-        for (let i = 0; i < count && !cancelRequested && !deviceLost; i++) {
-            if ($("randomSeed").checked) {
-                $("seed").value = randomSeed();
-            } else if (i > 0) {
-                $("seed").value = firstSeed + i;
-            }
-            batch = { i: i + 1, n: count };
-            const params = generationParams();
-            const result = await runGeneration(params);
-            if (!result) {
-                break;
-            }
-            const saved = await saveToGallery({ ...params, width: result.image.width, height: result.image.height,
-                                                seconds: +result.seconds.toFixed(2) }, result.image, result.input);
-            if (!saved) {
-                break;
-            }
-            setStatus("status.done", { s: result.seconds.toFixed(1) });
-        }
-        if (count > 1 && !$("randomSeed").checked) {
-            $("seed").value = firstSeed;
-        }
-    } finally {
-        batch = null;
-        renderStatus();
-        setRunning(false);
+    if (!(await ensureTermsAccepted())) {
+        setStatus("status.termsNeeded");
+        return;
     }
+    await askFolderPermission();
+    const snapshot = formSnapshot();
+    if (!(snapshot.sources.model ?? snapshot.sources.diffusionModel)) {
+        setStatus("status.pickFirst");
+        return;
+    }
+    const seeds = groupSeeds($("count").value, { seed: Number($("seed").value), newSeedEach: $("randomSeed").checked, draw: randomSeed });
+    if ($("randomSeed").checked) {
+        $("seed").value = seeds[0];
+        renderComposer();
+    }
+    addJobs(snapshot, seeds);
+    if (matchMedia("(max-width: 900px)").matches) {
+        $("frame").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    pumpQueue();
 };
+
+// One job per seed, each a snapshot of `snapshot`; saved at once, so a reload brings them back.
+function addJobs(snapshot, seeds, extra = {}) {
+    const added = makeJobs(snapshot, seeds, { group: nextGroup++, nextId: nextJobId }).map((job) => ({ ...job, ...extra }));
+    jobs.push(...added);
+    tabLocked.then(() => queueStore.saveJobs(added.map((job) => ({ ...toStored(job), owner: TAB }))))
+        .catch((e) => appendLog(3, `could not save the queue: ${e.message}`));
+    renderQueue();
+    return added;
+}
+
+// Runs the next job, then the one after. A failed or cancelled model load, a failed generation
+// and a lost device hold the jobs waiting then (they would most likely fail the same way) until
+// Continue; a cancelled or blocked image ends only its own job. Jobs added later run.
+async function pumpQueue() {
+    if (currentJob || running || benchRunning || deviceLost) return;
+    const job = nextWaiting(jobs);
+    if (!job) return;
+    currentJob = job;
+    cancelRequested = false;
+    batch = job.count > 1 ? { i: job.index, n: job.count } : null;
+    setRunning(true);
+    renderQueue();
+    let stop = false;
+    let keep = false;
+    let outcome = null;
+    try {
+        if (!(await phoneNoticeAnswered()) || !(await ensureTermsAccepted())) {
+            // Not an answer yet, not a failure: the job waits, held, with the others.
+            keep = true;
+            stop = true;
+            setStatus(phoneAnswered ? "status.termsNeeded" : "status.phoneNotice");
+        } else if (!(await ensureLoaded(job))) {
+            stop = true;
+        } else if (cancelRequested) {
+            setStatus("status.cancelled");
+            outcome = { cancelled: true };
+        } else {
+            const result = await runGeneration(job.params, { job });
+            if (result) {
+                const seconds = +result.seconds.toFixed(2);
+                const saved = await saveToGallery({ ...job.params, width: result.image.width, height: result.image.height, seconds },
+                                                  result.image, result.input);
+                if (saved) {
+                    setStatus("status.done", { s: fixed(result.seconds, 1) });
+                    showFunnel(job.params.preset);
+                    outcome = { id: saved.id, seed: job.params.seed, width: result.image.width, height: result.image.height, seconds };
+                } else {
+                    stop = true;
+                }
+            } else {
+                stop = !cancelRequested && !["status.blockedPrompt", "status.blockedImage"].includes(status.key);
+                outcome = cancelRequested ? { cancelled: true }
+                    : status.key === "status.blockedPrompt" ? { blocked: "prompt", reason: "the model's content filter refused the prompt" }
+                    : status.key === "status.blockedImage" ? { blocked: "image", reason: "the model's content filter withheld the image" }
+                    : null;
+            }
+        }
+    } catch (e) {
+        stop = true;
+        setStatus("status.genFailedMsg", { msg: e.message });
+    } finally {
+        if (!keep) {
+            jobs = jobs.filter((other) => other !== job);
+            queueStore.deleteJob(job.id).catch(() => {});
+            settleAgentJob(job, outcome ?? { error: $("status").textContent });
+        }
+        currentJob = null;
+        batch = null;
+        if ((stop || deviceLost) && jobs.length) {
+            for (const other of jobs) {
+                other.held = true;
+                // The agent hears why; its jobs stay in the queue for the user to continue or clear.
+                settleAgentJob(other, { held: true, reason: $("status").textContent });
+            }
+            queueRestored = false;
+        }
+        setRunning(false);
+        renderStatus();
+        renderQueue();
+        pumpQueue();
+    }
+}
+
+// The running job is cancelled, never removed under the engine.
+function removeJobs(list) {
+    const removed = list.filter((job) => job !== currentJob);
+    jobs = jobs.filter((job) => !removed.includes(job));
+    for (const job of removed) {
+        queueStore.deleteJob(job.id).catch(() => {});
+        settleAgentJob(job, { cancelled: true });
+    }
+    renderQueue();
+}
+
+function queueButton(text, label, onclick, className = "ghost") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = text;
+    button.setAttribute("aria-label", label);
+    button.onclick = onclick;
+    return button;
+}
+
+function renderGroup({ jobs: members }) {
+    const first = members[0];
+    const item = document.createElement("li");
+    item.className = "queue-group";
+    const head = document.createElement("div");
+    head.className = "queue-head";
+    const summary = document.createElement("span");
+    summary.className = "queue-summary";
+    const prompt = first.params.prompt.trim();
+    summary.textContent = [prompt.length > 60 ? `${prompt.slice(0, 59)}…` : prompt || "—", first.params.presetName,
+                           `${first.params.width} × ${first.params.height}`].join(" · ");
+    summary.title = prompt;
+    head.append(summary);
+    const waiting = members.filter((job) => job !== currentJob);
+    if (waiting.length > 1) {
+        head.append(queueButton(t("queue.removeAll"), `${t("queue.removeAll")}: ${summary.textContent}`, () => removeJobs(waiting)));
+    }
+    const list = document.createElement("ul");
+    list.className = "queue-jobs";
+    // One small chip per image, so a group of 16 stays a few lines; the buttons name the image in full.
+    list.append(...members.map((job) => {
+        const row = document.createElement("li");
+        const runningNow = job === currentJob;
+        row.className = runningNow ? "running" : "";
+        const label = document.createElement("span");
+        label.textContent = [t("chip.seed", { n: job.params.seed }), runningNow ? t("queue.running") : ""].filter(Boolean).join(" · ");
+        const full = [job.count > 1 ? t("status.batch", { i: job.index, n: job.count }) : "", t("chip.seed", { n: job.params.seed }),
+                      t(runningNow ? "queue.running" : job.held ? "queue.held" : "queue.waiting"), job.agent ? t("queue.byAgent") : ""]
+            .filter(Boolean).join(" · ");
+        if (job.held) row.classList.add("held");
+        if (job.agent) row.classList.add("agent");
+        row.title = full;
+        row.append(label, runningNow
+            ? queueButton(t("gen.cancel"), `${t("gen.cancel")}: ${full}`, () => $("cancel").click(), "ghost")
+            : queueButton("×", `${t("queue.remove")}: ${full}`, () => removeJobs([job]), "ghost remove"));
+        return row;
+    }));
+    item.append(head, list);
+    return item;
+}
+
+function renderQueue() {
+    renderAgentBar();
+    const label = $("generate").querySelector("[data-i18n]");
+    label.dataset.i18n = currentJob || jobs.length ? "gen.addToQueue" : "gen.generate";
+    label.textContent = t(label.dataset.i18n);
+    $("queue").hidden = !jobs.length;
+    $("queuePaused").hidden = !held().length;
+    if (held().length) {
+        $("queuePausedText").textContent = tp(queueRestored ? "queue.restored" : "queue.stopped", held().length);
+    }
+    $("queueList").replaceChildren(...groupsOf(jobs).map(renderGroup));
+    if (currentView === "models") renderModelCards();
+}
+
+$("queueContinue").onclick = async () => {
+    if (deviceLost) {
+        setStatus("status.deviceLost");
+        return;
+    }
+    if (!(await phoneNoticeAnswered())) {
+        setStatus("status.phoneNotice");
+        return;
+    }
+    await askFolderPermission();
+    for (const job of jobs) job.held = false;
+    renderQueue();
+    pumpQueue();
+};
+$("queueClear").onclick = () => removeJobs(held());
+
+// ---------- AI agents (WebMCP, web only): the page's side of webmcp.js ----------
+
+// An agent's generate call waits on its jobs: job id → resolve(outcome).
+const agentWaiters = new Map();
+
+function settleAgentJob(job, outcome) {
+    const resolve = agentWaiters.get(job.id);
+    if (!resolve) return;
+    agentWaiters.delete(job.id);
+    resolve(outcome);
+}
+
+// While an agent's images wait or run the user sees it and can cancel them.
+function renderAgentBar() {
+    const active = jobs.filter((job) => job.agent && !job.held);
+    $("agentBar").hidden = !active.length;
+    if (active.length) $("agentBarText").textContent = tp("agent.working", active.length);
+}
+
+$("agentCancel").onclick = () => {
+    if (currentJob?.agent && running) {
+        cancelRequested = true;
+        worker.postMessage({ type: "cancel" });
+    }
+    removeJobs(jobs.filter((job) => job.agent && !job.held));
+};
+
+function termsAcceptedNow() {
+    try {
+        termsAccepted ||= JSON.parse(localStorage.getItem(TERMS_KEY))?.version === TERMS_VERSION;
+    } catch {}
+    return HOST || termsAccepted;
+}
+
+function agentSettings() {
+    return { model: $("preset").value, negativePrompt: $("negativePrompt").value, width: Number($("width").value),
+             height: Number($("height").value), steps: Number($("steps").value), cfg: Number($("cfg").value), seed: Number($("seed").value),
+             randomSeed: $("randomSeed").checked, count: Number($("count").value) || 1 };
+}
+
+const blobAsDataUrl = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+});
+
+// What the tools may do: the same as the form and the gallery view, nothing that deletes.
+const agentPage = {
+    models() {
+        return Object.entries(PRESETS).filter(([key, preset]) => key !== "custom" && Object.keys(preset.urls ?? {}).length)
+            .map(([id, preset]) => ({
+                id, name: pick(preset.name), note: pick(preset.note) ?? "", downloadGb: preset.gb ?? null, gpuMemoryGb: preset.vramGb ?? null,
+                defaults: { width: preset.gen?.width, height: preset.gen?.height, steps: preset.gen?.steps, cfg: preset.gen?.cfg },
+                inputImage: preset.gen?.inputMode || null, contentFilter: !!preset.contentFilter,
+                state: presetState(id), chosen: $("preset").value === id,
+            }));
+    },
+    chooseModel(id) {
+        choosePreset(id);
+        renderComposer();
+        toast(t("agent.chose", { name: presetName(id) }));
+        return { model: id, settings: agentSettings() };
+    },
+    setSettings(values) {
+        for (const [key, value] of Object.entries(values)) {
+            const field = $(key);
+            if (key === "randomSeed") {
+                field.checked = value;
+                field.dispatchEvent(new Event("change"));
+            } else {
+                field.value = String(value);
+                field.dispatchEvent(new Event("input"));
+            }
+        }
+        renderComposer();
+        toast(t("agent.settings"));
+        return agentSettings();
+    },
+    // Through the queue, with the user's own rules: terms, the phone notice, the content filter,
+    // marking and the gallery. Waits for the images and returns their gallery ids.
+    async generate({ prompt, negativePrompt, width, height, steps, cfg, seed, count, strength, inputImage }) {
+        if (deviceLost) return { error: "The graphics device was lost; the user has to reload the page." };
+        if (benchRunning) return { error: "The benchmark is running; try again when it has finished." };
+        if (!phoneAnswered) {
+            phoneNoticeAnswered();
+            return { error: "This is a phone: the user has to choose \"Run in the browser anyway\" in the page first. The page is asking now." };
+        }
+        if (!termsAcceptedNow()) {
+            ensureTermsAccepted();
+            return { error: "The user has to accept the terms of use in the page first. The page is asking now; try again after that." };
+        }
+        const snapshot = formSnapshot();
+        if (!(snapshot.sources.model ?? snapshot.sources.diffusionModel)) return { error: "No model is chosen: use choose_model first." };
+        const preset = PRESETS[snapshot.params.preset];
+        if (preset?.contentFilter && !promptAllowed(prompt)) {
+            return { blocked: "prompt", reason: "the model's content filter refused the prompt" };
+        }
+        const params = { ...snapshot.params, prompt };
+        for (const [key, value] of Object.entries({ negativePrompt, width, height, steps, cfg, strength })) {
+            if (value !== undefined) params[key] = value;
+        }
+        if (inputImage) {
+            if (!preset?.gen?.inputMode) return { error: `${presetName(snapshot.params.preset)} takes no input image.` };
+            try {
+                (await createImageBitmap(inputImage)).close();
+            } catch {
+                return { error: "inputImage could not be decoded as an image." };
+            }
+            params.inputMode = preset.gen.inputMode;
+        } else {
+            params.inputMode = "";
+        }
+        const seeds = groupSeeds(count, { seed: seed ?? Number($("seed").value), newSeedEach: seed === undefined && $("randomSeed").checked,
+                                          draw: randomSeed });
+        const added = addJobs({ ...snapshot, params, input: inputImage }, seeds, { agent: true });
+        const outcomes = added.map((job) => new Promise((resolve) => agentWaiters.set(job.id, resolve)));
+        pumpQueue();
+        return { images: await Promise.all(outcomes) };
+    },
+    async readGallery({ limit, offset, withImages }) {
+        const all = await gallery.listImages();
+        const records = all.slice(offset, offset + limit);
+        const images = [];
+        for (const record of records) {
+            const p = record.params ?? {};
+            const item = { id: record.id, created: new Date(record.created).toISOString(), prompt: p.prompt ?? "", negativePrompt: p.negativePrompt ?? "",
+                           model: p.presetName ?? "", width: record.width, height: record.height, steps: p.steps, cfg: p.cfg, seed: p.seed,
+                           seconds: p.seconds };
+            if (withImages) item.image = await blobAsDataUrl((await gallery.getImage(record.id)).blob);
+            images.push(item);
+        }
+        toast(tp("agent.readGallery", images.length));
+        return { total: all.length, images };
+    },
+};
+
+// Jobs saved by a tab that closed or crashed come back held, with Continue and Clear; those of
+// another tab still open stay with it.
+async function restoreQueue() {
+    let records = [];
+    try {
+        await tabLocked;
+        records = await queueStore.loadJobs();
+    } catch (e) {
+        appendLog(3, `could not read the saved queue: ${e.message}`);
+        return;
+    }
+    await Promise.all(ownersOf(records).map(adoptJobsOf));
+}
+
+// A page that reloads or navigates away releases its lock a moment after the new page starts, so
+// an owner's lock is waited for briefly; holding it, this tab takes that owner's jobs, so no other
+// tab takes them too. A tab still open after the wait keeps its jobs.
+const OWNER_RELEASE_MS = 5000;
+
+async function adoptJobsOf(owner) {
+    const take = async () => {
+        const left = ownedBy(await queueStore.loadJobs(), owner);
+        await queueStore.saveJobs(left.map((record) => ({ ...record, owner: TAB })));
+        return left;
+    };
+    let records;
+    try {
+        records = navigator.locks
+            ? await navigator.locks.request(ownerLock(owner), { signal: AbortSignal.timeout(OWNER_RELEASE_MS) }, take)
+            : await take();
+    } catch (e) {
+        if (e.name !== "TimeoutError") appendLog(3, `could not restore the saved queue: ${e.message}`);
+        return;
+    }
+    await addRestoredJobs(records);
+}
+
+// A picked file is found again in the page's model storage; a job whose file is gone is dropped.
+async function addRestoredJobs(records) {
+    if (!records.length) return;
+    const names = new Set(records.flatMap((record) => [...Object.values(record.sources), ...record.loraSources.map(({ source }) => source)])
+        .filter((source) => typeof source !== "string").map((source) => source.file));
+    const files = new Map();
+    for (const name of names) {
+        try {
+            files.set(name, await (await (await modelDir()).getFileHandle(name)).getFile());
+        } catch {}
+    }
+    let dropped = 0;
+    const restored = [];
+    for (const record of records) {
+        const { job } = fromStored(record, (name) => files.get(name) ?? null);
+        if (job) {
+            restored.push({ ...job, held: true });
+        } else {
+            dropped++;
+            queueStore.deleteJob(record.id).catch(() => {});
+        }
+    }
+    lastJobId = Math.max(lastJobId, ...records.map((record) => record.id));
+    nextGroup = Math.max(nextGroup, ...restored.map((job) => job.group + 1));
+    if (restored.length) {
+        jobs = [...restored, ...jobs];
+        queueRestored = true;
+    }
+    if (dropped) toast(tp("queue.filesGone", dropped));
+    renderQueue();
+}
 
 $("cancel").onclick = () => {
     if (running) {
@@ -911,13 +1630,6 @@ $("cancel").onclick = () => {
         worker.postMessage({ type: "cancel" });
     }
 };
-
-$("prompt").addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        $("generate").click();
-    }
-});
 
 async function downloadBlob(blob, name) {
     if (await hostSave(blob, name)) {
@@ -1006,6 +1718,7 @@ function applyParams(p) {
         for (const { url, path, multiplier } of p.loras) addLora(url, multiplier, path);
     }
     if (p.seed !== undefined) $("randomSeed").checked = false;
+    if (p.negativePrompt) showNegative(true);
     baseArea = Number($("width").value) * Number($("height").value);
     renderAspect();
     showView("create");
@@ -1086,9 +1799,9 @@ function renderGallery() {
         return button;
     }));
     $("galleryEmpty").hidden = galleryItems.length > 0;
-    const size = (galleryItems.reduce((n, item) => n + (item.bytes ?? 0), 0) / 2 ** 20).toFixed(1);
-    const info = query ? t("gallery.infoFiltered", { shown: filteredItems.length, count: galleryItems.length })
-                       : t("gallery.info", { count: galleryItems.length, size });
+    const size = fixed(galleryItems.reduce((n, item) => n + (item.bytes ?? 0), 0) / 1e6, 1);
+    const info = query ? tp("gallery.infoFiltered", galleryItems.length, { shown: formatNumber(filteredItems.length) })
+                       : tp("gallery.info", galleryItems.length, { size });
     $("galleryInfo").textContent = `${info} · ${persisted ? t("gallery.persisted") : t("gallery.notPersisted")}`;
     $("pickFolder").textContent = folderHandle ? t("gallery.folderStop", { name: folderHandle.name }) : t("gallery.folder");
     $("exportZip").disabled = $("clearGallery").disabled = galleryItems.length === 0;
@@ -1133,7 +1846,7 @@ $("exportZip").onclick = async () => {
     const today = new Date().toISOString().slice(0, 10);
     downloadBlob(await gallery.zipBlob(files), `sd-web-gallery-${today}.zip`);
     if (skipped) {
-        toast(t("toast.exportSkipped", { n: skipped }));
+        toast(tp("toast.exportSkipped", skipped));
     }
     await refreshGallery();
 };
@@ -1151,7 +1864,7 @@ async function importFiles(files) {
         }
     }
     await refreshGallery();
-    toast(t("toast.imported", { n }));
+    toast(tp("toast.imported", n));
 }
 
 $("importImages").onchange = async () => {
@@ -1160,7 +1873,7 @@ $("importImages").onchange = async () => {
 };
 
 $("clearGallery").onclick = async () => {
-    if (await confirmDialog(t("confirm.clearGallery", { count: galleryItems.length }), t("common.delete"))) {
+    if (await confirmDialog(tp("confirm.clearGallery", galleryItems.length), t("common.delete"))) {
         if (HOST) await hostTrash(galleryItems.map((item) => item.file));
         await gallery.clearImages();
         await refreshGallery();
@@ -1201,14 +1914,14 @@ async function showViewerItem() {
         ["meta.model", p.presetName],
         ["meta.size", `${viewerRecord.width}×${viewerRecord.height}`],
         ["meta.steps", p.steps],
-        ["meta.cfg", p.cfg],
+        ["meta.cfg", Number.isFinite(p.cfg) ? formatNumber(p.cfg) : p.cfg],
         ["meta.seed", p.seed],
         ["meta.sampler", p.sampleMethod],
         ["meta.scheduler", p.scheduler],
         ["meta.negative", p.negativePrompt],
-        ["meta.input", p.inputMode === "init" ? `${t("input.init")} (${p.strength})` : p.inputMode === "ref" ? t("input.ref") : ""],
-        ["meta.loras", (p.loras ?? []).map((l) => `${l.name} ×${l.multiplier}`).join(", ")],
-        ["meta.time", p.seconds ? `${p.seconds} s` : ""],
+        ["meta.input", p.inputMode === "init" ? `${t("input.init")} (${formatNumber(p.strength)})` : p.inputMode === "ref" ? t("input.ref") : ""],
+        ["meta.loras", (p.loras ?? []).map((l) => `${l.name} ×${formatNumber(l.multiplier)}`).join(", ")],
+        ["meta.time", p.seconds ? `${formatNumber(p.seconds)} s` : ""],
         ["meta.date", new Date(viewerRecord.created).toLocaleString(getLang())],
     ].filter(([, v]) => v !== undefined && v !== null && v !== "");
     $("viewerMeta").replaceChildren(...rows.flatMap(([key, value]) => {
@@ -1314,22 +2027,22 @@ function renderBench() {
     $("benchHistory").replaceChildren(...(history.length ? history : [null]).map((run) => {
         const line = document.createElement("div");
         line.textContent = run
-            ? `${new Date(run.date).toLocaleString(getLang())} · ${run.seconds.toFixed(2)} s · ${run.gpu || "?"}`
+            ? `${new Date(run.date).toLocaleString(getLang())} · ${fixed(run.seconds, 2)} s · ${run.gpu || "?"}`
             : t("bench.noHistory");
         return line;
     }));
     const last = history[0];
     $("benchResult").hidden = !last;
     if (last) {
-        const x = (BENCH_REFERENCE_SECONDS / last.seconds).toFixed(2);
+        const x = fixed(BENCH_REFERENCE_SECONDS / last.seconds, 2);
         $("benchResult").innerHTML = `<div class="help">${t("bench.result")}</div>` +
-            `<div class="big">${last.seconds.toFixed(2)} <small>${t("bench.perImage")}</small></div>` +
-            `<div class="help">${t("bench.compare", { x, ref: BENCH_REFERENCE_SECONDS })}</div>`;
+            `<div class="big">${fixed(last.seconds, 2)} <small>${t("bench.perImage")}</small></div>` +
+            `<div class="help">${t("bench.compare", { x, ref: formatNumber(BENCH_REFERENCE_SECONDS) })}</div>`;
     }
 }
 
 $("runBench").onclick = async () => {
-    if (running) {
+    if (running || jobs.some((job) => !job.held)) {
         toast(t("status.busy"));
         return;
     }
@@ -1346,6 +2059,7 @@ $("runBench").onclick = async () => {
         renderStatus();
     };
     cancelRequested = false;
+    benchRunning = true;
     setRunning(true);
     try {
         benchStatus("bench.loading");
@@ -1374,14 +2088,16 @@ $("runBench").onclick = async () => {
             track("benchmark", { preset: BENCH_PRESET, seconds, times });
             benchLabel = null;
             $("benchStatus").textContent = "";
-            setStatus("bench.done", { s: seconds.toFixed(2) });
+            setStatus("bench.done", { s: fixed(seconds, 2) });
             renderBench();
         }
     } finally {
         benchLabel = null;
         $("prompt").value = saved.prompt;
         $("negativePrompt").value = saved.negativePrompt;
+        benchRunning = false;
         setRunning(false);
+        pumpQueue();
     }
 };
 
@@ -1464,42 +2180,287 @@ function renderPromos() {
 async function renderStorage() {
     try {
         const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-        $("storageUsage").textContent = t("help.storageUsage", { used: (usage / 2 ** 30).toFixed(1), quota: (quota / 2 ** 30).toFixed(0) });
+        $("storageUsage").textContent = t("help.storageUsage", { used: formatNumber(usage / GB, { maximumFractionDigits: 1 }),
+                                                               quota: formatNumber(quota / GB, { maximumFractionDigits: 0 }) });
+        $("storageFill").style.width = quota ? `${Math.min(100, (100 * usage) / quota)}%` : "0";
     } catch {}
     $("persistState").textContent = persisted ? t("gallery.persisted") : t("gallery.notPersisted");
-    const files = await listCachedModels();
-    cachedNames = new Set(files.map((f) => f.name));
-    if (!files.length) {
-        const p = document.createElement("p");
-        p.className = "help";
-        p.textContent = t("help.noCached");
-        $("cachedModels").replaceChildren(p);
-        return;
-    }
+    // Files no preset downloads: the user's own models, and models no longer offered.
+    const owned = new Set(Object.values(PRESETS).flatMap(presetFiles));
+    const files = (await listCachedModels()).filter(({ name }) => !owned.has(name));
+    $("otherFilesCard").hidden = !files.length;
     $("cachedModels").replaceChildren(...files.map(({ name, size }) => {
         const row = document.createElement("div");
         row.className = "cached-row";
         const label = document.createElement("span");
-        const mb = Math.round(size / 2 ** 20);
-        label.textContent = `${name} · ${mb.toLocaleString(getLang())} MB`;
+        label.textContent = `${name} · ${formatSize(size)}`;
         label.title = name;
         const button = document.createElement("button");
         button.type = "button";
         button.className = "ghost danger";
         button.textContent = t("common.delete");
+        button.dataset.blocked = modelFiles.has(name) || loraFiles.has(name) || neededFiles(jobs, sourceName).has(name) ? "1" : "";
+        button.disabled = running || button.dataset.blocked === "1";
         button.onclick = async () => {
-            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: mb }), t("common.delete")))) return;
+            if (!(await confirmDialog(t("confirm.deleteModel", { name, size: formatSize(size) }), t("common.delete")))) return;
             try {
                 await deleteCachedModel(name);
             } catch {
                 toast(t("toast.modelInUse"));
             }
-            renderStorage();
-            renderPresetMeta();
+            await refreshCached();
         };
         row.append(label, button);
         return row;
     }));
+}
+
+// ---------- models (the panel's list and the Models view) ----------
+
+function presetState(key) {
+    const preset = PRESETS[key];
+    if (modelLoaded && loadedPreset === key) return "loaded";
+    if (HOST) return preset.urls.model?.startsWith("desktop-install:") ? "absent" : "downloaded";
+    // The model files decide: a LoRA missing from an older visit downloads at the next load.
+    const files = presetFiles({ urls: preset.urls });
+    return files.length && files.every((name) => cachedNames.has(name)) ? "downloaded" : "absent";
+}
+
+function speedText(key) {
+    const bench = presetSeconds(key);
+    if (!bench?.web) return "";
+    return `~${formatNumber(bench.web, { maximumFractionDigits: bench.web < 10 ? 2 : 0 })} s · ${bench.size}²`;
+}
+
+// The panel lists the presets as buttons; the hidden #preset select stays the source of truth
+// (bench.py and the desktop host set it and dispatch change).
+function renderPresetList() {
+    const list = $("presetList");
+    const keys = Object.keys(PRESETS);
+    if (list.children.length !== keys.length || [...list.children].some((el, i) => el.dataset.preset !== keys[i])) {
+        list.replaceChildren(...keys.map((key) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "preset-option";
+            button.dataset.preset = key;
+            button.innerHTML = '<span class="preset-name"></span><span class="preset-facts"></span>';
+            button.onclick = () => {
+                if (key === "custom") {
+                    openCustomModel();
+                } else if ($("preset").value !== key) {
+                    choosePreset(key);
+                }
+            };
+            return button;
+        }));
+    }
+    for (const button of list.children) {
+        const key = button.dataset.preset;
+        const preset = PRESETS[key];
+        const state = key === "custom" ? "" : presetState(key);
+        button.setAttribute("aria-pressed", String($("preset").value === key));
+        button.querySelector(".preset-name").textContent = presetName(key);
+        button.querySelector(".preset-facts").textContent = [
+            preset.gb ? t("model.size", { gb: formatNumber(preset.gb) }) : "",
+            speedText(key),
+            state === "loaded" ? t(weightsReady ? "models.loaded" : "models.ready") : state === "downloaded" ? t("model.cached") : "",
+        ].filter(Boolean).join(" · ");
+    }
+}
+
+// "Your own files or URLs" is a form in the Models view.
+function openCustomModel() {
+    if ($("preset").value !== "custom") choosePreset("custom");
+    $("modelPop").hidePopover?.();
+    showView("models");
+    $("customFiles").open = true;
+    $("customCard").scrollIntoView({ block: "start" });
+    $("customFiles").querySelector("input")?.focus();
+}
+
+$("manageModels").onclick = () => $("modelPop").hidePopover?.();
+// Editing a part in the custom form makes the model custom and keeps the other parts as they are;
+// choosing the Custom preset would clear them.
+for (const { key } of COMPONENTS) {
+    for (const field of [$(key), $(`${key}Url`)]) {
+        for (const type of ["input", "change"]) {
+            field.addEventListener(type, () => {
+                if ($("preset").value === "custom") return;
+                $("preset").value = "custom";
+                renderPresetMeta();
+                renderComposer();
+            });
+        }
+    }
+}
+$("loadCustom").onclick = () => {
+    if ($("preset").value !== "custom") choosePreset("custom");
+    showView("create");
+    $("load").click();
+};
+
+// What a preset holds on this device, and what deleting it would free: files another downloaded
+// preset uses stay, and nothing of the loaded model can go (the worker holds it open).
+function presetStorage(key) {
+    const files = presetFiles(PRESETS[key]).filter((name) => cachedNames.has(name));
+    const sharedWith = {};
+    for (const [other, preset] of Object.entries(PRESETS)) {
+        if (other === key || other === "custom" || presetState(other) === "absent") continue;
+        for (const name of presetFiles(preset)) {
+            if (files.includes(name)) (sharedWith[name] ??= []).push(presetName(other));
+        }
+    }
+    const free = files.filter((name) => !sharedWith[name]);
+    const open = free.filter((name) => modelFiles.has(name) || loraFiles.has(name));
+    const queued = HOST ? [] : free.filter((name) => neededFiles(jobs, sourceName).has(name));
+    const missing = presetFiles(PRESETS[key]).filter((name) => !cachedNames.has(name));
+    return { files, sharedWith, free, open, queued, missing, bytes: files.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0),
+             freeBytes: free.reduce((sum, name) => sum + (sizeOf.get(name) ?? 0), 0) };
+}
+
+function renderModelCards() {
+    const keys = Object.keys(PRESETS).filter((key) => key !== "custom");
+    // The cards are rebuilt; the focus goes back to the same button, or its card's Load.
+    const active = document.activeElement;
+    const focusKey = $("modelCards").contains(active) ? active.closest(".model-card")?.dataset.preset : null;
+    const focusAction = active?.dataset?.action;
+    $("modelCards").replaceChildren(...keys.map((key) => {
+        const preset = PRESETS[key];
+        const state = presetState(key);
+        const card = document.createElement("article");
+        card.className = "card model-card";
+        card.dataset.preset = key;
+        const head = document.createElement("div");
+        head.className = "model-head";
+        const title = document.createElement("h2");
+        title.className = "card-title";
+        title.textContent = presetName(key);
+        const badge = document.createElement("span");
+        badge.className = state === "absent" ? "badge" : "badge ok";
+        badge.textContent = t(state === "loaded" ? (weightsReady ? "models.loaded" : "models.ready")
+            : state === "downloaded" ? "models.downloaded" : "models.absent");
+        head.append(title, badge);
+        const note = document.createElement("p");
+        note.className = "help";
+        note.textContent = pick(preset.note) ?? "";
+
+        const facts = document.createElement("ul");
+        facts.className = "model-facts";
+        const fact = (text) => {
+            const li = document.createElement("li");
+            li.textContent = text;
+            facts.append(li);
+            return li;
+        };
+        // A model not downloaded counts only what it holds alone: a part-finished download.
+        const storage = HOST ? null : presetStorage(key);
+        const holds = storage && (state === "absent" ? storage.free.length > 0 : storage.files.length > 0);
+        if (preset.gb) fact(t("models.download", { gb: formatNumber(preset.gb) }));
+        if (holds) fact(t("models.onDisk", { size: formatSize(state === "absent" ? storage.freeBytes : storage.bytes) }));
+        if (!HOST) {
+            const speed = speedText(key);
+            fact(speed ? t("models.speed", { speed }) : t("models.noSpeed"));
+        }
+        for (const [file, others] of Object.entries(storage?.sharedWith ?? {})) {
+            fact(t("models.shared", { file, models: others.join(", ") })).className = "shared";
+        }
+        if (state !== "absent" && storage?.missing.length) {
+            fact(t("models.stillToDownload", { files: storage.missing.join(", ") })).className = "shared";
+        }
+
+        card.append(head, note);
+        if (preset.vramGb) {
+            const vram = document.createElement("p");
+            vram.className = "help vram";
+            vram.textContent = t("models.vram", { gb: formatNumber(preset.vramGb) });
+            card.append(vram);
+        }
+        card.append(facts);
+        if (!HOST && preset.licenses?.length) {
+            const licenses = document.createElement("p");
+            licenses.className = "help model-licenses";
+            licenses.append(`${t("models.licenses")} `);
+            preset.licenses.forEach((file, i) => {
+                const link = document.createElement("a");
+                link.href = `model-licenses/${file}`;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = file;
+                licenses.append(...(i ? [", ", link] : [link]));
+            });
+            card.append(licenses);
+        }
+
+        const buttons = document.createElement("div");
+        buttons.className = "buttons";
+        const load = document.createElement("button");
+        load.type = "button";
+        load.className = state === "loaded" ? "secondary" : "primary";
+        load.textContent = t(state === "absent" ? "models.downloadLoad" : "model.load");
+        load.dataset.state = state;
+        load.dataset.action = "load";
+        load.disabled = running || deviceLost || state === "loaded";
+        load.onclick = () => {
+            // Choosing another model resets the settings, as it does everywhere; the chosen one keeps them.
+            if ($("preset").value !== key) choosePreset(key);
+            showView("create");
+            $("load").click();
+        };
+        buttons.append(load);
+        if (holds) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "ghost danger";
+            remove.textContent = t("common.delete");
+            remove.dataset.action = "delete";
+            const reason = document.createElement("span");
+            reason.className = "help";
+            // Nothing is deleted while a file of the set is open, so a model is never left half there.
+            if (state === "loaded" || storage.open.length) {
+                remove.dataset.blocked = "1";
+                reason.textContent = t("models.inUse");
+            } else if (storage.queued.length) {
+                remove.dataset.blocked = "1";
+                reason.textContent = t("models.queued");
+            } else if (!storage.free.length) {
+                remove.dataset.blocked = "1";
+                reason.textContent = t("models.allShared");
+            }
+            remove.disabled = running || remove.dataset.blocked === "1";
+            remove.onclick = async () => {
+                if (!(await confirmDialog(t("confirm.deletePreset", { name: presetName(key), size: formatSize(storage.freeBytes) }), t("common.delete")))) return;
+                let failed = false;
+                for (const name of storage.free) {
+                    try {
+                        await deleteCachedModel(name);
+                    } catch {
+                        failed = true;
+                    }
+                }
+                if (failed) toast(t("toast.modelInUse"));
+                await refreshCached();
+            };
+            buttons.append(remove, reason);
+        }
+        card.append(buttons);
+        return card;
+    }));
+    if (focusKey) {
+        const card = $("modelCards").querySelector(`.model-card[data-preset="${focusKey}"]`);
+        const target = [card?.querySelector(`[data-action="${focusAction}"]`), card?.querySelector("[data-action=load]")]
+            .find((el) => el && !el.disabled);
+        if (target) {
+            target.focus();
+        } else if (card) {
+            card.tabIndex = -1;
+            card.focus();
+        }
+    }
+}
+
+function renderModelsView() {
+    renderModelCards();
+    renderStorage();
 }
 
 // ---------- desktop folders ----------
@@ -1550,8 +2511,14 @@ function toast(text) {
 
 // ---------- views, theme and language ----------
 
-const VIEWS = ["create", "gallery", "benchmarks", "apps", "help", "about", "changelog", "verify"];
+const VIEWS = ["create", "gallery", "models", "benchmarks", "apps", "help", "about", "changelog", "verify"];
+const VIEW_TITLES = { create: "nav.create", gallery: "gallery.title", models: "nav.models", benchmarks: "bench.title", apps: "nav.apps",
+                      help: "help.title", about: "nav.about", changelog: "changelog.title", verify: "verify.title" };
 let currentView = "";
+
+function renderViewTitle() {
+    $("viewTitle").textContent = t(VIEW_TITLES[currentView] ?? "nav.create");
+}
 
 function showView(name) {
     if (!VIEWS.includes(name)) name = "create";
@@ -1562,13 +2529,23 @@ function showView(name) {
     for (const view of document.querySelectorAll("section.view")) {
         view.hidden = view.dataset.view !== name;
     }
-    for (const link of document.querySelectorAll(".tabs a")) {
+    for (const link of document.querySelectorAll(".nav-rail a[data-view]")) {
         link.toggleAttribute("aria-current", false);
-        if (link.dataset.view === name) link.setAttribute("aria-current", "page");
+        if (link.dataset.view === name) {
+            link.setAttribute("aria-current", "page");
+            // On a phone the rail is one row that scrolls sideways: bring the current view's link into
+            // sight, without scrolling the page.
+            const rail = link.closest(".nav-rail").getBoundingClientRect();
+            const box = link.getBoundingClientRect();
+            if (box.left < rail.left) link.closest(".nav-rail").scrollLeft += box.left - rail.left - 8;
+            else if (box.right > rail.right) link.closest(".nav-rail").scrollLeft += box.right - rail.right + 8;
+        }
     }
+    renderViewTitle();
+    renderLanguageLinks();
     if (name === "gallery") renderGallery();
     if (name === "benchmarks") renderBench();
-    if (name === "help") renderStorage();
+    if (name === "models") refreshCached();
     if (name === "apps") renderVotes();
     if (name === "about") renderLicenses();
     if (name === "changelog") renderChangelog();
@@ -1707,6 +2684,11 @@ async function renderLicenses() {
 }
 
 addEventListener("hashchange", () => showView(location.hash.slice(1)));
+// A hash link would switch views, so the skip link moves the focus itself.
+$("skipLink").onclick = (e) => {
+    e.preventDefault();
+    $("main").focus();
+};
 for (const link of document.querySelectorAll("a[href^='#']")) {
     const target = link.getAttribute("href").slice(1);
     if (VIEWS.includes(target)) {
@@ -1715,15 +2697,17 @@ for (const link of document.querySelectorAll("a[href^='#']")) {
 }
 
 const THEMES = ["auto", "light", "dark"];
-const THEME_ICONS = { auto: "◐", light: "☀", dark: "☾" };
 
+// "auto" leaves data-theme unset, so the page (and the desktop's title bar, host.js) follows the system.
 function applyTheme(theme) {
     if (theme === "auto") {
         delete document.documentElement.dataset.theme;
     } else {
         document.documentElement.dataset.theme = theme;
     }
-    $("themeToggle").textContent = THEME_ICONS[theme];
+    for (const button of document.querySelectorAll("[data-theme-choice]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
+    }
 }
 
 let theme = "auto";
@@ -1731,17 +2715,43 @@ try {
     theme = localStorage.getItem("sd-web.theme") ?? "auto";
 } catch {}
 applyTheme(THEMES.includes(theme) ? theme : "auto");
-$("themeToggle").onclick = () => {
-    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
-    applyTheme(theme);
-    try {
-        localStorage.setItem("sd-web.theme", theme);
-    } catch {}
-};
+for (const button of document.querySelectorAll("[data-theme-choice]")) {
+    button.onclick = () => {
+        theme = button.dataset.themeChoice;
+        applyTheme(theme);
+        try {
+            localStorage.setItem("sd-web.theme", theme);
+        } catch {}
+    };
+}
+
+const NOTES_KEY = "sd-web.notes";
+
+function showNotes(shown) {
+    $("notes").hidden = !shown;
+    $("notesShow").hidden = shown;
+    $("createGrid").classList.toggle("notes-hidden", !shown);
+}
+
+try {
+    showNotes(localStorage.getItem(NOTES_KEY) !== "hidden");
+} catch {
+    showNotes(true);
+}
+for (const [button, shown] of [[$("notesHide"), false], [$("notesShow"), true]]) {
+    button.onclick = () => {
+        showNotes(shown);
+        try {
+            localStorage.setItem(NOTES_KEY, shown ? "shown" : "hidden");
+        } catch {}
+        (shown ? $("notesHide") : $("notesShow")).focus();
+    };
+}
 
 function translateAll() {
     applyTranslations();
-    $("langToggle").textContent = getLang() === "pl" ? "EN" : "PL";
+    renderLanguageLinks();
+    renderPhoneNotice();
     translateComponents();
     renderPresetOptions();
     renderPresetMeta();
@@ -1753,13 +2763,16 @@ function translateAll() {
         row.querySelector(".remove").textContent = t("lora.remove");
     }
     renderStatus();
+    renderQueue();
+    renderFunnel();
+    renderViewTitle();
     renderSupport();
     renderPromos();
     renderVotes();
     renderRecent();
     if (currentView === "gallery") renderGallery();
     if (currentView === "benchmarks") renderBench();
-    if (currentView === "help") renderStorage();
+    if (currentView === "models") renderModelsView();
     if (currentView === "changelog") renderChangelog();
     renderBranding();
     if (HOST) {
@@ -1768,9 +2781,88 @@ function translateAll() {
     }
 }
 
-$("langToggle").onclick = () => {
-    setLang(getLang() === "pl" ? "en" : "pl");
-    translateAll();
+// ---------- language: a link to the other language's page, and an offer of it ----------
+
+const otherLang = () => (getLang() === "pl" ? "en" : "pl");
+// Relative, so the pages work under any path: "/" and "/pl/" are the two pages; the view follows.
+const languageHref = (language) => (language === "pl" ? (PAGE_LANG === "pl" ? "./" : "pl/") : (PAGE_LANG === "pl" ? "../" : "./")) + location.hash;
+const BANNER_KEY = "sd-web.langBanner";
+
+function renderLanguageLinks() {
+    const other = otherLang();
+    const link = $("langToggle");
+    link.textContent = other.toUpperCase();
+    link.hreflang = other;
+    if (!HOST) link.href = languageHref(other);
+    renderLanguageBanner();
+}
+
+// The image frame leaves room for the language banner and the desktop line while they show
+// (styles.css, --banner-h and --funnel-h), so the stage's actions and the line stay above the composer.
+const ROOM = [["langBanner", "--banner-h", 12], ["funnel", "--funnel-h", 8]];
+const roomObserver = new ResizeObserver(() => {
+    for (const [id, property, margin] of ROOM) {
+        const element = $(id);
+        document.documentElement.style.setProperty(property, element.hidden ? "0px" : `${element.offsetHeight + margin}px`);
+    }
+});
+for (const [id] of ROOM) roomObserver.observe($(id));
+
+// Offers the saved language, or else the browser's first supported one, when it isn't this page's;
+// a dismissal is remembered for that pair. Never redirects.
+function renderLanguageBanner() {
+    if (HOST) return;
+    const page = getLang();
+    let dismissed = [];
+    try {
+        dismissed = JSON.parse(localStorage.getItem(BANNER_KEY) ?? "[]");
+    } catch {}
+    const offered = languageOffer(page, savedLang(), navigator.languages ?? [], dismissed);
+    $("langBanner").hidden = !offered;
+    if (!offered) return;
+    $("langBanner").lang = offered;
+    $("langBanner").setAttribute("aria-label", t("lang.bannerText", {}, offered));
+    $("langBannerText").textContent = t("lang.bannerText", {}, offered);
+    $("langBannerLink").textContent = t("lang.bannerSwitch", {}, offered);
+    $("langBannerLink").href = languageHref(offered);
+    $("langBannerLink").hreflang = offered;
+    $("langBannerLink").onclick = (e) => switchLanguage(e, offered);
+    $("langBannerClose").setAttribute("aria-label", t("lang.bannerClose", {}, offered));
+    $("langBannerClose").title = t("lang.bannerClose", {}, offered);
+    $("langBannerClose").onclick = () => {
+        dismissed.push(`${page}>${offered}`);
+        try {
+            localStorage.setItem(BANNER_KEY, JSON.stringify(dismissed));
+        } catch {}
+        $("langBanner").hidden = true;
+    };
+}
+
+// The other language is another page: going there stops what this page is doing, so while an
+// image, a download, the benchmark or waiting jobs run the user is told first. A link opened in
+// a new tab stops nothing. The choice is kept for the banner and the desktop app.
+async function switchLanguage(e, language) {
+    const busy = running || benchRunning || jobs.some((job) => !job.held);
+    if (!busy || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        saveLang(language);
+        return;
+    }
+    e.preventDefault();
+    const href = e.currentTarget.href;
+    if (await confirmDialog(t("lang.switchBusy"), t("lang.switchAnyway"))) {
+        saveLang(language);
+        location.href = href;
+    }
+}
+
+$("langToggle").onclick = (e) => {
+    if (HOST) {
+        e.preventDefault();
+        setLang(otherLang());
+        translateAll();
+        return;
+    }
+    switchLanguage(e, otherLang());
 };
 
 // ---------- start ----------
@@ -1780,6 +2872,17 @@ renderPresetOptions();
 applyPreset(DEFAULT_PRESET);
 translateAll();
 setupCoffee();
+if (WAITLIST_ON) {
+    setupWaitlist($("waitlist"), "iphone", "phone.waitlistJoin");
+    for (const notify of document.querySelectorAll(".notify")) {
+        notify.hidden = false;
+        setupWaitlist(notify.querySelector(".waitlist-slot"), notify.dataset.source);
+    }
+}
+if (!HOST && pick(SITE.privacyUrl)) {
+    $("footerPrivacy").href = pick(SITE.privacyUrl);
+    $("footerPrivacy").hidden = $("footerPrivacySep").hidden = false;
+}
 showView(location.hash.slice(1));
 if (HOST) {
     $("modelLicense").onclick = () => window.sdOpenModelLicense($("preset").value);
@@ -1802,14 +2905,29 @@ if (HOST) {
     }
 } else {
     initTelemetry($("telemetry"), !optIn);
+    const notice = phoneNoticeAnswered();
     if (!telemetryChoiceMade()) {
         holdTelemetry(true);
-        showDiagnostics();
+        notice.then(() => showDiagnostics());
     }
     checkSupport();
 }
 setRunning(false);
 refreshCached();
+restoreQueue();
+// AI agents (WebMCP): only when switched on in config.js and the browser offers it; the page is the
+// same without.
+if (!HOST && SITE.webmcp) {
+    if (SITE.webmcpTrialToken) {
+        document.head.append(Object.assign(document.createElement("meta"), { httpEquiv: "origin-trial", content: SITE.webmcpTrialToken }));
+    }
+    const modelContext = document.modelContext ?? navigator.modelContext;
+    if (modelContext?.registerTool) {
+        import("./webmcp.js").then(({ registerTools }) => registerTools(modelContext, agentPage))
+            .then((names) => appendLog(2, `WebMCP tools: ${names.join(", ")}`))
+            .catch((e) => appendLog(3, `WebMCP: ${e.message}`));
+    }
+}
 gallery.persistStorage().then((value) => { persisted = value; });
 gallery.savedFolder().then((handle) => {
     folderHandle = HOST ? null : handle;

@@ -1,4 +1,4 @@
-import { t } from "./i18n.js";
+import { formatNumber, t, tp } from "./i18n.js";
 
 // Seconds per image on the reference machines (RTX 5090 Laptop GPU; Galaxy S23 Ultra), written by
 // `python bench/bench.py site <commit>` from that commit's benchmark results (bench/README.md); edit
@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 //   ggml-hexagon, `androidQnn` the app's UNets compiled for QNN, `androidLitert` the same models
 //   through LiteRT.
 // null = not measured. `reference`: a non-commercial model, measured for comparison only; Brulion
-// doesn't offer it (wiki/licensing.md).
+// doesn't offer it.
 export const BENCH_ROWS = [
     {"preset": "sd-turbo", "name": "SD-Turbo", "size": 512, "steps": 1, "web": 0.58, "desktopVulkan": 0.36, "desktopCuda": 0.14, "desktopIgpu": 8.99, "androidGpu": 8.07, "androidHexagon": 1.93, "androidQnn": null, "androidLitert": null},
     {"preset": "sd15", "name": "Stable Diffusion 1.5", "size": 512, "steps": 20, "web": null, "desktopVulkan": null, "desktopCuda": null, "desktopIgpu": null, "androidGpu": null, "androidHexagon": null, "androidQnn": 7.2, "androidLitert": 9.72},
@@ -25,7 +25,7 @@ export const BENCH_ROWS = [
     {"preset": "qwen-image-2.1", "name": "Qwen-Image 2.1", "reference": true, "size": 512, "steps": 16, "web": null, "desktopVulkan": 9.47, "desktopCuda": 8.2, "desktopIgpu": null, "androidGpu": null, "androidHexagon": null, "androidQnn": null, "androidLitert": null},
 ];
 
-export const BENCH_SOURCE = {"commit": "6e79b6c", "date": "2026-10-16", "power": "high", "builds": {"desktop-cuda": "3431656e", "desktop-igpu": "4d5b9291", "desktop-vulkan": "4d5b9291", "phone-gpu": "267d46f2", "phone-litert": "8509b69e", "phone-npu": "8509b69e", "phone-qnn": "8509b69e", "web": "cd8f8b75"}};
+export const BENCH_SOURCE = {"commit": "6e79b6c", "date": "2026-10-16", "power": "high", "builds": {"desktop-cuda": "3431656e", "desktop-igpu": "4d5b9291", "desktop-vulkan": "4d5b9291", "phone-gpu": "267d46f2", "phone-litert": "8509b69e", "phone-npu": "8509b69e", "phone-qnn": "8509b69e", "web": "cd8f8b75"}, "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"};
 
 export const BENCH_PRESET = "sd-turbo";
 export const BENCH_REFERENCE_SECONDS = BENCH_ROWS[0].web;
@@ -52,7 +52,7 @@ function seconds(value) {
     if (value == null) {
         return `<span class="dim">—</span>`;
     }
-    return `~${value < 10 ? value.toFixed(1) : Math.round(value)} s`;
+    return `~${formatNumber(value, { minimumFractionDigits: value < 10 ? 1 : 0, maximumFractionDigits: value < 10 ? 1 : 0 })} s`;
 }
 
 export function renderTable(table, yours) {
@@ -63,8 +63,8 @@ export function renderTable(table, yours) {
         `<th>${t("bench.colNpu", { engine: "ggml-hexagon" })}</th><th>${t("bench.colNpu", { engine: "QNN" })}</th>` +
         `<th>${t("bench.colNpu", { engine: "LiteRT" })}</th></tr></thead>`;
     const rows = BENCH_ROWS.map((row) => {
-        const steps = row.steps === 1 ? t("bench.step") : t("bench.steps", { n: row.steps });
-        const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${yours.toFixed(2)} s</b>` : `<span class="dim">—</span>`}</td>` : "";
+        const steps = tp("bench.steps", row.steps);
+        const mine = yours ? `<td class="num">${row.preset === BENCH_PRESET ? `<b>${formatNumber(yours, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s</b>` : `<span class="dim">—</span>`}</td>` : "";
         return `<tr${yours && row.preset === BENCH_PRESET ? ` class="you"` : ""}><td>${row.name}${row.reference ? `<br><span class="dim">${t("bench.reference")}</span>` : ""}</td>` +
             `<td class="dim">${row.size}², ${steps}</td><td class="num">${seconds(row.web)}</td>` +
             `<td class="num">${seconds(row.desktopVulkan)}</td><td class="num">${seconds(row.desktopCuda)}</td>` +

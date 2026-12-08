@@ -6,13 +6,15 @@ const LORA_DIR = "/loras";
 
 let modulePromise = null;
 let busy = false;
+// Aborts the downloads of the message being handled; Cancel uses it.
+let downloads = new AbortController();
 
 function getModule() {
     modulePromise ??= createSdModule({
         print: (text) => postMessage({ type: "log", level: 2, text }),
         printErr: (text) => postMessage({ type: "log", level: 4, text }),
         onLog: (level, text) => postMessage({ type: "log", level, text }),
-        onProgress: (step, steps, time) => postMessage({ type: "progress", step, steps, time }),
+        onStage: (stage, unit, completed, total) => postMessage({ type: "stage", stage, unit, completed, total }),
         onPreview: (width, height, channel, data) => postMessage({ type: "preview", width, height, channel, data }, [data.buffer]),
     });
     return modulePromise;
@@ -71,7 +73,8 @@ async function cacheInOpfs(dir, name, source) {
     let size, body;
     if (typeof source === "string") {
         const controller = new AbortController();
-        const response = await fetch(source, { signal: controller.signal });
+        const signal = AbortSignal.any([controller.signal, downloads.signal]);
+        const response = await fetch(source, { signal });
         if (!response.ok) {
             throw new Error(`failed to fetch ${source}: ${response.status}`);
         }
@@ -91,7 +94,13 @@ async function cacheInOpfs(dir, name, source) {
         body = source.stream();
     }
     const fileHandle = await dir.getFileHandle(name, { create: true });
-    await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable());
+    try {
+        await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable(), { signal: downloads.signal });
+    } catch (e) {
+        // An aborted write keeps the old contents; a file created for this download is empty.
+        if ((await cachedSize(dir, name)) === 0) await dir.removeEntry(name).catch(() => {});
+        throw e;
+    }
     return fileHandle;
 }
 
@@ -129,23 +138,38 @@ async function mountSources(Module, mountPoint, sources) {
             blobs.push({ name, data: { size: syncHandle.getSize(), syncHandle } });
             paths[key] = `${mountPoint}/${name}`;
         }
+        FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
     } catch (e) {
         // A sync access handle locks its file: one left open by a failed or cancelled later file
         // would make the next load of the same model, and Delete, fail until the page reloads.
         for (const handle of handles) handle.close();
         throw e;
     }
-
-    FS.mount(FS.filesystems.WORKERFS, { blobs }, mountPoint);
     mounts.set(mountPoint, handles);
     return paths;
+}
+
+// Closes a mount point's files, so the page can delete them.
+function unmountSources(Module, mountPoint) {
+    const handles = mounts.get(mountPoint);
+    if (!handles) return;
+    Module.FS.unmount(mountPoint);
+    for (const handle of handles) handle.close();
+    mounts.delete(mountPoint);
 }
 
 async function handle(msg) {
     const Module = await getModule();
     switch (msg.type) {
         case "load": {
+            // The previous model's LoRAs are mounted until the next generation; a new model ends that.
+            unmountSources(Module, LORA_DIR);
             const paths = await mountSources(Module, MODEL_DIR, msg.sources);
+            // The LoRAs download with the model, so the first image has nothing left to fetch.
+            const dir = await modelDir();
+            for (const source of msg.loras ?? []) {
+                await cacheInOpfs(dir, typeof source === "string" ? cacheName(source) : source.name, source);
+            }
             const t0 = performance.now();
             const ok = await Module.load({ ...msg.options, ...paths });
             return { ok, seconds: (performance.now() - t0) / 1000 };
@@ -165,6 +189,7 @@ async function handle(msg) {
 
 self.onmessage = async ({ data: msg }) => {
     if (msg.type === "cancel") {
+        downloads.abort();
         (await getModule()).cancel();
         return;
     }
@@ -173,13 +198,16 @@ self.onmessage = async ({ data: msg }) => {
         return;
     }
     busy = true;
+    downloads = new AbortController();
     try {
         const result = await handle(msg);
         const transfer = result.image ? [result.image.data.buffer] : [];
         postMessage({ type: "result", id: msg.id, result }, transfer);
     } catch (e) {
-        // Emscripten's file system errors are plain objects: name their code instead of "[object Object]".
-        const text = e?.stack ?? (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
+        // The page shows the message; the stack goes to the log. Emscripten's file system errors
+        // are plain objects: name their code instead of "[object Object]".
+        if (e?.stack) postMessage({ type: "log", level: 4, text: e.stack });
+        const text = e?.message || (e?.errno !== undefined ? `file system error ${e.code ?? e.errno}` : String(e));
         postMessage({ type: "result", id: msg.id, error: text });
     } finally {
         busy = false;

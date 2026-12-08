@@ -14,4 +14,23 @@ export const SITE = {
     // proxy, since public TSAs send no CORS headers. Empty, or unreachable within 5 s, signs
     // without a time-stamp.
     tsaUrl: "",
+    // Where the desktop-app line under a new image links: the landing page once it exists.
+    landingUrl: "#apps",
+    // The Brulion app on Google Play. Until it is set, the phone notice and the line under a new
+    // image on an Android phone link to the Desktop & Android page and say it is coming.
+    playUrl: "",
+    // The waiting lists: the iPhone notice and "Notify me" on the Desktop & Android page. The forms
+    // show only when both are set; until then the iPhone notice offers the "I want this" vote. The
+    // request and its answers are documented in waitlist.js; the site's collector serves this
+    // same-origin path (another origin would need CORS).
+    waitlistUrl: "/api/waitlist",
+    // The privacy policy per language: privacy.html and pl/privacy.html, which nginx serves here.
+    privacyUrl: { en: "/privacy", pl: "/pl/privacy" },
+    // The tools for AI agents (webmcp.js). Off: the page never offers agent tools, even where the
+    // browser has WebMCP.
+    webmcp: false,
+    // The WebMCP origin-trial token for this page's origin. While it is empty the page adds no trial
+    // tag; WebMCP then works only where the browser has it on (a flag), and the page is the same
+    // without it.
+    webmcpTrialToken: "",
 };
