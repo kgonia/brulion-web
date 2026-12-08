@@ -2332,7 +2332,7 @@ function renderModelCards() {
         card.dataset.preset = key;
         const head = document.createElement("div");
         head.className = "model-head";
-        const title = document.createElement("h2");
+        const title = document.createElement("h3");
         title.className = "card-title";
         title.textContent = presetName(key);
         const badge = document.createElement("span");
@@ -2554,7 +2554,7 @@ function showView(name) {
 // ---------- about ----------
 
 function renderBranding() {
-    document.title = SITE.name;
+    document.title = HOST ? SITE.name : t("page.title", { name: SITE.name });
     for (const el of document.querySelectorAll(".brand-name")) {
         el.textContent = SITE.name;
     }
@@ -2630,7 +2630,7 @@ function renderChangelog() {
     $("changelog").replaceChildren(...CHANGELOG.map(({ date, items }) => {
         const card = document.createElement("section");
         card.className = "card prose";
-        const title = document.createElement("h2");
+        const title = document.createElement("h3");
         title.className = "card-title";
         title.textContent = dateFormat.format(new Date(`${date}T12:00:00`));
         const list = document.createElement("ul");
