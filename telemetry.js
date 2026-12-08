@@ -8,7 +8,8 @@ const PROMPT_LINE = /split prompt|parse '|prompt: /;
 // Log lines stay in memory and are only sent with a failure; successful runs send stage timings.
 const LOG_TAIL_LINES = 300;
 const LOG_TAIL_CHARS = 48000;
-const PHASE_LINE = /(\w+) completed,? (?:taking|in) ([\d.]+) ?s/;
+// "sample completed in 6.41 s", "vae_encode completed in 842.30 ms"; older engines: "sampling completed, taking 6.41s".
+const PHASE_LINE = /(\w+) completed,? (?:taking|in) ([\d.]+) ?(ms|s)/;
 
 const session = crypto.randomUUID();
 let endpoint = "api/log";
@@ -122,7 +123,8 @@ export function trackLog(level, text) {
     const line = redact(text);
     const phase = PHASE_LINE.exec(line);
     if (phase) {
-        phases[phase[1]] = +((phases[phase[1]] ?? 0) + Number(phase[2])).toFixed(2);
+        const seconds = Number(phase[2]) / (phase[3] === "ms" ? 1000 : 1);
+        phases[phase[1]] = +((phases[phase[1]] ?? 0) + seconds).toFixed(2);
     }
     logTail.push(`${level} ${line}`);
     if (logTail.length > LOG_TAIL_LINES) {
@@ -130,7 +132,7 @@ export function trackLog(level, text) {
     }
 }
 
-// Seconds per engine stage ("sampling", "decode_first_stage", ...) logged since the last call.
+// Seconds per engine operation ("sample", "vae_decode", ...) logged since the last call.
 export function takePhases() {
     const taken = phases;
     phases = {};
