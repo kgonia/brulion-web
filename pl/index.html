@@ -4,12 +4,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title translate="no">Brulion</title>
-<meta name="description" content="Generuj obrazy modelami Stable Diffusion, FLUX, Z-Image i innymi na własnej karcie graficznej, w przeglądarce. Prompty i obrazy zostają na Twoim komputerze.">
+<title data-i18n="page.title">Brulion: generator obrazów AI na Twoim GPU, w przeglądarce</title>
+<meta name="description" content="Darmowa aplikacja webowa: Stable Diffusion, SDXL, FLUX.2 Klein i Z-Image Turbo na Twoim GPU w Chrome lub Edge (WebGPU). Bez konta; prompty i obrazy zostają na Twoim komputerze.">
 <link rel="canonical" href="https://brulion.si/pl/">
 <link rel="alternate" hreflang="en" href="https://brulion.si/">
 <link rel="alternate" hreflang="pl" href="https://brulion.si/pl/">
 <link rel="alternate" hreflang="x-default" href="https://brulion.si/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://brulion.si/pl/">
+<meta property="og:title" content="Brulion: generator obrazów AI na Twoim GPU, w przeglądarce">
+<meta property="og:description" content="Darmowa aplikacja webowa: Stable Diffusion, SDXL, FLUX.2 Klein i Z-Image Turbo na Twoim GPU w Chrome lub Edge (WebGPU). Bez konta; prompty i obrazy zostają na Twoim komputerze.">
+<meta property="og:site_name" content="Brulion">
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@graph": [
+        {
+            "@type": "WebApplication",
+            "@id": "https://brulion.si/#app",
+            "name": "Brulion",
+            "url": "https://brulion.si/",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Any (Chrome or Edge with WebGPU)",
+            "browserRequirements": "Requires Chrome or Edge 137+ with WebGPU and a GPU that supports shader-f16",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "featureList": [
+                "Image generation on your GPU in the browser",
+                "Stable Diffusion, SDXL, FLUX.2 Klein, Z-Image Turbo and Krea 2 Turbo presets",
+                "Your own checkpoints and LoRA",
+                "Image check for C2PA, TrustMark and IPTC AI metadata without upload",
+                "GPU benchmark"
+            ]
+        },
+        {
+            "@type": "FAQPage",
+            "@id": "https://brulion.si/#faq",
+            "mainEntity": [
+                {
+                    "@type": "Question",
+                    "name": "Does Brulion upload my prompts or images?",
+                    "acceptedAnswer": { "@type": "Answer", "text": "No. The model runs on your graphics card inside the browser, and prompts and images are stored only in this browser. Model files are downloaded from Hugging Face. If you turn on diagnostics, the page sends browser and GPU details and timings, never prompts or images." }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Which browsers and graphics cards does it need?",
+                    "acceptedAnswer": { "@type": "Answer", "text": "Chrome or Edge with WebGPU, on a GPU that supports shader-f16. On laptops with two GPUs, set Windows to use the dedicated one for the browser, or Chrome may run on the weaker integrated graphics." }
+                },
+                {
+                    "@type": "Question",
+                    "name": "How fast is it?",
+                    "acceptedAnswer": { "@type": "Answer", "text": "On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.6 s with SD-Turbo at 512×512, 2.7 s with FLUX.2 Klein 4B, 5.1 s with Z-Image Turbo and 7.7 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU." }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Which models can I use?",
+                    "acceptedAnswer": { "@type": "Answer", "text": "Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Z-Image Turbo, FLUX.2 Klein 4B and Krea 2 Turbo, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser." }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Can it tell whether an image was made with AI?",
+                    "acceptedAnswer": { "@type": "Answer", "text": "Its image check looks for Content Credentials (C2PA), a TrustMark watermark and IPTC \"AI-generated\" metadata, in your browser, without uploading the image. It finds these marks from any tool, but it can't tell an unmarked AI image from a photo." }
+                }
+            ]
+        }
+    ]
+}
+</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -41,7 +102,7 @@
 
 <div class="shell">
 <header class="topbar">
-    <h1 id="viewTitle" class="view-title"></h1>
+    <h2 id="viewTitle" class="view-title"></h2>
     <div class="top-actions">
         <span id="gpuChip" class="chip web-only" hidden></span>
         <a id="langToggle" class="btn ghost lang-link" href="../" hreflang="en" title="Language / Język" translate="no">EN</a>
@@ -64,6 +125,7 @@
 </div>
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
+    <h1 class="web-only" data-i18n="page.heading">Generate images on your own GPU, in the browser</h1>
     <details id="setupPanel" class="setup-panel card web-only">
         <summary>
             <span class="setup-title" data-i18n="setup.title">Before you start: browser and graphics card setup</span>
@@ -349,16 +411,16 @@
     </div>
     <div class="bench-grid">
         <section class="card">
-            <h2 class="card-title" data-i18n="bench.runTitle">Test your GPU</h2>
+            <h3 class="card-title" data-i18n="bench.runTitle">Test your GPU</h3>
             <p class="help" data-i18n="bench.runHelp">Runs SD-Turbo at 512×512 (1.9 GB download the first time): one warm-up image, then three timed ones. Images are not saved to the gallery.</p>
             <div class="buttons"><button id="runBench" type="button" class="primary" data-i18n="bench.run">Run benchmark</button></div>
             <p id="benchStatus" class="help" role="status"></p>
             <div id="benchResult" class="bench-result" hidden></div>
-            <h3 data-i18n="bench.history">Your results</h3>
+            <h4 data-i18n="bench.history">Your results</h4>
             <div id="benchHistory" class="help"></div>
         </section>
         <section class="card">
-            <h2 class="card-title" data-i18n="bench.tableTitle">Measured times</h2>
+            <h3 class="card-title" data-i18n="bench.tableTitle">Measured times</h3>
             <div class="table-wrap"><table id="benchTable" class="table"></table></div>
             <p class="help" id="benchNote"></p>
         </section>
@@ -376,7 +438,7 @@
     <div class="apps-grid">
         <article class="card app-card">
             <div class="app-icon" aria-hidden="true">🌐</div>
-            <h2 data-i18n="apps.webTitle">Web</h2>
+            <h3 data-i18n="apps.webTitle">Web</h3>
             <p class="app-tag ok" data-i18n="apps.webTag">Free · available now</p>
             <ul>
                 <li data-i18n="apps.web1">Runs in Chrome or Edge, nothing to install</li>
@@ -387,7 +449,7 @@
         </article>
         <article class="card app-card featured">
             <div class="app-icon" aria-hidden="true">🖥️</div>
-            <h2 data-i18n="apps.desktopTitle">Desktop (Windows)</h2>
+            <h3 data-i18n="apps.desktopTitle">Desktop (Windows)</h3>
             <p class="app-tag" data-i18n="apps.desktopTag">Coming soon · one-time purchase</p>
             <ul>
                 <li data-i18n="apps.desktop1">Native GPU access, without the browser's memory limits</li>
@@ -403,7 +465,7 @@
         </article>
         <article class="card app-card">
             <div class="app-icon" aria-hidden="true">📱</div>
-            <h2 data-i18n="apps.androidTitle">Android</h2>
+            <h3 data-i18n="apps.androidTitle">Android</h3>
             <p class="app-tag" data-i18n="apps.androidTag">In development</p>
             <ul>
                 <li data-i18n="apps.android1">Uses the phone's NPU on Snapdragon 8 Gen 2 and newer</li>
@@ -421,7 +483,7 @@
 
     <section id="supportSection" class="card support-card paper">
         <div>
-            <h2 data-i18n="support.title">Support the free web app</h2>
+            <h3 data-i18n="support.title">Support the free web app</h3>
             <p data-i18n="support.text">The web app has no ads from ad networks and no trackers. If it saves you time, a coffee helps pay for the server and the GPUs it's tested on.</p>
             <a id="coffeeLink" class="btn coffee" href="#support"><span aria-hidden="true">☕</span> <span data-i18n="support.coffee">Buy me a coffee</span></a>
             <p id="coffeeSoon" class="help" hidden data-i18n="support.soon">The coffee link is coming soon.</p>
@@ -440,13 +502,13 @@
         <div id="modelCards" class="model-cards"></div>
         <div class="models-side">
             <section class="card web-only">
-                <h2 class="card-title" data-i18n="help.storageTitle">Storage on this device</h2>
+                <h3 class="card-title" data-i18n="help.storageTitle">Storage on this device</h3>
                 <div class="storage-bar" aria-hidden="true"><span id="storageFill"></span></div>
                 <p id="storageUsage" class="help"></p>
                 <p id="persistState" class="help"></p>
             </section>
             <section id="customCard" class="card web-only">
-                <h2 class="card-title" data-i18n="model.customName">Custom (your own files or URLs)</h2>
+                <h3 class="card-title" data-i18n="model.customName">Custom (your own files or URLs)</h3>
                 <details id="customFiles" class="sub-details">
                     <summary data-i18n="model.files">Model files (custom file or URL)</summary>
                     <p class="help" data-i18n="model.filesHelp">Pick a file or enter a URL for each part. Use either a single-file checkpoint, or a diffusion model with its text encoder and VAE. Files are copied into browser storage once and reused on later visits.</p>
@@ -455,7 +517,7 @@
                 <div class="buttons"><button id="loadCustom" type="button" class="secondary" data-i18n="model.load">Load model</button></div>
             </section>
             <section class="card desktop-only">
-                <h2 class="card-title" data-i18n="models.folderTitle">Models folder</h2>
+                <h3 class="card-title" data-i18n="models.folderTitle">Models folder</h3>
                 <div class="buttons">
                     <button id="openModels" type="button" class="ghost" data-i18n="desktop.openModels">Open the models folder</button>
                 </div>
@@ -464,7 +526,7 @@
                 <p class="help" data-i18n="desktop.modelsHelp"></p>
             </section>
             <section id="otherFilesCard" class="card web-only" hidden>
-                <h2 class="card-title" data-i18n="models.otherFiles">Other downloaded files</h2>
+                <h3 class="card-title" data-i18n="models.otherFiles">Other downloaded files</h3>
                 <p class="help" data-i18n="models.otherFilesHelp">Files of your own models, and of models that are no longer offered.</p>
                 <div id="cachedModels"></div>
             </section>
@@ -485,13 +547,36 @@
     </div>
     <div class="help-grid">
         <section class="card prose">
-            <h2 class="card-title" data-i18n="help.setupTitle">Browser and Windows setup</h2>
+            <h3 class="card-title" data-i18n="help.setupTitle">Browser and Windows setup</h3>
             <ol data-i18n-html="help.setup"></ol>
         </section>
         <section class="card">
             <p class="help" data-i18n-html="help.modelsLink"></p>
-            <h2 class="card-title" data-i18n="help.privacyTitle">Privacy</h2>
+            <h3 class="card-title" data-i18n="help.privacyTitle">Privacy</h3>
             <p class="help" data-i18n="help.privacy">Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If "Send diagnostics" is on (under the Generate button), the page sends browser and GPU details and timings, and the engine's log only when something fails (with prompts removed).</p>
+        </section>
+        <section class="card faq">
+            <h3 class="card-title" data-i18n="faq.title">Frequently asked questions</h3>
+            <details>
+                <summary data-i18n="faq.q1">Does Brulion upload my prompts or images?</summary>
+                <p data-i18n="faq.a1">No. The model runs on your graphics card inside the browser, and prompts and images are stored only in this browser. Model files are downloaded from Hugging Face. If you turn on diagnostics, the page sends browser and GPU details and timings, never prompts or images.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q2">Which browsers and graphics cards does it need?</summary>
+                <p data-i18n="faq.a2">Chrome or Edge with WebGPU, on a GPU that supports shader-f16. On laptops with two GPUs, set Windows to use the dedicated one for the browser, or Chrome may run on the weaker integrated graphics.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q3">How fast is it?</summary>
+                <p data-i18n="faq.a3">On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.6 s with SD-Turbo at 512×512, 2.7 s with FLUX.2 Klein 4B, 5.1 s with Z-Image Turbo and 7.7 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q4">Which models can I use?</summary>
+                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Z-Image Turbo, FLUX.2 Klein 4B and Krea 2 Turbo, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q5">Can it tell whether an image was made with AI?</summary>
+                <p data-i18n="faq.a5">Its image check looks for Content Credentials (C2PA), a TrustMark watermark and IPTC "AI-generated" metadata, in your browser, without uploading the image. It finds these marks from any tool, but it can't tell an unmarked AI image from a photo.</p>
+            </details>
         </section>
     </div>
 </section>
@@ -505,10 +590,10 @@
     </div>
     <div class="help-grid">
         <section class="card prose">
-            <h2 class="card-title" data-i18n="about.poweredTitle">Powered by stable-diffusion.cpp + ggml</h2>
+            <h3 class="card-title" data-i18n="about.poweredTitle">Powered by stable-diffusion.cpp + ggml</h3>
             <p data-i18n-html="about.powered"></p>
             <p id="copyright" class="copyright"></p>
-            <h3 data-i18n="about.modelsTitle">Models</h3>
+            <h4 data-i18n="about.modelsTitle">Models</h4>
             <p data-i18n="about.models">Model files are downloaded from Hugging Face; Brulion does not host them. Each comes under its own license, which you accept by using it:</p>
             <ul class="model-licenses">
                 <li translate="no"><b>SD-Turbo</b> (Stability AI): <a href="model-licenses/stability-ai-community-license.md" target="_blank" rel="noopener">Stability AI Community License</a>, <a href="https://stability.ai/use-policy" target="_blank" rel="noopener">Acceptable Use Policy</a>. Powered by Stability AI.<br><span class="dim">This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved</span></li>
@@ -520,12 +605,12 @@
                 <li translate="no"><b>TAESD</b>, <b>SDXL VAE FP16 Fix</b> (madebyollin): MIT</li>
             </ul>
             <p class="help"><a href="model-licenses/NOTICE.txt" target="_blank" rel="noopener" data-i18n="about.modelNotices">All model notices as a text file</a></p>
-            <h3 data-i18n="about.termsTitle">Terms of use</h3>
+            <h4 data-i18n="about.termsTitle">Terms of use</h4>
             <div class="terms" data-i18n-html="about.terms"></div>
             <p id="termsAcceptedAt" class="help desktop-only"></p>
         </section>
         <section class="card">
-            <h2 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h2>
+            <h3 class="card-title" data-i18n="about.licensesTitle">Open-source licenses</h3>
             <p class="help" data-i18n="about.licensesHelp">This app includes the following open-source software. Their copyright notices and license terms:</p>
             <div id="licenses" class="licenses"></div>
             <p class="help"><a href="THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener" data-i18n="about.licensesFile">All notices as a text file</a></p>
