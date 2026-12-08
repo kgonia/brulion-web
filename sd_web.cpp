@@ -20,8 +20,7 @@ EM_JS(void, sd_web_emit_log, (int level, const char* text), {
     } catch (e) {}
 });
 
-// The counts of every counted stage (sampling steps, loaded tensors, VAE tiles) without the stage,
-// as the engine's former global progress callback reported them; pages that show the stage use onStage.
+// Sampling steps only, for pages that show steps; pages that show every stage use onStage.
 EM_JS(void, sd_web_emit_progress, (int step, int steps, float time), {
     try {
         if (Module.onProgress)
@@ -173,7 +172,7 @@ namespace {
                                   static_cast<double>(progress->completed), static_cast<double>(progress->total));
                 const auto* sampling = stage == "sampling" ? static_cast<const sd_sampling_progress_t*>(progress->stage_data)
                                                            : nullptr;
-                if (progress->total > 0) {
+                if (stage == "sampling" && progress->total > 0) {
                     sd_web_emit_progress(static_cast<int>(progress->completed), static_cast<int>(progress->total),
                                          sampling != nullptr ? sampling->step_seconds : 0.f);
                 }
