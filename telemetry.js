@@ -9,7 +9,7 @@ const PROMPT_LINE = /split prompt|parse '|prompt: /;
 const LOG_TAIL_LINES = 300;
 const LOG_TAIL_CHARS = 48000;
 // "sample completed in 6.41 s", "vae_encode completed in 842.30 ms"; older engines: "sampling completed, taking 6.41s".
-const PHASE_LINE = /(\w+) completed,? (?:taking|in) ([\d.]+) ?(ms|s)/;
+const PHASE_LINE = /(\w+) completed,? (?:taking|in) ([\d.]+) ?(ms|s)\b/;
 
 const session = crypto.randomUUID();
 let endpoint = "api/log";
