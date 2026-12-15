@@ -2,19 +2,20 @@
 
     python tools/serve.py --engine <build-wasm64/bin> [--port 8765]
 
-The page files that ship (ui-files.cmake, worker.js, pl/index.html) come from examples/web, so
-edits show on reload; anything else (sd-web.js, sd-web.wasm, vendor/, trustmark/,
-model-licenses/, models/) comes from the engine folder. Nothing outside those two folders is
-served. /pl/ is routed like the deployment's nginx rule: /pl and
-/pl/index.html redirect to /pl/, /pl/ is pl/index.html (index.html until that file exists),
-/pl/pl/<anything> is 404, and every other /pl/<path> is matched again as /<path>. /privacy and
-/pl/privacy are privacy.html and pl/privacy.html, as in the deployment. POST /api/log answers 204
-and prints its size, so diagnostics can be watched without a collector; POST /api/waitlist answers
-{"status": "subscribed"} and prints the field names and the source, never the address.
+The page files that ship (ui-files.cmake, worker.js, pl/index.html) come from this folder, so
+edits show on reload, and so do the model licences at model-licenses/ (licenses/models/). Anything
+else (sd-web.js, sd-web.wasm, THIRD_PARTY_LICENSES.txt, vendor/, trustmark/, models/) comes from
+the engine folder: a web build's bin folder, or a release package with the files
+tools/fetch-vendor.mjs adds. Nothing outside those two folders is served. /pl/ is routed like the
+deployment's nginx rule: /pl and /pl/index.html redirect to /pl/, /pl/ is pl/index.html
+(index.html until that file exists), /pl/pl/<anything> is 404, and every other /pl/<path> is
+matched again as /<path>. POST /api/log answers 204 and prints its size, so diagnostics can be
+watched without a collector; POST /api/waitlist answers {"status": "subscribed"} and prints the
+field names and the source, never the address.
 
 At start it checks that the engine was built from the same sd_web.cpp and worker.js as this
-folder, and prints the engine's date and hash, so a newer or older engine build is not taken
-for a page bug.
+folder, when the engine folder is inside a stable-diffusion.cpp checkout, and prints the engine's
+date and hash, so a newer or older engine build is not taken for a page bug.
 """
 import argparse
 import hashlib
@@ -35,10 +36,16 @@ TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "applicat
 UNSAFE_SEGMENT = re.compile(r'^\.|[. ]$|[\\/:*?"<>|\x00-\x1f]|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$', re.IGNORECASE)
 
 
-def page_files() -> set:
+def ui_files_list(name: str) -> list:
     cmake = (PAGE / "ui-files.cmake").read_text(encoding="utf-8")
-    listed = re.search(r"set\(SD_WEB_UI_FILES([^)]*)\)", cmake).group(1).split()
-    return {*listed, "worker.js", "pl/index.html", "privacy.html", "pl/privacy.html"}
+    return re.search(rf"set\({name}([^)]*)\)", cmake).group(1).split()
+
+
+def page_files() -> dict:
+    """Each URL path this folder serves, and its file here."""
+    files = {name: name for name in [*ui_files_list("SD_WEB_UI_FILES"), "worker.js", "pl/index.html"]}
+    files.update({f"model-licenses/{name}": f"licenses/models/{name}" for name in ui_files_list("SD_WEB_MODEL_LICENSES")})
+    return files
 
 
 def safe_relative(path: str):
@@ -57,12 +64,15 @@ def engine_report(engine: Path) -> None:
     built = wasm.stat().st_mtime
     print(f"engine: {wasm} built {time.strftime('%Y-%m-%d %H:%M', time.localtime(built))}, sha256 {digest}")
     # The build folder sits in a stable-diffusion.cpp checkout; compare its web sources with ours.
+    if not (engine / "vendor" / "ort" / "ort.wasm.min.mjs").is_file():
+        print(f"warning: the vendor files are missing, so images can't be marked: node tools/fetch-vendor.mjs --out {engine}")
     for checkout in engine.parents:
         source = checkout / "examples" / "web" / "sd_web.cpp"
         if source.is_file():
             break
     else:
-        print("warning: no checkout found above the engine folder; sources not compared")
+        print("note: the engine folder is not in a stable-diffusion.cpp checkout (a release package?), so its sd_web.cpp "
+              "can't be compared: use the page from the release's tag")
         return
     for name in ("sd_web.cpp", "worker.js"):
         theirs, ours = checkout / "examples" / "web" / name, PAGE / name
@@ -97,10 +107,6 @@ def main() -> None:
             def exact(path):
                 if path in ("/pl", "/pl/index.html"):
                     return None, "/pl/"
-                if path in ("/privacy", "/pl/privacy"):
-                    return path[1:] + ".html", None
-                if path in ("/privacy.html", "/pl/privacy.html"):
-                    return None, path[:-5]
                 if path == "/pl/":
                     return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
                 return None
@@ -121,7 +127,7 @@ def main() -> None:
                 return None
             files = page_files()
             if relative in files:
-                return PAGE / relative if (PAGE / relative).is_file() else None
+                return PAGE / files[relative] if (PAGE / files[relative]).is_file() else None
             # Windows names ignore case: /MAIN.JS would open the engine folder's older copy.
             if relative.lower() in {name.lower() for name in files}:
                 return None

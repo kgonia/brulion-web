@@ -2,6 +2,7 @@
 #include <emscripten/emscripten.h>
 #include <emscripten/val.h>
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
@@ -132,6 +133,8 @@ namespace {
         set.string("uncond_diffusion_model_path", get_string(opts, "uncondDiffusionModel"));
         set.string("clip_l_path", get_string(opts, "clipL"));
         set.string("llm_path", get_string(opts, "llm"));
+        set.string("llm_vision_path", get_string(opts, "llmVision"));
+        set.string("tokenizer", get_string(opts, "tokenizer"));
         set.string("vae_path", get_string(opts, "vae"));
         set.string("taesd_path", get_string(opts, "taesd"));
         set.string("backend", get_string(opts, "backend"));
@@ -216,6 +219,45 @@ namespace {
         set.string("sample.method", get_string(opts, "sampleMethod"));
         set.string("sample.scheduler", get_string(opts, "scheduler"));
         set.string("sample.args", get_string(opts, "extraSampleArgs"));
+        std::string sigmas_str = get_string(opts, "sigmas");
+        if (!sigmas_str.empty()) {
+            if (sigmas_str == "qwen-image-2.1-turbo") {
+                sigmas_str = "1.0,0.978453,0.95418,0.926626,0.89508,0.845148,0.704534,0.414568,0.0";
+            } else if (sigmas_str == "p-h3-image") {
+                sigmas_str = "1.0,0.984753,0.967905,0.951688,0.925372,0.881923,0.810083,0.528718,0.0";
+            }
+            std::vector<float> sigmas;
+            size_t pos = 0;
+            bool bad_sigma = false;
+            while (pos <= sigmas_str.size()) {
+                size_t comma = sigmas_str.find(',', pos);
+                std::string token = sigmas_str.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                size_t start = token.find_first_not_of(" \t\r\n");
+                size_t end   = token.find_last_not_of(" \t\r\n");
+                if (start == std::string::npos) {
+                    bad_sigma = true;
+                    break;
+                }
+                token = token.substr(start, end - start + 1);
+                char* parsed_end = nullptr;
+                float value      = std::strtof(token.c_str(), &parsed_end);
+                if (parsed_end == token.c_str() || *parsed_end != '\0') {
+                    bad_sigma = true;
+                    break;
+                }
+                sigmas.push_back(value);
+                if (comma == std::string::npos) {
+                    break;
+                }
+                pos = comma + 1;
+            }
+            if (bad_sigma || sigmas.empty()) {
+                set.ok = false;
+                sd_web_emit_log(SD_LOG_ERROR, "sd_web: option sample.sigmas: invalid sigma list or preset\n");
+            } else {
+                set.check(sd_opt_set_floats(opt.get(), "sample.sigmas", sigmas.data(), sigmas.size()), "sample.sigmas");
+            }
+        }
         // ggml-webgpu dispatches row norms with one workgroup per row in 1D, so a
         // decode with more than 65535 pixels per tile fails in Qwen/Wan-style VAEs.
         const int vae_tile_size = get_number<int>(opts, "vaeTileSize", 0);

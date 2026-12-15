@@ -68,6 +68,41 @@
         "diffusion_pytorch_model.safetensors": [168120878, "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"]
       }
     },
+    "moss-image-sft": {
+      "name": "MOSS-Image SFT",
+      "note": {
+        "en": "5B diffusion transformer with Qwen3.5 9B for detailed prompt adherence and text rendering in 20 steps. Apache-2.0 license.",
+        "pl": "Model dyfuzji 5B z Qwen3.5 9B: wysoka wierność promptom i czytelny tekst w 20 krokach. Licencja Apache-2.0."
+      },
+      "folder": "MOSS-Image SFT",
+      "platforms": ["web", "desktop"],
+      "licenses": ["apache-2.0.txt"],
+      "load": { "prediction": "", "flashAttn": true },
+      "gen": {
+        "prompt": "a ceramic teapot on a linen tablecloth beside a sunlit window, editorial still life photography",
+        "width": 1024,
+        "height": 1024,
+        "steps": 20,
+        "cfg": 3,
+        "sampleMethod": "euler",
+        "vaeTileSize": 0,
+        "inputMode": "init"
+      },
+      "gb": 9.2,
+      "vramGb": 12,
+      "urls": {
+        "diffusionModel": "https://huggingface.co/leejet/MOSS-Image-SFT-GGUF/resolve/main/MOSS-Image-SFT-Q4_K.gguf",
+        "llm": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf",
+        "tokenizer": "https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json",
+        "vae": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/main/vae/diffusion_pytorch_model.safetensors"
+      },
+      "files": {
+        "MOSS-Image-SFT-Q4_K.gguf": [3327400800, "902dbb0364d8b313cd91792b3cfe7c87b987386f0c5414986f3f1027b82b2225"],
+        "Qwen3.5-9B-Q4_K_M.gguf": [5680522464, "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"],
+        "tokenizer.json": [19989325, "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"],
+        "diffusion_pytorch_model.safetensors": [168120878, "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"]
+      }
+    },
     "krea2-turbo": {
       "name": "Krea 2 Turbo",
       "note": {
@@ -284,6 +319,70 @@
         "sdxl_vae.safetensors": [334641162, "235745af8d86bf4a4c1b5b4f529868b37019a10f7c0b2e79ad0abca3a22bc6e1"],
         "Hyper-SDXL-8steps-CFG-lora.safetensors": [787359648, "55b51334c85061afff5eff7c550b61963c8b8607a5868bbe4f26db49374719b1"],
         "illustrious-xl-v1.0-hyper8cfg-Q8_0.gguf": [4180186912, "acb099be3aa050546451c42db538b53f04eba0711dcfcee065a8ffe5f4bec869"]
+      }
+    },
+    "anything-v5": {
+      "name": "Anything V5.0",
+      "note": {
+        "en": "Anime illustrations from Danbooru-style tags (1girl, silver hair, school uniform, masterpiece) in 20 steps; a Stable Diffusion 1.5 model. CreativeML OpenRAIL-M license: its use restrictions are part of the terms of use.",
+        "pl": "Ilustracje anime z tagów w stylu Danbooru (1girl, silver hair, school uniform, masterpiece) w 20 krokach; model Stable Diffusion 1.5. Licencja CreativeML OpenRAIL-M: jej ograniczenia użycia są częścią warunków korzystania."
+      },
+      "folder": "Anything V5.0",
+      "platforms": ["web", "desktop"],
+      "licenses": ["creativeml-openrail-m.txt"],
+      "notice": "CreativeML OpenRAIL-M: the use restrictions in Attachment A of the license apply (see About).",
+      "load": { "prediction": "", "flashAttn": true },
+      "gen": {
+        "prompt": "masterpiece, best quality, 1girl, solo, silver hair, blue eyes, navy school uniform, cherry blossom petals falling, gentle smile, sunlit courtyard, soft anime lighting",
+        "negativePrompt": "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts",
+        "width": 512,
+        "height": 512,
+        "steps": 20,
+        "cfg": 7,
+        "sampleMethod": "dpm++2m",
+        "scheduler": "karras",
+        "vaeTileSize": 0,
+        "inputMode": "init"
+      },
+      "gb": 2.1,
+      "vramGb": 4,
+      "urls": {
+        "model": "https://huggingface.co/Yntec/AnythingV5/resolve/main/Anything-v5.0-PRT.safetensors"
+      },
+      "files": {
+        "Anything-v5.0-PRT.safetensors": [2132625616, "23b41e5091ffe1c9ee25f807771b6a007306fe185ecbc21d1fab835f5655a4f7"]
+      }
+    },
+    "qteamix": {
+      "name": "QteaMix",
+      "note": {
+        "en": "Cute chibi anime characters from Danbooru-style tags; start the prompt with chibi. 20 steps; a Stable Diffusion 1.5 model. CreativeML OpenRAIL-M license: its use restrictions are part of the terms of use.",
+        "pl": "Urocze postacie anime w stylu chibi z tagów w stylu Danbooru; zacznij prompt od chibi. 20 kroków; model Stable Diffusion 1.5. Licencja CreativeML OpenRAIL-M: jej ograniczenia użycia są częścią warunków korzystania."
+      },
+      "folder": "QteaMix",
+      "platforms": ["web", "desktop"],
+      "licenses": ["creativeml-openrail-m.txt"],
+      "notice": "CreativeML OpenRAIL-M: the use restrictions in Attachment A of the license apply (see About).",
+      "load": { "prediction": "", "flashAttn": true },
+      "gen": {
+        "prompt": "masterpiece, best quality, chibi, 1girl, solo, pastel pink hair, oversized knitted sweater, holding a steaming teacup, cozy cafe table, warm soft lighting",
+        "negativePrompt": "worst quality, low quality, lowres, bad anatomy, bad hands, blurry, jpeg artifacts, signature, watermark",
+        "width": 512,
+        "height": 512,
+        "steps": 20,
+        "cfg": 7,
+        "sampleMethod": "dpm++2m",
+        "scheduler": "karras",
+        "vaeTileSize": 0,
+        "inputMode": "init"
+      },
+      "gb": 2.1,
+      "vramGb": 4,
+      "urls": {
+        "model": "https://huggingface.co/chenxluo/QteaMix/resolve/main/QteaMix-%CE%A9.safetensors"
+      },
+      "files": {
+        "QteaMix-Ω.safetensors": [2132625432, "39d6af08b2b67736eedac9b52f22c624fab7cc4a99c51a05a05f605f9fc43a5b"]
       }
     },
     "sd-turbo": {

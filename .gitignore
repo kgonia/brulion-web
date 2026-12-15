@@ -1,0 +1,14 @@
+# Python and Node
+__pycache__/
+*.pyc
+node_modules/
+
+# Files from a build or tools/fetch-vendor.mjs, when they are put next to the page
+vendor/
+trustmark/
+sd-web.js
+sd-web.wasm
+THIRD_PARTY_LICENSES.txt
+web-files.txt
+
+.DS_Store

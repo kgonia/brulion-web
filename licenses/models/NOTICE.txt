@@ -25,11 +25,21 @@ Illustrious XL v1.0 is licensed under the CreativeML Open RAIL++-M License: crea
 The Hyper-SDXL LoRA is licensed under ByteDance's Hyper-SD license: hyper-sd.md.
 The use-based restrictions of both licenses apply to every use and are part of the Brulion terms of use.
 
-Z-Image Turbo (Tongyi-MAI), FLUX.2 Klein 4B and its VAE (Black Forest Labs), the FLUX autoencoder used by Z-Image Turbo, the Qwen3-4B and Qwen3-VL-4B text encoders (Qwen), the Wan 2.1 VAE (Wan team) and the content filter's
+Anything V5.0 (Hugging Face: Yntec/AnythingV5) and QteaMix (Hugging Face: chenxluo/QteaMix)
+Anything V5.0 is licensed under the CreativeML Open RAIL-M License: creativeml-openrail-m.txt.
+The chenxluo/QteaMix repository declares QteaMix as CC0-1.0. QteaMix is a Stable Diffusion 1.5 model, so Brulion applies the
+CreativeML Open RAIL-M use-based restrictions of Stable Diffusion 1.5 to it as well.
+The use-based restrictions in paragraph 5 and Attachment A of that license apply to every use of both models and are part of the
+Brulion terms of use.
+
+Z-Image Turbo (Tongyi-MAI), FLUX.2 Klein 4B and its VAE (Black Forest Labs), MOSS-Image SFT (OpenMOSS), the FLUX autoencoder used by Z-Image Turbo, the Qwen3-4B, Qwen3-VL-4B and Qwen3.5-9B text encoders (Qwen), the Wan 2.1 VAE (Wan team) and the content filter's
 Falconsai/nsfw_image_detection classifier
 Licensed under the Apache License, Version 2.0: apache-2.0.txt.
 
 TAESD and SDXL VAE FP16 Fix (madebyollin)
 Licensed under the MIT License.
 
-Brulion downloads these files from Hugging Face; they are not modified by Brulion.
+The web app downloads these files from Hugging Face as their authors or converters published them; Brulion does not modify them.
+The desktop app offers Animagine XL 4.0 and Illustrious XL v1.0 as single GGUF files (Q8_0) instead, made for Brulion from the files
+above: each model with its Hyper-SDXL LoRA merged in, converted for stable-diffusion.cpp. They are modified versions under the same
+licenses, and the use-based restrictions above apply to them.

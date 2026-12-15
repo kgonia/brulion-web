@@ -1,7 +1,11 @@
 // Site-specific settings for a deployment. Slots only show content listed here or the built-in
 // promos; the page loads no third-party ad scripts.
 export const SITE = {
+    // The app's name and the site's domain: the page, its Content Credentials and their signing
+    // certificate use them. "Brulion" is not covered by the code's MIT licence; a fork that deploys
+    // the page under its own name sets both here.
     name: "Brulion",
+    domain: "brulion.si",
     // Copyright line on the About page; empty hides it.
     owner: "Krzysztof Gonia",
     copyrightYear: "2026",
@@ -24,8 +28,9 @@ export const SITE = {
     // request and its answers are documented in waitlist.js; the site's collector serves this
     // same-origin path (another origin would need CORS).
     waitlistUrl: "/api/waitlist",
-    // The privacy policy per language: privacy.html and pl/privacy.html, which nginx serves here.
-    privacyUrl: { en: "/privacy", pl: "/pl/privacy" },
+    // The site's privacy policy per language, e.g. { en: "/privacy", pl: "/pl/privacy" }. The policy
+    // is the deployment's own, not part of this repository; empty hides the links to it.
+    privacyUrl: { en: "", pl: "" },
     // The tools for AI agents (webmcp.js). Off: the page never offers agent tools, even where the
     // browser has WebMCP.
     webmcp: false,

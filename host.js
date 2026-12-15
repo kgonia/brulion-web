@@ -5,7 +5,7 @@
 import { desktopInstallables } from "./catalog-schema.js";
 import { STRINGS, t } from "./i18n.js";
 
-export const HOST = typeof window.sdInfo === "function";
+export const HOST = typeof window !== "undefined" && typeof window.sdInfo === "function";
 
 export const hostInfo = HOST ? await window.sdInfo() : null;
 
@@ -104,7 +104,16 @@ export function hostPresets(models) {
     return presets;
 }
 
-const MODEL_FLAGS = { model: "--model", diffusionModel: "--diffusion-model", llm: "--llm", vae: "--vae", taesd: "--taesd" };
+const MODEL_FLAGS = {
+    model: "--model",
+    diffusionModel: "--diffusion-model",
+    uncondDiffusionModel: "--uncond-diffusion-model",
+    llm: "--llm",
+    llmVision: "--llm_vision",
+    tokenizer: "--tokenizer",
+    vae: "--vae",
+    taesd: "--taesd",
+};
 const fileName = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 
 // What the host needs to install a catalog model as a model folder: the files to download with
@@ -112,9 +121,12 @@ const fileName = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1)
 export function installSpec(model) {
     const args = [];
     for (const [key, url] of Object.entries(model.urls)) {
-        args.push(MODEL_FLAGS[key], fileName(url));
+        const flag = MODEL_FLAGS[key];
+        if (!flag) throw new Error(`unknown model component "${key}"`);
+        args.push(flag, fileName(url));
     }
-    if (model.load.flashAttn) args.push("--diffusion-fa");
+    // What the deprecated --diffusion-fa did: flash attention in the diffusion model only.
+    if (model.load.flashAttn) args.push("--attn-type", "off,diffusion=flash");
     if (model.load.prediction) args.push("--prediction", model.load.prediction);
     const gen = model.gen;
     args.push("--steps", String(gen.steps), "--cfg-scale", String(gen.cfg));

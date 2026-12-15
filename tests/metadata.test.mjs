@@ -1,4 +1,4 @@
-// A saved PNG's settings name no folder of the user's disk (DECISIONS.md P1).
+// A saved PNG's settings name no folder of the user's disk.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

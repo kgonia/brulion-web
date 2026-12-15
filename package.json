@@ -1,0 +1,16 @@
+{
+  "name": "brulion-web",
+  "private": true,
+  "description": "Brulion: stable-diffusion.cpp in the browser with WebGPU",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "test": "node --test",
+    "build-pl": "node tools/build-pl.mjs",
+    "fetch-vendor": "node tools/fetch-vendor.mjs"
+  }
+}

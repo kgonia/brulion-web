@@ -5,6 +5,11 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { adaptCatalog, desktopInstallables, SCHEMA } from "../catalog-schema.js";
 
+// storage.js resolves URLs against the page, as in a worker.
+globalThis.self ??= { location: new URL("https://brulion.si/") };
+const { cacheName } = await import("../storage.js");
+const { installSpec } = await import("../host.js");
+
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const json = read("../catalog.json");
 const v1 = read("./fixtures/catalog-v1.json");
@@ -28,12 +33,36 @@ function withoutMemory(entry) {
     return { ...rest, note };
 }
 
+const ADDED_MODELS = new Set(["moss-image-sft", "anything-v5", "qteamix"]);
+
 test("catalog.json gives today's CATALOG, field by field", () => {
     const catalog = adaptCatalog(json);
-    assert.deepEqual(Object.keys(catalog).sort(), Object.keys(v1).sort());
+    assert.deepEqual(Object.keys(catalog).filter((k) => !ADDED_MODELS.has(k)).sort(), Object.keys(v1).sort());
     for (const key of Object.keys(v1)) {
         assert.deepEqual(comparable(catalog)[key], withoutMemory(v1[key]), key);
     }
+    const moss = catalog["moss-image-sft"];
+    assert.ok(moss, "moss-image-sft present");
+    assert.deepEqual(moss.licenses, ["apache-2.0.txt"]);
+    assert.equal(moss.gen.steps, 20);
+    assert.equal(moss.gen.cfg, 3);
+    assert.ok(moss.urls.tokenizer.endsWith("/tokenizer.json"));
+    // Two Stable Diffusion 1.5 checkpoints, each one file, under the CreativeML Open RAIL-M license.
+    for (const [key, file] of [["anything-v5", "Anything-v5.0-PRT.safetensors"], ["qteamix", "QteaMix-Ω.safetensors"]]) {
+        const model = catalog[key];
+        assert.ok(model, `${key} present`);
+        assert.deepEqual(model.platforms, ["web", "desktop"], key);
+        assert.deepEqual(model.licenses, ["creativeml-openrail-m.txt"], key);
+        assert.deepEqual(Object.keys(model.urls), ["model"], key);
+        assert.deepEqual(Object.keys(model.files), [file], key);
+        assert.equal(cacheName(model.urls.model), file, `${key}: the cache name is the catalogue's file name`);
+        assert.deepEqual([model.gen.width, model.gen.height, model.gen.steps, model.gen.cfg], [512, 512, 20, 7], key);
+        assert.equal(model.gen.sampleMethod, "dpm++2m", key);
+        assert.equal(model.gen.scheduler, "karras", key);
+        assert.match(model.gen.negativePrompt, /^worst quality, low quality/, key);
+        assert.equal(model.vramGb, 4, key);
+    }
+    assert.match(catalog.qteamix.gen.prompt, /\bchibi\b/);
 });
 
 test("gb is the decimal size of the entry's files", () => {
@@ -57,7 +86,7 @@ test("vramGb holds the figure the note's memory sentence gave, or the measured o
 });
 
 test("the desktop installs the same folders from the same entries", () => {
-    const before = {};
+    const before = { "MOSS-Image SFT": "moss-image-sft", "Anything V5.0": "anything-v5", "QteaMix": "qteamix" };
     for (const [key, model] of Object.entries(v1)) {
         if (model.platforms.includes("desktop") && !(model.folder in before)) before[model.folder] = key;
     }
@@ -104,4 +133,23 @@ test("a version inherits what it doesn't set, and replaces what it does", () => 
     assert.notEqual(merged.notice, web.notice);
     assert.deepEqual(Object.keys(merged.files).sort(), ["animagine-xl-4.0-opt-hyper4-Q8_0.gguf", "sdxl_vae.safetensors"]);
     assert.ok(!("comment" in merged) && !("versions" in web) && !("id" in merged) && !("flatKey" in merged));
+});
+
+test("installSpec maps every desktop model's components to valid CLI flags", () => {
+    const catalog = adaptCatalog(json);
+    for (const [folder, key] of Object.entries(desktopInstallables(catalog))) {
+        const spec = installSpec(catalog[key]);
+        assert.equal(spec.folder, folder);
+        assert.ok(spec.args.every((a) => typeof a === "string" && a.length > 0), `${key}: every arg must be a non-empty string`);
+    }
+    for (const [key, entry] of Object.entries(catalog)) {
+        if (!entry.platforms?.includes("desktop") || !Object.keys(entry.urls ?? {}).length) continue;
+        const args = installSpec(entry).args;
+        assert.ok(!args.includes("--diffusion-fa"), `${key}: --diffusion-fa is deprecated`);
+        const at = args.indexOf("--attn-type");
+        assert.equal(at >= 0 && args[at + 1], entry.load.flashAttn ? "off,diffusion=flash" : false, `${key}: attention flag`);
+    }
+    const mossSpec = installSpec(catalog["moss-image-sft"]);
+    const tokIdx = mossSpec.args.indexOf("--tokenizer");
+    assert.ok(tokIdx >= 0 && mossSpec.args[tokIdx + 1] === "tokenizer.json", "moss-image-sft must pass --tokenizer tokenizer.json");
 });

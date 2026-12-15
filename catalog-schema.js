@@ -5,7 +5,7 @@ export const SCHEMA = 2;
 
 // The page applies every gen and load key to the form control with that id, so an unknown key
 // would break it: a new key needs the page's support first.
-const GEN_KEYS = new Set(["prompt", "negativePrompt", "width", "height", "steps", "cfg", "sampleMethod", "scheduler", "vaeTileSize", "inputMode"]);
+const GEN_KEYS = new Set(["prompt", "negativePrompt", "width", "height", "steps", "cfg", "sampleMethod", "scheduler", "sigmas", "vaeTileSize", "inputMode"]);
 const LOAD_KEYS = new Set(["prediction", "flashAttn"]);
 // A version field that replaces the model's, even when it is [], "" or false.
 const OVERRIDES = ["note", "notice", "licenses", "loras", "contentFilter", "extraSampleArgs"];

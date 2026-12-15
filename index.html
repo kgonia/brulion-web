@@ -30,7 +30,7 @@
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
             "featureList": [
                 "Image generation on your GPU in the browser",
-                "Stable Diffusion, SDXL, FLUX.2 Klein, Z-Image Turbo and Krea 2 Turbo presets",
+                "Stable Diffusion, SDXL, FLUX.2 Klein, Z-Image Turbo, Krea 2 Turbo, MOSS-Image SFT, Anything V5.0 and QteaMix presets",
                 "Your own checkpoints and LoRA",
                 "Image check for C2PA, TrustMark and IPTC AI metadata without upload",
                 "GPU benchmark"
@@ -58,7 +58,7 @@
                 {
                     "@type": "Question",
                     "name": "Which models can I use?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Z-Image Turbo, FLUX.2 Klein 4B and Krea 2 Turbo, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser." }
+                    "acceptedAnswer": { "@type": "Answer", "text": "Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser." }
                 },
                 {
                     "@type": "Question",
@@ -354,9 +354,10 @@
         <select id="scheduler" hidden translate="no">
             <option value="" data-i18n="adv.default">default</option>
             <option>discrete</option><option>karras</option><option>exponential</option>
-            <option>sgm_uniform</option><option>simple</option>
+            <option>sgm_uniform</option><option>simple</option><option>logit_normal</option>
         </select>
         <div class="grid2">
+            <label data-i18n-attr="title:adv.sigmasHint"><span data-i18n="adv.sigmas">Sigmas</span><input id="sigmas" type="text" data-i18n-attr="placeholder:adv.sigmasPlaceholder"></label>
             <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
             <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction" translate="no">
                 <option value="" data-i18n="adv.auto">auto-detect</option>
@@ -468,7 +469,7 @@
             <p class="app-tag" data-i18n="apps.androidTag">In development</p>
             <ul>
                 <li data-i18n="apps.android1">Uses the phone's NPU on Snapdragon 8 Gen 2 and newer</li>
-                <li data-i18n="apps.android2">About 4 s per SD-Turbo image on a Galaxy S23 Ultra</li>
+                <li data-i18n="apps.android2">About 2 s (NPU) to 8 s (GPU) per SD-Turbo image on a Galaxy S23 Ultra</li>
                 <li data-i18n="apps.android3">Fully offline</li>
             </ul>
             <button type="button" class="primary interest" data-app="android" data-i18n="apps.want">I want this</button>
@@ -570,7 +571,7 @@
             </details>
             <details>
                 <summary data-i18n="faq.q4">Which models can I use?</summary>
-                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Z-Image Turbo, FLUX.2 Klein 4B and Krea 2 Turbo, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser.</p>
+                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser.</p>
             </details>
             <details>
                 <summary data-i18n="faq.q5">Can it tell whether an image was made with AI?</summary>
@@ -600,7 +601,8 @@
                 <li translate="no"><b>SDXL 1.0 base</b> (Stability AI), <b>SDXL-Lightning LoRA</b> (ByteDance): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a></li>
                 <li data-i18n-html="about.licAnimagine"><b>Animagine XL 4.0</b> (Cagliostro Research Lab): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 4-step LoRA</b> (ByteDance): <a href="model-licenses/hyper-sd.md" target="_blank" rel="noopener">Hyper-SD license</a></li>
                 <li data-i18n-html="about.licIllustrious"><b>Illustrious XL v1.0</b> (OnomaAI): <a href="model-licenses/creativeml-openrail-pp-m.md" target="_blank" rel="noopener">CreativeML Open RAIL++-M</a>. <b>Hyper-SDXL 8-step CFG LoRA</b> (ByteDance): <a href="model-licenses/hyper-sd.md" target="_blank" rel="noopener">Hyper-SD license</a></li>
-                <li data-i18n-html="about.licApache"><b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b> and <b>Qwen3-VL-4B</b> text encoders (Qwen), the <b>Wan 2.1</b> VAE (Wan team): <a href="model-licenses/apache-2.0.txt" target="_blank" rel="noopener">Apache-2.0</a></li>
+                <li translate="no"><b>Anything V5.0</b> (Yntec/AnythingV5), <b>QteaMix</b> (chenxluo/QteaMix): <a href="model-licenses/creativeml-openrail-m.txt" target="_blank" rel="noopener">CreativeML Open RAIL-M</a></li>
+                <li data-i18n-html="about.licApache"><b>Z-Image Turbo</b> (Tongyi-MAI), <b>FLUX.2 Klein 4B</b> and its VAE, <b>MOSS-Image SFT</b> (OpenMOSS), the FLUX autoencoder (Black Forest Labs), <b>Qwen3-4B</b>, <b>Qwen3-VL-4B</b> and <b>Qwen3.5-9B</b> text encoders (Qwen), the <b>Wan 2.1</b> VAE (Wan team): <a href="model-licenses/apache-2.0.txt" target="_blank" rel="noopener">Apache-2.0</a></li>
                 <li translate="no"><b>TAESD</b>, <b>SDXL VAE FP16 Fix</b> (madebyollin): MIT</li>
             </ul>
             <p class="help"><a href="model-licenses/NOTICE.txt" target="_blank" rel="noopener" data-i18n="about.modelNotices">All model notices as a text file</a></p>

@@ -37,8 +37,14 @@ if(GGML_WEBGPU_JSPI)
 endif()
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/ui-files.cmake)
+# The license notices of everything compiled into the engine are collected by the stable-diffusion.cpp
+# checkout this repository is built in (below); a checkout without that module builds without them.
+set(SD_WEB_LICENSES_MODULE ${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/third-party-licenses.cmake)
 # SD_WEB_DEPLOY_FILES collects every file a deployment copies from the output folder (web-files.txt below).
-set(SD_WEB_DEPLOY_FILES sd-web.js sd-web.wasm THIRD_PARTY_LICENSES.txt)
+set(SD_WEB_DEPLOY_FILES sd-web.js sd-web.wasm)
+if(EXISTS ${SD_WEB_LICENSES_MODULE})
+    list(APPEND SD_WEB_DEPLOY_FILES THIRD_PARTY_LICENSES.txt)
+endif()
 foreach(asset ${SD_WEB_UI_FILES} worker.js)
     configure_file(${asset} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${asset} COPYONLY)
     list(APPEND SD_WEB_DEPLOY_FILES ${asset})
@@ -47,11 +53,6 @@ endforeach()
 # The Polish page at /pl/ (tools/build-pl.mjs). Web only: the desktop app has no addresses.
 configure_file(pl/index.html ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/pl/index.html COPYONLY)
 list(APPEND SD_WEB_DEPLOY_FILES pl/index.html)
-# The privacy policy, served by nginx at /privacy and /pl/privacy. Web only too.
-foreach(page privacy.html pl/privacy.html)
-    configure_file(${page} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${page} COPYONLY)
-    list(APPEND SD_WEB_DEPLOY_FILES ${page})
-endforeach()
 
 # License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})
@@ -94,7 +95,12 @@ file(WRITE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/web-files.txt "${SD_WEB_DEPLOY_TEXT
 
 # License notices for everything compiled into sd-web.js / sd-web.wasm, shown on the About page.
 # Texts that are not in this repository are kept in licenses/.
-include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/third-party-licenses.cmake)
+if(NOT EXISTS ${SD_WEB_LICENSES_MODULE})
+    message(WARNING "sd-web: ${SD_WEB_LICENSES_MODULE} not found, so THIRD_PARTY_LICENSES.txt is not written. "
+                    "A deployment must still ship the notices of everything compiled into sd-web.wasm.")
+    return()
+endif()
+include(${SD_WEB_LICENSES_MODULE})
 sd_write_third_party_licenses(${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/THIRD_PARTY_LICENSES.txt
     "Third-party software in this web app"
     ${SD_CORE_LICENSES}

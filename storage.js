@@ -5,11 +5,22 @@ const MODEL_DIR = "models";
 // get the Hugging Face repo prepended to keep different models apart.
 export function cacheName(url) {
     const parts = new URL(url, self.location.href).pathname.split("/").filter(Boolean);
-    const name = parts.at(-1);
-    if (!/^(diffusion_pytorch_model|model)\./.test(name) || parts.length < 2) {
+    const name = decodedName(parts.at(-1));
+    if (!/^(diffusion_pytorch_model|model|tokenizer)\./.test(name) || parts.length < 2) {
         return name;
     }
     return `${parts[0]}_${parts[1]}_${name}`;
+}
+
+// QteaMix-%CE%A9.safetensors is cached as QteaMix-Ω.safetensors, its name in catalog.json. A name
+// that doesn't decode, or decodes to a path, stays as it is.
+function decodedName(name) {
+    try {
+        const decoded = decodeURIComponent(name);
+        return /[\\/]/.test(decoded) ? name : decoded;
+    } catch {
+        return name;
+    }
 }
 
 export async function modelDir() {
