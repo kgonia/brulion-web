@@ -21,6 +21,38 @@ let prompts = [];
 let logTail = [];
 let phases = {};
 
+// A URL in a log line or an error, with any trailing punctuation outside it.
+const URL_TEXT = /\bhttps?:\/\/[^\s"'<>()]+/gi;
+
+const extension = (name) => {
+    const ext = /\.([a-z0-9]{1,12})$/i.exec(name); // "safetensors" is 11
+    return ext ? `.${ext[1].toLowerCase()}` : "";
+};
+
+// A custom model's source as diagnostics name it: a picked file as "local" and its extension, a
+// URL as its host and extension. Paths, file names and query strings can name the user or carry
+// an access token, so they are not sent.
+export function sourceSummary(source) {
+    if (typeof source !== "string") return `local${extension(source?.name ?? "")}`;
+    try {
+        const url = new URL(source, globalThis.location?.href);
+        return `${url.host}/*${extension(url.pathname)}`;
+    } catch {
+        return "<url>";
+    }
+}
+
+// URLs in log lines and errors: the page's own files keep their path (stack traces), any other
+// address shows only its host and extension, as in sourceSummary().
+function redactUrl(match) {
+    const [, text, tail] = /^(.*?)([.,;:!?]*)$/.exec(match);
+    try {
+        const url = new URL(text);
+        if (url.origin === globalThis.location?.origin) return `${url.origin}${url.pathname}${tail}`;
+    } catch {}
+    return `${sourceSummary(text)}${tail}`;
+}
+
 function redact(text) {
     if (PROMPT_LINE.test(text)) {
         return "<prompt line removed>";
@@ -28,7 +60,7 @@ function redact(text) {
     for (const p of prompts) {
         text = text.split(p).join("<prompt>");
     }
-    return text;
+    return text.replace(URL_TEXT, redactUrl);
 }
 
 function flush(useBeacon = false) {

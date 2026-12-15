@@ -1,5 +1,11 @@
 // Machine-readable AI-generation marking for the EU AI Act, Article 50(2).
 
+import { SITE } from "./config.js";
+
+// The app named in the metadata, the Content Credentials and the signing certificates.
+const APP = SITE.name;
+const AGENT = SITE.domain ? `${APP} (${SITE.domain})` : APP;
+
 // ---------- invisible watermark: TrustMark (Adobe, MIT), variant Q ----------
 //
 // Every Brulion image carries the same 100-bit packet: the text "Brulion" in TrustMark's BCH_5
@@ -181,7 +187,7 @@ export function aiXmp({ model, created, edited = false }) {
     xmlns:xmp="http://ns.adobe.com/xap/1.0/"
     Iptc4xmpExt:DigitalSourceType="${edited ? EDITED_SOURCE_TYPE : DIGITAL_SOURCE_TYPE}"
     Iptc4xmpExt:AISystemUsed="${escapeXml(model)}"
-    xmp:CreatorTool="Brulion (brulion.si)"
+    xmp:CreatorTool="${escapeXml(AGENT)}"
     xmp:CreateDate="${when}">
    <dc:description><rdf:Alt><rdf:li xml:lang="x-default">${edited ? "Image edited with AI" : "AI-generated image"}</rdf:li></rdf:Alt></dc:description>
   </rdf:Description>
@@ -260,7 +266,7 @@ const time = (date) => {
     const text = date.toISOString().replace(/[-:T]/g, "").slice(0, 14) + "Z";
     return date.getUTCFullYear() < 2050 ? der(0x17, utf8.encode(text.slice(2))) : der(0x18, utf8.encode(text));
 };
-const name = (cn) => seq(set(seq(oid("2.5.4.10"), der(0x0c, utf8.encode("Brulion")))),
+const name = (cn) => seq(set(seq(oid("2.5.4.10"), der(0x0c, utf8.encode(APP)))),
                          set(seq(oid("2.5.4.3"), der(0x0c, utf8.encode(cn)))));
 const extension = (id, critical, value) => seq(oid(id), ...(critical ? [bool(true)] : []), octets(value));
 const ECDSA_SHA256 = seq(oid("1.2.840.10045.4.3.2"));
@@ -291,7 +297,7 @@ async function newDeviceCredentials() {
     const deviceSpki = new Uint8Array(await crypto.subtle.exportKey("spki", device.publicKey));
     const rootId = await keyId(rootSpki);
     const id = Array.from(rootId.subarray(0, 4), (b) => b.toString(16).padStart(2, "0")).join("");
-    const rootName = name(`Brulion device root ${id}`);
+    const rootName = name(`${APP} device root ${id}`);
     const rootCert = await certificate({
         issuer: rootName, subject: rootName, spki: rootSpki, years: 20, issuerKey: root.privateKey,
         extensions: [
@@ -301,7 +307,7 @@ async function newDeviceCredentials() {
         ],
     });
     const deviceCert = await certificate({
-        issuer: rootName, subject: name(`Brulion in-browser signer ${id}`), spki: deviceSpki, years: 10,
+        issuer: rootName, subject: name(`${APP} in-browser signer ${id}`), spki: deviceSpki, years: 10,
         issuerKey: root.privateKey,
         extensions: [
             extension("2.5.29.19", true, seq()),                     // basicConstraints: not a CA
@@ -469,14 +475,14 @@ const loadC2pa = () => (c2paModule ??= import("./vendor/c2pa/index.js").then(asy
 // "c2pa.opened" names; without its file (images saved before this existed) only its role is kept.
 export async function signContentCredentials(png, { model, edited = false, input = null, tsaUrl = "", warn = () => {} }) {
     const { module, c2pa } = await loadC2pa();
-    const softwareAgent = { name: "Brulion (brulion.si)" };
+    const softwareAgent = { name: AGENT };
     const inception = edited
         ? [{ action: "c2pa.opened", parameters: { ingredientIds: ["input"] } },
            { action: "c2pa.edited", digitalSourceType: EDITED_SOURCE_TYPE, softwareAgent, description: `Edited with AI (${model})` }]
         : [{ action: "c2pa.created", digitalSourceType: DIGITAL_SOURCE_TYPE, softwareAgent, description: `AI-generated with ${model}` }];
     const definition = {
-        claim_generator_info: [{ name: "Brulion", version: "web" }],
-        title: "Brulion image",
+        claim_generator_info: [{ name: APP, version: "web" }],
+        title: `${APP} image`,
         format: "image/png",
         assertions: [{
             label: "c2pa.actions.v2",

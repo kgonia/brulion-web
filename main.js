@@ -1,5 +1,5 @@
 import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
-import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
+import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, sourceSummary, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, textHash, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
 import { CHANGELOG } from "./changelog.js";
@@ -25,6 +25,8 @@ const COMPONENTS = [
     { key: "diffusionModel", placeholder: "models/z_image_turbo-Q4_K.gguf" },
     { key: "uncondDiffusionModel", placeholder: "" },
     { key: "llm", placeholder: "models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" },
+    { key: "llmVision", placeholder: "" },
+    { key: "tokenizer", placeholder: "" },
     { key: "vae", placeholder: "models/ae.safetensors" },
     { key: "taesd", placeholder: "" },
 ];
@@ -53,6 +55,15 @@ const PRESETS = {
         urls: {}, load: {}, gen: {},
     },
 };
+
+// Every catalogue file's SHA-256 by its URL. The worker checks a download against it, also when
+// a custom model uses a catalogue URL.
+const FILE_SHA256 = new Map(Object.values(PRESETS).flatMap((preset) =>
+    [...Object.values(preset.urls ?? {}), ...(preset.loras ?? []).map(({ url }) => url)]
+        .map((url) => [url, preset.files?.[decodeURIComponent(url.slice(url.lastIndexOf("/") + 1))]?.[1]])
+        .filter(([, sha256]) => sha256)));
+const sha256Of = (sources) => Object.fromEntries(sources.filter((source) => FILE_SHA256.has(source))
+    .map((url) => [url, FILE_SHA256.get(url)]));
 
 // The desktop app offers the model folders next to it instead of downloads.
 if (HOST) {
@@ -293,6 +304,7 @@ function applyPreset(name) {
         $(`${key}Url`).value = preset.urls[key] ?? "";
     }
     $("scheduler").value = "";
+    $("sigmas").value = "";
     $("negativePrompt").value = "";
     for (const [id, value] of Object.entries({ ...preset.load, ...preset.gen })) {
         $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
@@ -929,7 +941,9 @@ async function ensureLoaded(job = formSnapshot()) {
     phase = "load";
     $("progress").value = 0;
     setStatus("status.loading", { name: main.name ?? cacheName(main) });
-    const sourceNames = Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, v.name ?? v]));
+    // A preset's sources are its public catalogue URLs; your own files or URLs are reduced to their kind.
+    const custom = job.params.preset === "custom" || !PRESETS[job.params.preset];
+    const sourceNames = Object.fromEntries(Object.entries(sources).map(([k, v]) => [k, custom ? sourceSummary(v) : v.name ?? v]));
     track("load_start", { preset: job.params.preset, sources: sourceNames, options });
     modelLoaded = false;
     weightsReady = false;
@@ -937,7 +951,7 @@ async function ensureLoaded(job = formSnapshot()) {
         const loras = HOST ? [] : job.loraSources.map(({ source }) => source);
         loraFiles = new Set();
         modelFiles = new Set();
-        const { ok, seconds } = await call("load", { sources, options, loras });
+        const { ok, seconds } = await call("load", { sources, options, loras, sha256: sha256Of([...Object.values(sources), ...loras]) });
         if (!HOST) modelFiles = new Set(Object.values(sources).map(sourceName));
         modelLoaded = ok;
         loadedKey = ok ? key : "";
@@ -989,6 +1003,7 @@ function generationParams() {
         seed: Number($("seed").value),
         sampleMethod: $("sampleMethod").value,
         scheduler: $("scheduler").value,
+        sigmas: $("sigmas").value.trim(),
         vaeTileSize: Number($("vaeTileSize").value),
         strength: Number($("strength").value),
         inputMode: inputImage ? $("inputMode").value : "",
@@ -1032,6 +1047,7 @@ async function runGeneration(params, { telemetry = true, job = null } = {}) {
         seed: params.seed,
         sampleMethod: params.sampleMethod,
         scheduler: params.scheduler,
+        sigmas: params.sigmas ?? "",
         vaeTileSize: params.vaeTileSize,
         strength: params.strength,
         extraSampleArgs: preset.extraSampleArgs ?? "",
@@ -1066,7 +1082,7 @@ async function runGeneration(params, { telemetry = true, job = null } = {}) {
     const started = performance.now();
     try {
         if (!HOST) loraFiles = new Set(loras.map(({ source }) => sourceName(source)));
-        const { image, seconds, blocked } = await call("generate", { options });
+        const { image, seconds, blocked } = await call("generate", { options, sha256: sha256Of(loras.map(({ source }) => source)) });
         if (blocked) {
             // An image blocked after it was made still loaded the weights; a blocked prompt didn't run.
             if (blocked !== "prompt") markWeightsReady();
@@ -1547,7 +1563,12 @@ const agentPage = {
             const item = { id: record.id, created: new Date(record.created).toISOString(), prompt: p.prompt ?? "", negativePrompt: p.negativePrompt ?? "",
                            model: p.presetName ?? "", width: record.width, height: record.height, steps: p.steps, cfg: p.cfg, seed: p.seed,
                            seconds: p.seconds };
-            if (withImages) item.image = await blobAsDataUrl((await gallery.getImage(record.id)).blob);
+            if (withImages) {
+                // As with Download: an older image is marked first, and one that can't be is not handed out.
+                const stored = await gallery.getImage(record.id);
+                const marked = stored && (await exportableRecord(stored));
+                item.image = marked ? await blobAsDataUrl(marked.blob) : null;
+            }
             images.push(item);
         }
         toast(tp("agent.readGallery", images.length));
@@ -1692,7 +1713,7 @@ function parseA1111(text) {
 }
 
 const SAMPLERS = ["", "euler_a", "euler", "dpm++2m", "dpm++2s_a", "lcm", "ddim_trailing"];
-const SCHEDULERS = ["", "discrete", "karras", "exponential", "sgm_uniform", "simple"];
+const SCHEDULERS = ["", "discrete", "karras", "exponential", "sgm_uniform", "simple", "logit_normal"];
 
 function applyParams(p) {
     if (p.preset && PRESETS[p.preset] && p.preset !== $("preset").value) {
@@ -1710,6 +1731,7 @@ function applyParams(p) {
     set("seed", p.seed);
     if (SAMPLERS.includes(p.sampleMethod)) set("sampleMethod", p.sampleMethod);
     if (SCHEDULERS.includes(p.scheduler)) set("scheduler", p.scheduler);
+    set("sigmas", p.sigmas ?? "");
     set("vaeTileSize", p.vaeTileSize);
     set("strength", p.strength);
     if (p.inputMode) set("inputMode", p.inputMode);

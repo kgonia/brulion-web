@@ -1,4 +1,5 @@
 import createSdModule from "./sd-web.js";
+import { Sha256 } from "./sha256.js";
 import { cacheName, modelDir } from "./storage.js";
 
 const MODEL_DIR = "/models";
@@ -8,6 +9,8 @@ let modulePromise = null;
 let busy = false;
 // Aborts the downloads of the message being handled; Cancel uses it.
 let downloads = new AbortController();
+// The catalogue's SHA-256 of each file by its URL, as the page sends them; a download must match.
+const expectedSha256 = new Map();
 
 function getModule() {
     modulePromise ??= createSdModule({
@@ -67,8 +70,29 @@ function countingStream(name, total) {
     });
 }
 
+// Fails the stream at its end when the bytes don't hash to `expected`. The error reaches the
+// writable before it closes, so the file in OPFS keeps its old contents.
+function verifyingStream(name, expected) {
+    const hash = new Sha256();
+    return new TransformStream({
+        transform(chunk, controller) {
+            hash.update(chunk);
+            controller.enqueue(chunk);
+        },
+        flush() {
+            const actual = hash.hex();
+            if (actual !== expected) {
+                throw new Error(`${name} is damaged or not the catalogue's file: its SHA-256 is ${actual}, expected ${expected}. ` +
+                                "The download was discarded; try again.");
+            }
+            log(`${name}: SHA-256 checked`);
+        },
+    });
+}
+
 // Copies a File or URL into OPFS once, keyed by name and size, so later
-// visits skip the download and reads never go through Blobs.
+// visits skip the download and reads never go through Blobs. A catalogue URL's download is checked
+// against its SHA-256; a file already cached is not hashed again.
 async function cacheInOpfs(dir, name, source) {
     let size, body;
     if (typeof source === "string") {
@@ -93,6 +117,8 @@ async function cacheInOpfs(dir, name, source) {
         }
         body = source.stream();
     }
+    const expected = typeof source === "string" ? expectedSha256.get(source) : undefined;
+    if (expected) body = body.pipeThrough(verifyingStream(name, expected));
     const fileHandle = await dir.getFileHandle(name, { create: true });
     try {
         await body.pipeThrough(countingStream(name, size)).pipeTo(await fileHandle.createWritable(), { signal: downloads.signal });
@@ -199,6 +225,7 @@ self.onmessage = async ({ data: msg }) => {
     }
     busy = true;
     downloads = new AbortController();
+    for (const [url, sha256] of Object.entries(msg.sha256 ?? {})) expectedSha256.set(url, sha256);
     try {
         const result = await handle(msg);
         const transfer = result.image ? [result.image.data.buffer] : [];

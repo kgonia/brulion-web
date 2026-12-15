@@ -1,9 +1,12 @@
 // Changes visible to users, newest first.
 export const CHANGELOG = [
-    // Draft: check the wording before release.
     {
-        date: "2026-11-30",
+        date: "2026-12-15",
         items: [
+            { en: "New models: MOSS-Image SFT, Anything V5.0 and QteaMix.",
+              pl: "Nowe modele: MOSS-Image SFT, Anything V5.0 i QteaMix." },
+            { en: "Model downloads are checked against their SHA-256, so a damaged file is not used.",
+              pl: "Pobrane modele są sprawdzane sumą SHA-256, więc uszkodzony plik nie zostanie użyty." },
             { en: "New layout: a side rail, the prompt box pinned to the bottom, and settings in small panels.",
               pl: "Nowy układ: boczny pasek, pole promptu przypięte na dole i ustawienia w małych panelach." },
             { en: "A Models page to download, load and delete models, with their size and memory needs.",

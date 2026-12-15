@@ -96,3 +96,17 @@ test("requests that name another host are refused", { skip: !python && "no Pytho
     assert.equal((await get("/", { host: `localhost:${port}` })).status, 200);
     assert.equal((await get("/api/log", { method: "POST", host: "evil.example" })).status, 403);
 });
+
+test("the model licences come from licenses/models, without a build", { skip: !python && "no Python" }, async () => {
+    assert.equal((await get("/model-licenses/NOTICE.txt")).status, 200);
+    assert.equal((await get("/pl/model-licenses/creativeml-openrail-m.txt")).status, 200);
+    for (const path of ["/model-licenses/unknown.txt", "/licenses/models/NOTICE.txt", "/licenses/dawn.txt"]) {
+        assert.equal((await get(path)).status, 404, path);
+    }
+});
+
+test("the privacy policy is the deployment's, not served from here", { skip: !python && "no Python" }, async () => {
+    for (const path of ["/privacy", "/pl/privacy", "/privacy.html", "/pl/privacy.html"]) {
+        assert.equal((await get(path)).status, 404, path);
+    }
+});
