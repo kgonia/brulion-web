@@ -359,6 +359,11 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
 #benchTable th, #benchTable td { padding: 8px 7px; }
 #benchTable td:first-child { white-space: normal; min-width: 9em; }
 #benchTable th.group { text-align: center; color: var(--ink); }
+.bench-mobile-card { margin-top: 20px; }
+#benchMobileTable th { white-space: normal; vertical-align: bottom; min-width: 5.5em; }
+#benchMobileTable th, #benchMobileTable td { padding: 8px 7px; }
+#benchMobileTable td:first-child { white-space: normal; min-width: 16em; }
+#benchMobileTable td:nth-child(2) { white-space: normal; min-width: 8.5em; }
 @media (max-width: 1600px) { .bench-grid { grid-template-columns: 1fr; } .bench-grid > .card:first-child { max-width: 560px; } }
 
 .apps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }

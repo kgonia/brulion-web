@@ -7,11 +7,11 @@ test("every web preset's figures, rounded down", () => {
     const figures = Object.fromEntries(["sd-turbo", "flux2-klein-4b", "z-image-turbo", "sdxl-lightning", "krea2-turbo"]
         .map((preset) => [preset, speedUp(BENCH_ROWS, preset)]));
     assert.deepEqual(figures, {
-        "sd-turbo": { cuda: 4.1, vulkan: 1.6 }, // 0.58 / 0.14 = 4.14, 0.58 / 0.36 = 1.61
-        "flux2-klein-4b": { cuda: 3.5, vulkan: 2.1 }, // 2.69 / 0.76 = 3.54, 2.69 / 1.28 = 2.10
-        "z-image-turbo": { cuda: 2.8, vulkan: 2.1 }, // 5.12 / 1.77 = 2.89, 5.12 / 2.36 = 2.17
-        "sdxl-lightning": { cuda: 5.4, vulkan: 2.9 }, // 7.65 / 1.4 = 5.46, 7.65 / 2.57 = 2.98
-        "krea2-turbo": { cuda: 3.5, vulkan: 3.2 }, // 51.79 / 14.42 = 3.59, 51.79 / 15.96 = 3.24
+        "sd-turbo": { cuda: 5.1, vulkan: 2.5 }, // 0.88 / 0.17 = 5.17, 0.88 / 0.35 = 2.51
+        "flux2-klein-4b": { cuda: 4.3, vulkan: 3.3 }, // 4.28 / 0.98 = 4.36, 4.28 / 1.26 = 3.39
+        "z-image-turbo": { cuda: 4.0, vulkan: 3.3 }, // 7.92 / 1.97 = 4.02, 7.92 / 2.38 = 3.32
+        "sdxl-lightning": { cuda: 7.2, vulkan: 4.6 }, // 11.22 / 1.55 = 7.23, 11.22 / 2.39 = 4.69
+        "krea2-turbo": { cuda: 4.5, vulkan: 4.0 }, // 70.16 / 15.56 = 4.50, 70.16 / 17.38 = 4.03
     });
     for (const [preset, { cuda, vulkan }] of Object.entries(figures)) {
         const row = benchRow(BENCH_ROWS, preset);
