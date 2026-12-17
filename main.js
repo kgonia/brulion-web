@@ -13,7 +13,7 @@ import * as gallery from "./gallery.js";
 import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials, watermark } from "./provenance.js";
 import { imageAllowed, promptAllowed } from "./safety.js";
 import { initComposer, renderComposer, showNegative } from "./composer.js";
-import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, BENCH_SOURCE, loadHistory, median, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
+import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, BENCH_SOURCE, loadHistory, median, renderMobileTable, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
 import { backendFor, benchRow, speedUp } from "./funnel.js";
 
 const $ = (id) => document.getElementById(id);
@@ -2046,6 +2046,7 @@ addEventListener("drop", async (e) => {
 function renderBench() {
     const history = loadHistory();
     renderTable($("benchTable"), history[0]?.seconds);
+    renderMobileTable($("benchMobileTable"));
     $("benchHistory").replaceChildren(...(history.length ? history : [null]).map((run) => {
         const line = document.createElement("div");
         line.textContent = run

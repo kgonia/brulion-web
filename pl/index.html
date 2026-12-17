@@ -426,6 +426,12 @@
             <p class="help" id="benchNote"></p>
         </section>
     </div>
+    <section class="card bench-mobile-card">
+        <h3 class="card-title" data-i18n="bench.mobileTitle">Supported mobile processors</h3>
+        <p class="help" data-i18n="bench.mobileLead">Best in-app generation time per image on each chip's fastest path (NPU where available, else Vulkan GPU). Example devices help you match your phone.</p>
+        <div class="table-wrap"><table id="benchMobileTable" class="table"></table></div>
+        <p class="help" id="benchMobileNote" data-i18n="bench.mobileNote">All listed processors are supported by Brulion for Android (devices with at least 8 GB RAM). "—" means not measured yet, not offered on that chip, or not published. Times include prompt encoding, sampling, decoding and AI marking.</p>
+    </section>
 </section>
 
 <!-- ================= Apps ================= -->
@@ -568,7 +574,7 @@
             </details>
             <details>
                 <summary data-i18n="faq.q3">How fast is it?</summary>
-                <p data-i18n="faq.a3">On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.6 s with SD-Turbo at 512×512, 2.7 s with FLUX.2 Klein 4B, 5.1 s with Z-Image Turbo and 7.7 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU.</p>
+                <p data-i18n="faq.a3">On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.9 s with SD-Turbo at 512×512, 4.3 s with FLUX.2 Klein 4B, 7.9 s with Z-Image Turbo and 11 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU.</p>
             </details>
             <details>
                 <summary data-i18n="faq.q4">Which models can I use?</summary>
