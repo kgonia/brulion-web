@@ -2,6 +2,7 @@
 //   benchmarks.html, pl/benchmarks.html  -> /benchmarks, /pl/benchmarks
 //   models.html,     pl/models.html      -> /models,     /pl/models
 //   desktop.html,    pl/desktop.html     -> /desktop,    /pl/desktop
+// Uses the exact same .nav-rail + .shell + .topbar layout as index.html so the whole site shares one UI.
 // All numbers and model details come directly from benchmarks.js, catalog.json and i18n.js.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,17 +17,84 @@ export const STATIC_PAGES = [
     "desktop.html", "pl/desktop.html",
 ];
 
-function layout({ lang, slug, hash, title, desc, body, t, site }) {
+const THEME_SCRIPT = `<script>
+(() => {
+    const k = "sd-web.theme", ok = ["auto", "light", "dark"];
+    const apply = (v) => {
+        if (v === "auto") delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = v;
+        document.querySelectorAll("[data-theme-choice]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeChoice === v)));
+    };
+    let cur = "auto";
+    try { cur = localStorage.getItem(k) ?? "auto"; } catch {}
+    apply(ok.includes(cur) ? cur : "auto");
+    document.querySelectorAll("[data-theme-choice]").forEach((b) => {
+        b.onclick = () => {
+            cur = b.dataset.themeChoice;
+            apply(cur);
+            try { localStorage.setItem(k, cur); } catch {}
+        };
+    });
+})();
+</script>`;
+
+function renderChrome({ lang, active, heading, otherHref, appHref, t, site }) {
+    const prefix = lang === "pl" ? "/pl" : "";
+    const homeHref = lang === "pl" ? "/pl/" : "/";
+    const otherLang = lang === "pl" ? "en" : "pl";
+    const otherLabel = lang === "pl" ? "EN" : "PL";
+    const cur = (id) => (active === id ? ' aria-current="page"' : "");
+
+    return `<a id="skipLink" class="skip-link" href="#main">${esc(t("nav.skip", {}, lang))}</a>
+<nav class="nav-rail" aria-label="${esc(t("nav.label", {}, lang))}">
+    <a class="brand" href="${homeHref}"><span class="brand-mark" aria-hidden="true">✦</span><span class="brand-name" translate="no">${esc(site.name)}</span></a>
+    <a href="${homeHref}#create">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 L5 15 L16 4 L20 8 L9 19 Z"/><path d="M13.5 6.5 L17.5 10.5"/></svg>
+        <span>${esc(t("nav.create", {}, lang))}</span></a>
+    <a href="${homeHref}#gallery">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M4 18 L10 12 L14 16 L16 14 L20 18"/><circle cx="16" cy="9" r="1.6"/></svg>
+        <span>${esc(t("nav.gallery", {}, lang))}</span></a>
+    <a href="${prefix}/models"${cur("models")}>
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 7.5 L12 12 L4 7.5 Z"/><path d="M4 12 L12 16.5 L20 12"/><path d="M4 16.5 L12 21 L20 16.5"/></svg>
+        <span>${esc(t("nav.models", {}, lang))}</span></a>
+    <a href="${prefix}/benchmarks"${cur("benchmarks")}>
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17 A8 8 0 1 1 20 17"/><path d="M12 16 L16 9"/><circle cx="12" cy="16" r="1.4"/></svg>
+        <span>${esc(t("nav.benchmarks", {}, lang))}</span></a>
+    <a href="${prefix}/desktop"${cur("desktop")}>
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="14" height="10" rx="1.5"/><path d="M6 18 H13"/><rect x="16" y="8" width="6" height="12" rx="1.5"/></svg>
+        <span>${esc(t("nav.apps", {}, lang))}</span></a>
+    <a href="${homeHref}#help">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5 A2.5 2.5 0 1 1 13 11.8 C12.3 12.2 12 12.8 12 13.6"/><circle cx="12" cy="17" r=".6"/></svg>
+        <span>${esc(t("nav.help", {}, lang))}</span></a>
+    <a href="${homeHref}#about">
+        <svg class="ink nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11 V17"/><circle cx="12" cy="7.5" r=".6"/></svg>
+        <span>${esc(t("nav.about", {}, lang))}</span></a>
+</nav>
+
+<div class="shell">
+<header class="topbar">
+    <h2 class="view-title">${esc(heading)}</h2>
+    <div class="top-actions">
+        <a class="btn ghost lang-link" href="${otherHref}" hreflang="${otherLang}" title="Language / Język" translate="no">${otherLabel}</a>
+        <div class="theme-switch" role="group" aria-label="${esc(t("theme.toggle", {}, lang))}">
+            <button type="button" class="ghost icon" data-theme-choice="auto" title="${esc(t("theme.auto", {}, lang))}" aria-label="${esc(t("theme.auto", {}, lang))}" translate="no">◐</button>
+            <button type="button" class="ghost icon" data-theme-choice="light" title="${esc(t("theme.light", {}, lang))}" aria-label="${esc(t("theme.light", {}, lang))}" translate="no">☀</button>
+            <button type="button" class="ghost icon" data-theme-choice="dark" title="${esc(t("theme.dark", {}, lang))}" aria-label="${esc(t("theme.dark", {}, lang))}" translate="no">☾</button>
+        </div>
+        <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+    </div>
+</header>
+
+<main id="main" tabindex="-1">`;
+}
+
+function layout({ lang, slug, hash, heading, title, desc, body, t, site }) {
     const base = site.domain ? `https://${site.domain}` : "https://brulion.si";
     const enUrl = `${base}/${slug}`;
     const plUrl = `${base}/pl/${slug}`;
     const canonical = lang === "pl" ? plUrl : enUrl;
-    const prefix = lang === "pl" ? "/pl" : "";
     const otherHref = lang === "pl" ? `/${slug}` : `/pl/${slug}`;
-    const otherLang = lang === "pl" ? "en" : "pl";
-    const otherLabel = lang === "pl" ? "EN" : "PL";
-    const appHref = `${prefix || "/"}${hash ? `#${hash}` : ""}`;
-    const homeHref = lang === "pl" ? "/pl/" : "/";
+    const appHref = `${lang === "pl" ? "/pl/" : "/"}${hash ? `#${hash}` : ""}`;
 
     return `<!doctype html>
 <!-- Generated by tools/build-pages.mjs from benchmarks.js, catalog.json and i18n.js. -->
@@ -49,19 +117,11 @@ function layout({ lang, slug, hash, title, desc, body, t, site }) {
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="topbar">
-    <a class="brand" href="${homeHref}" translate="no">${esc(site.name)}</a>
-    <nav class="static-nav" aria-label="Navigation">
-        <a class="btn ghost" href="${prefix}/models"${slug === "models" ? ' aria-current="page"' : ""}>${esc(t("nav.models", {}, lang))}</a>
-        <a class="btn ghost" href="${prefix}/benchmarks"${slug === "benchmarks" ? ' aria-current="page"' : ""}>${esc(t("nav.benchmarks", {}, lang))}</a>
-        <a class="btn ghost" href="${prefix}/desktop"${slug === "desktop" ? ' aria-current="page"' : ""}>${esc(t("nav.apps", {}, lang))}</a>
-        <a class="btn ghost lang-link" href="${otherHref}" hreflang="${otherLang}" translate="no">${otherLabel}</a>
-        <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
-    </nav>
-</header>
-<main class="static-main">
+${renderChrome({ lang, active: slug, heading, otherHref, appHref, t, site })}
 ${body}
 </main>
+</div>
+${THEME_SCRIPT}
 </body>
 </html>
 `;
@@ -69,29 +129,30 @@ ${body}
 
 function renderBenchmarksPage(lang, { t, BENCH_SOURCE, renderTableHtml, renderMobileTableHtml, renderLegendHtml }) {
     const appHref = `${lang === "pl" ? "/pl/" : "/"}#benchmarks`;
-    const body = `    <div class="static-head">
-        <div>
-            <h1>${esc(t("bench.title", {}, lang))}</h1>
-            <p class="lead">${esc(t("bench.lead", {}, lang))}</p>
-        </div>
-        <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+    const body = `<div class="static-head">
+    <div>
+        <h1>${esc(t("bench.title", {}, lang))}</h1>
+        <p class="lead">${esc(t("bench.lead", {}, lang))}</p>
     </div>
-    <section class="card">
-        <h2 class="card-title">${esc(t("bench.tableTitle", {}, lang))}</h2>
-        <div class="table-wrap"><table id="benchTable" class="table">${renderTableHtml(null, lang)}</table></div>
-        <div class="bench-legend">${renderLegendHtml(false, lang)}</div>
-        <p class="help">${esc(t("bench.tableNote", { date: BENCH_SOURCE.date, commit: BENCH_SOURCE.commit }, lang))}</p>
-    </section>
-    <section class="card bench-mobile-card">
-        <h2 class="card-title">${esc(t("bench.mobileTitle", {}, lang))}</h2>
-        <p class="help">${esc(t("bench.mobileLead", {}, lang))}</p>
-        <div class="table-wrap"><table id="benchMobileTable" class="table">${renderMobileTableHtml(lang)}</table></div>
-        <div class="bench-legend">${renderLegendHtml(true, lang)}</div>
-        <p class="help">${esc(t("bench.mobileNote", {}, lang))}</p>
-    </section>`;
+    <a class="btn primary" href="${appHref}">${esc(t("bench.run", {}, lang))}</a>
+</div>
+<section class="card">
+    <h3 class="card-title">${esc(t("bench.tableTitle", {}, lang))}</h3>
+    <div class="table-wrap"><table id="benchTable" class="table">${renderTableHtml(null, lang)}</table></div>
+    <div class="bench-legend">${renderLegendHtml(false, lang)}</div>
+    <p class="help">${esc(t("bench.tableNote", { date: BENCH_SOURCE.date, commit: BENCH_SOURCE.commit }, lang))}</p>
+</section>
+<section class="card bench-mobile-card">
+    <h3 class="card-title">${esc(t("bench.mobileTitle", {}, lang))}</h3>
+    <p class="help">${esc(t("bench.mobileLead", {}, lang))}</p>
+    <div class="table-wrap"><table id="benchMobileTable" class="table">${renderMobileTableHtml(lang)}</table></div>
+    <div class="bench-legend">${renderLegendHtml(true, lang)}</div>
+    <p class="help">${esc(t("bench.mobileNote", {}, lang))}</p>
+</section>`;
     return {
         slug: "benchmarks",
         hash: "benchmarks",
+        heading: t("nav.benchmarks", {}, lang),
         title: t("seo.benchmarksTitle", {}, lang),
         desc: t("seo.benchmarksDesc", {}, lang),
         body,
@@ -112,25 +173,26 @@ function renderModelsPage(lang, { t, tp, formatNumber, CATALOG }) {
             const vram = m.vramGb ? `${m.vramGb} GB VRAM` : "";
             const plats = m.platforms.join(" · ");
             const meta = [dims, steps, g.cfg ? `CFG ${g.cfg}` : "", gb, vram, plats].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(" · ");
-            return `        <article class="card">
-            <h2 class="card-title">${esc(name)}</h2>
-            <p class="static-model-meta">${meta}</p>
-            <p class="help">${esc(note)}</p>
-        </article>`;
+            return `    <article class="card">
+        <h3 class="card-title">${esc(name)}</h3>
+        <p class="static-model-meta">${meta}</p>
+        <p class="help">${esc(note)}</p>
+    </article>`;
         }).join("\n");
-    const body = `    <div class="static-head">
-        <div>
-            <h1>${esc(t("models.title", {}, lang))}</h1>
-            <p class="lead">${esc(t("models.lead", {}, lang))}</p>
-        </div>
-        <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+    const body = `<div class="static-head">
+    <div>
+        <h1>${esc(t("models.title", {}, lang))}</h1>
+        <p class="lead">${esc(t("models.lead", {}, lang))}</p>
     </div>
-    <div class="static-models">
+    <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+</div>
+<div class="static-models">
 ${cards}
-    </div>`;
+</div>`;
     return {
         slug: "models",
         hash: "models",
+        heading: t("nav.models", {}, lang),
         title: t("seo.modelsTitle", {}, lang),
         desc: t("seo.modelsDesc", {}, lang),
         body,
@@ -144,58 +206,59 @@ function renderDesktopPage(lang, { t, BENCH_ROWS, formatNumber }) {
         const ratio = Math.floor((r.web / r.desktopCuda) * 10 + 1e-9) / 10;
         return `<tr><td>${esc(r.name)}</td><td class="num">~${formatNumber(r.web, { maximumFractionDigits: r.web < 10 ? 1 : 0 }, lang)} s</td><td class="num">~${formatNumber(r.desktopCuda, { maximumFractionDigits: r.desktopCuda < 10 ? 1 : 0 }, lang)} s</td><td class="num"><b>${formatNumber(ratio, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, lang)}×</b></td></tr>`;
     }).join("");
-    const body = `    <div class="static-head">
-        <div>
-            <h1>${esc(t("apps.title", {}, lang))}</h1>
-            <p class="lead">${esc(t("apps.lead", {}, lang))}</p>
-        </div>
-        <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+    const body = `<div class="static-head">
+    <div>
+        <h1>${esc(t("apps.title", {}, lang))}</h1>
+        <p class="lead">${esc(t("apps.lead", {}, lang))}</p>
     </div>
-    <div class="apps-grid">
-        <article class="card app-card">
-            <h2>${esc(t("apps.webTitle", {}, lang))}</h2>
-            <p class="help">${esc(t("apps.webTag", {}, lang))}</p>
-            <ul>
-                <li>${esc(t("apps.web1", {}, lang))}</li>
-                <li>${esc(t("apps.web2", {}, lang))}</li>
-                <li>${esc(t("apps.web3", {}, lang))}</li>
-            </ul>
-            <a class="btn primary" href="${lang === "pl" ? "/pl/" : "/"}">${esc(t("apps.webCta", {}, lang))}</a>
-        </article>
-        <article class="card app-card">
-            <h2>${esc(t("apps.desktopTitle", {}, lang))}</h2>
-            <p class="help">${esc(t("apps.desktopTag", {}, lang))}</p>
-            <ul>
-                <li>${esc(t("apps.desktop1", {}, lang))}</li>
-                <li>${esc(t("apps.desktop2", {}, lang))}</li>
-                <li>${esc(t("apps.desktop3", {}, lang))}</li>
-                <li>${esc(t("apps.desktop4", {}, lang))}</li>
-            </ul>
-            <a class="btn secondary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
-        </article>
-        <article class="card app-card">
-            <h2>${esc(t("apps.androidTitle", {}, lang))}</h2>
-            <p class="help">${esc(t("apps.androidTag", {}, lang))}</p>
-            <ul>
-                <li>${esc(t("apps.android1", {}, lang))}</li>
-                <li>${esc(t("apps.android2", {}, lang))}</li>
-                <li>${esc(t("apps.android3", {}, lang))}</li>
-                <li>${esc(t("apps.android4", {}, lang))}</li>
-            </ul>
-            <a class="btn secondary" href="${benchHref}">${esc(t("bench.mobileTitle", {}, lang))}</a>
-        </article>
-    </div>
-    <section class="card bench-mobile-card">
-        <h2 class="card-title">${esc(t("bench.groupDesktop", {}, lang))} (${esc(t("bench.comingSoon", {}, lang))}) vs ${esc(t("bench.colWeb", {}, lang))}</h2>
-        <div class="table-wrap"><table class="table">
-            <thead><tr><th>${esc(t("bench.colModel", {}, lang))}</th><th>${esc(t("bench.colWeb", {}, lang))}</th><th>Desktop CUDA</th><th>×</th></tr></thead>
-            <tbody>${speedRows}</tbody>
-        </table></div>
-        <p class="help"><a href="${benchHref}">${esc(t("bench.tableTitle", {}, lang))} →</a></p>
-    </section>`;
+    <a class="btn primary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+</div>
+<div class="apps-grid">
+    <article class="card app-card">
+        <h3>${esc(t("apps.webTitle", {}, lang))}</h3>
+        <p class="help">${esc(t("apps.webTag", {}, lang))}</p>
+        <ul>
+            <li>${esc(t("apps.web1", {}, lang))}</li>
+            <li>${esc(t("apps.web2", {}, lang))}</li>
+            <li>${esc(t("apps.web3", {}, lang))}</li>
+        </ul>
+        <a class="btn primary" href="${lang === "pl" ? "/pl/" : "/"}">${esc(t("apps.webCta", {}, lang))}</a>
+    </article>
+    <article class="card app-card">
+        <h3>${esc(t("apps.desktopTitle", {}, lang))}</h3>
+        <p class="help">${esc(t("apps.desktopTag", {}, lang))}</p>
+        <ul>
+            <li>${esc(t("apps.desktop1", {}, lang))}</li>
+            <li>${esc(t("apps.desktop2", {}, lang))}</li>
+            <li>${esc(t("apps.desktop3", {}, lang))}</li>
+            <li>${esc(t("apps.desktop4", {}, lang))}</li>
+        </ul>
+        <a class="btn secondary" href="${appHref}">${esc(t("seo.openInApp", {}, lang))}</a>
+    </article>
+    <article class="card app-card">
+        <h3>${esc(t("apps.androidTitle", {}, lang))}</h3>
+        <p class="help">${esc(t("apps.androidTag", {}, lang))}</p>
+        <ul>
+            <li>${esc(t("apps.android1", {}, lang))}</li>
+            <li>${esc(t("apps.android2", {}, lang))}</li>
+            <li>${esc(t("apps.android3", {}, lang))}</li>
+            <li>${esc(t("apps.android4", {}, lang))}</li>
+        </ul>
+        <a class="btn secondary" href="${benchHref}">${esc(t("bench.mobileTitle", {}, lang))}</a>
+    </article>
+</div>
+<section class="card bench-mobile-card">
+    <h3 class="card-title">${esc(t("bench.groupDesktop", {}, lang))} (${esc(t("bench.comingSoon", {}, lang))}) vs ${esc(t("bench.colWeb", {}, lang))}</h3>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>${esc(t("bench.colModel", {}, lang))}</th><th>${esc(t("bench.colWeb", {}, lang))}</th><th>Desktop CUDA</th><th>×</th></tr></thead>
+        <tbody>${speedRows}</tbody>
+    </table></div>
+    <p class="help"><a href="${benchHref}">${esc(t("bench.tableTitle", {}, lang))} →</a></p>
+</section>`;
     return {
         slug: "desktop",
         hash: "apps",
+        heading: t("nav.apps", {}, lang),
         title: t("seo.desktopTitle", {}, lang),
         desc: t("seo.desktopDesc", {}, lang),
         body,
