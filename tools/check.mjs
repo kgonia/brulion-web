@@ -92,6 +92,17 @@ try {
     problems.push(`pl/index.html: ${e.message}`);
 }
 
+try {
+    const { expectedPages } = await import("./build-pages.mjs");
+    for (const [rel, expected] of Object.entries(await expectedPages())) {
+        if (read(rel).replace(/\r\n/g, "\n") !== expected) {
+            problems.push(`${rel} is out of date: run node tools/build-pages.mjs`);
+        }
+    }
+} catch (e) {
+    problems.push(`static pages: ${e.message}`);
+}
+
 // ---------- keys used by index.html ----------
 
 const html = read("index.html");

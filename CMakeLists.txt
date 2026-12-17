@@ -50,9 +50,11 @@ foreach(asset ${SD_WEB_UI_FILES} worker.js)
     list(APPEND SD_WEB_DEPLOY_FILES ${asset})
 endforeach()
 
-# The Polish page at /pl/ (tools/build-pl.mjs). Web only: the desktop app has no addresses.
-configure_file(pl/index.html ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/pl/index.html COPYONLY)
-list(APPEND SD_WEB_DEPLOY_FILES pl/index.html)
+# The Polish page at /pl/ (tools/build-pl.mjs) and static SEO pages (tools/build-pages.mjs).
+foreach(page pl/index.html benchmarks.html pl/benchmarks.html models.html pl/models.html desktop.html pl/desktop.html)
+    configure_file(${page} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${page} COPYONLY)
+    list(APPEND SD_WEB_DEPLOY_FILES ${page})
+endforeach()
 
 # License copies and notices for the preset models, linked from the About page.
 foreach(file ${SD_WEB_MODEL_LICENSES})

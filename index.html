@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.ico" sizes="any">
 <title data-i18n="page.title">Brulion: AI image generator on your own GPU, in the browser</title>
 <meta name="description" content="Free web app: Stable Diffusion, SDXL, FLUX.2 Klein and Z-Image Turbo on your own GPU in Chrome or Edge (WebGPU). No account; prompts and images stay on your PC.">
 <link rel="canonical" href="https://brulion.si/">
@@ -422,6 +423,7 @@
         <section class="card">
             <h3 class="card-title" data-i18n="bench.tableTitle">Measured times</h3>
             <div class="table-wrap"><table id="benchTable" class="table"></table></div>
+            <div class="bench-legend" id="benchLegend"></div>
             <p class="help" id="benchNote"></p>
         </section>
     </div>
@@ -429,7 +431,8 @@
         <h3 class="card-title" data-i18n="bench.mobileTitle">Supported mobile processors</h3>
         <p class="help" data-i18n="bench.mobileLead">Best in-app generation time per image on each chip's fastest path (NPU where available, else Vulkan GPU). Example devices help you match your phone.</p>
         <div class="table-wrap"><table id="benchMobileTable" class="table"></table></div>
-        <p class="help" id="benchMobileNote" data-i18n="bench.mobileNote">All listed processors are supported by Brulion for Android (devices with at least 8 GB RAM). "—" means not measured yet, not offered on that chip, or not published. Times include prompt encoding, sampling, decoding and AI marking.</p>
+        <div class="bench-legend" id="benchMobileLegend"></div>
+        <p class="help" id="benchMobileNote" data-i18n="bench.mobileNote">All listed processors are supported by Brulion for Android (devices with at least 8 GB RAM). Times include prompt encoding, sampling, decoding and AI marking.</p>
     </section>
 </section>
 

@@ -29,7 +29,8 @@ from pathlib import Path
 PAGE = Path(__file__).resolve().parent.parent
 TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json",
          ".css": "text/css", ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8",
-         ".md": "text/plain; charset=utf-8", ".pdf": "application/pdf", ".png": "image/png", ".svg": "image/svg+xml"}
+         ".md": "text/plain; charset=utf-8", ".pdf": "application/pdf", ".png": "image/png", ".svg": "image/svg+xml",
+         ".ico": "image/x-icon"}
 # A path segment that can only name an entry inside the folder it is joined to: no separators,
 # drives, parent or hidden entries, wildcards or Windows device names, and no trailing dot or
 # space, which Windows drops ("main.js." would open main.js).
@@ -41,9 +42,13 @@ def ui_files_list(name: str) -> list:
     return re.search(rf"set\({name}([^)]*)\)", cmake).group(1).split()
 
 
+STATIC_SLUGS = ("benchmarks", "models", "desktop")
+
+
 def page_files() -> dict:
     """Each URL path this folder serves, and its file here."""
-    files = {name: name for name in [*ui_files_list("SD_WEB_UI_FILES"), "worker.js", "pl/index.html"]}
+    static = [f"{p}{s}.html" for s in STATIC_SLUGS for p in ("", "pl/")]
+    files = {name: name for name in [*ui_files_list("SD_WEB_UI_FILES"), "worker.js", "pl/index.html", *static]}
     files.update({f"model-licenses/{name}": f"licenses/models/{name}" for name in ui_files_list("SD_WEB_MODEL_LICENSES")})
     return files
 
@@ -109,6 +114,15 @@ def main() -> None:
                     return None, "/pl/"
                 if path == "/pl/":
                     return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
+                for slug in STATIC_SLUGS:
+                    if path == f"/{slug}":
+                        return f"{slug}.html", None
+                    if path in (f"/{slug}/", f"/{slug}.html"):
+                        return None, f"/{slug}"
+                    if path == f"/pl/{slug}":
+                        return f"pl/{slug}.html", None
+                    if path in (f"/pl/{slug}/", f"/pl/{slug}.html"):
+                        return None, f"/pl/{slug}"
                 return None
 
             if found := exact(path):
