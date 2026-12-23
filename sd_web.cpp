@@ -141,6 +141,7 @@ namespace {
         set.string("max_vram", get_string(opts, "maxVram"));
         set.integer("n_threads", 1);
         set.boolean("enable_mmap", false);
+        set.boolean("disable_prefetch", true);
         const bool flash_attn = get_bool(opts, "flashAttn", false);
         set.boolean("flash_attn", flash_attn);
         set.boolean("diffusion_flash_attn", flash_attn);
