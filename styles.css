@@ -161,6 +161,12 @@ details.card > summary.card-title { display: block; margin-bottom: 0; }
 .brand-mark { color: var(--accent); }
 .brand-name { font-family: var(--hand); font-weight: 700; }
 .nav-rail .brand-name { font-size: 1.05rem; color: var(--note-red); }
+.rail-links { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.rail-links a { min-height: 48px; }
+.brand-discord { color: #5865F2; }
+.brand-github { color: #24292F; }
+[data-theme="dark"] .brand-github { color: #FFFFFF; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .brand-github { color: #FFFFFF; } }
 
 .topbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: var(--topbar-h);
           padding: 8px 24px; background: color-mix(in srgb, var(--surface) 88%, transparent);
@@ -597,6 +603,8 @@ dialog::backdrop { background: rgba(8, 10, 15, .7); }
     .nav-rail a[aria-current="page"]::before { content: none; }
     .nav-rail .brand { padding: 4px 8px 4px 2px; }
     .nav-rail .count { position: static; }
+    .rail-links { margin-top: 0; margin-left: auto; padding-top: 0; padding-left: 6px; border-top: 0; border-left: 1px solid var(--line); flex-direction: row; gap: 2px; }
+    .rail-links a { min-height: 40px; }
     .nav-icon { width: 20px; height: 20px; }
     .composer-dock { left: 0; }
     .composer-grid { padding: 0 6px 6px; }

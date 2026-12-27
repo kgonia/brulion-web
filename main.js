@@ -1,4 +1,4 @@
-import { HOST, hostChooseLora, hostInfo, hostPresets, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
+import { HOST, hostChooseLora, hostInfo, hostPresets, hostRefreshInfo, hostSave, hostSyncGallery, hostTrash, hostWorker } from "./host.js";
 import { deviceInfo, disableTelemetry, holdTelemetry, initTelemetry, redactError, setPrompts, sourceSummary, takePhases, telemetryChoiceMade, track, trackFailure, trackLog } from "./telemetry.js";
 import { allLanguages, applyTranslations, formatNumber, getLang, languageOffer, PAGE_LANG, pick, saveLang, savedLang, setLang, setVariant, t, textHash, tp } from "./i18n.js";
 import { CATALOG } from "./catalog.js";
@@ -2170,6 +2170,12 @@ function setupCoffee() {
     }
     $("coffeeLink").hidden = !SITE.coffeeUrl;
     $("coffeeSoon").hidden = !!SITE.coffeeUrl;
+    for (const [id, url] of [["railDiscord", SITE.discordUrl], ["railGithub", SITE.githubUrl], ["androidPlayBtn", SITE.playUrl]]) {
+        const el = $(id);
+        if (!el) continue;
+        if (url) el.href = url;
+        el.hidden = !url;
+    }
 }
 
 function promoHtml(slot) {

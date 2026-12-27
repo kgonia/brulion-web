@@ -11,6 +11,9 @@ export const SITE = {
     copyrightYear: "2026",
     // e.g. "https://buymeacoffee.com/<name>" or "https://ko-fi.com/<name>"; empty hides the link.
     coffeeUrl: "https://ko-fi.com/krzysztofgonia",
+    // Community and source links in the left navigation rail; empty hides the link.
+    discordUrl: "https://discord.gg/9YGf48twy",
+    githubUrl: "https://github.com/kgonia/brulion-web",
     // Optional sponsor per slot ("rail", "gallery"): { title, text, url, image }. Text fields
     // may be { en, pl }. A slot without a sponsor shows a promo for the apps or the coffee link.
     sponsors: {},
@@ -20,22 +23,14 @@ export const SITE = {
     tsaUrl: "",
     // Where the desktop-app line under a new image links: the landing page once it exists.
     landingUrl: "#apps",
-    // The Brulion app on Google Play. Until it is set, the phone notice and the line under a new
-    // image on an Android phone link to the Desktop & Android page and say it is coming.
-    playUrl: "",
-    // The waiting lists: the iPhone notice and "Notify me" on the Desktop & Android page. The forms
-    // show only when both are set; until then the iPhone notice offers the "I want this" vote. The
-    // request and its answers are documented in waitlist.js; the site's collector serves this
-    // same-origin path (another origin would need CORS).
+    // The Brulion app on Google Play.
+    playUrl: "https://play.google.com/store/apps/details?id=si.brulion.app",
+    // Optional waiting-list collector path (e.g. "/api/waitlist") and privacy policy URLs per
+    // language (e.g. { en: "/privacy", pl: "/pl/privacy" }). Forms and policy links stay hidden
+    // until a deployment sets them.
     waitlistUrl: "",
-    // The site's privacy policy per language, e.g. { en: "/privacy", pl: "/pl/privacy" }. The policy
-    // is the deployment's own, not part of this repository; empty hides the links to it.
     privacyUrl: { en: "", pl: "" },
-    // The tools for AI agents (webmcp.js). Off: the page never offers agent tools, even where the
-    // browser has WebMCP.
+    // Experimental WebMCP agent tools (webmcp.js). Off by default.
     webmcp: false,
-    // The WebMCP origin-trial token for this page's origin. While it is empty the page adds no trial
-    // tag; WebMCP then works only where the browser has it on (a flag), and the page is the same
-    // without it.
     webmcpTrialToken: "",
 };

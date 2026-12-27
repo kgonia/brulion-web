@@ -1,5 +1,4 @@
-# The page's files, shared by the web build and the desktop app (native-host), which shows the
-# same page in a native window. worker.js is web-only: the desktop app runs the engine itself.
+# Shipped page assets (worker.js is added alongside them by the web build).
 set(SD_WEB_UI_FILES index.html styles.css main.js catalog.js host.js telemetry.js storage.js gallery.js i18n.js benchmarks.js
     config.js changelog.js provenance.js safety.js composer.js
     catalog-schema.js catalog.json queue.js queue-store.js funnel.js device.js webmcp.js waitlist.js sha256.js favicon.ico)

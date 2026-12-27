@@ -363,7 +363,7 @@ export const STRINGS = {
         "seo.desktopDesc": "Native Brulion apps for Windows (coming soon) and Android (Google Play): faster local generation on CUDA, Vulkan and mobile NPUs, offline and private.",
 
         "apps.title": "More than a browser tab",
-        "apps.lead": "The web app is free and stays free. Native apps for Windows and Android are in the works: same engine, more speed and bigger models.",
+        "apps.lead": "The web app is free and stays free. Brulion for Android is on Google Play, and a native Windows app is in the works: same engine, more speed and bigger models.",
         "apps.webTitle": "Web",
         "apps.webTag": "Free · available now",
         "apps.web1": "Runs in Chrome or Edge, nothing to install",
@@ -377,7 +377,7 @@ export const STRINGS = {
         "apps.desktop3": "Your own model and LoRA folders, files on disk",
         "apps.desktop4": "Works offline, no account",
         "apps.androidTitle": "Android",
-        "apps.androidTag": "In development · coming to Google Play",
+        "apps.androidTag": "Available on Google Play",
         "apps.android1": "Uses the phone's NPU on Snapdragon 8 Gen 2 and newer",
         "apps.android2": "About 2 s (NPU) to 8 s (GPU) per SD-Turbo image on a Galaxy S23 Ultra",
         "apps.android3": "Fully offline",
@@ -856,7 +856,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "seo.desktopDesc": "Natywne aplikacje Brulion na Windows (wkrótce) i Androida (Google Play): szybsze lokalne generowanie obrazów na CUDA, Vulkan i mobilnych NPU, offline i prywatnie.",
 
         "apps.title": "Więcej niż karta przeglądarki",
-        "apps.lead": "Aplikacja webowa jest i będzie darmowa. Powstają aplikacje na Windows i Androida: ten sam silnik, większa szybkość i większe modele.",
+        "apps.lead": "Aplikacja webowa jest i będzie darmowa. Brulion na Androida jest już w Google Play, a aplikacja na Windows jest w przygotowaniu: ten sam silnik, większa szybkość i większe modele.",
         "apps.webTitle": "Web",
         "apps.webTag": "Za darmo · dostępne teraz",
         "apps.web1": "Działa w Chrome i Edge, bez instalacji",
@@ -870,7 +870,7 @@ Then quit Chrome completely (including the tray icon) and start it again. In <co
         "apps.desktop3": "Własne foldery z modelami i LoRA, pliki na dysku",
         "apps.desktop4": "Działa offline, bez konta",
         "apps.androidTitle": "Android",
-        "apps.androidTag": "W przygotowaniu · wkrótce w Google Play",
+        "apps.androidTag": "Dostępna w Google Play",
         "apps.android1": "Korzysta z NPU telefonu na Snapdragonie 8 Gen 2 i nowszych",
         "apps.android2": "Od około 2 s (NPU) do 8 s (GPU) na obraz SD-Turbo na Galaxy S23 Ultra",
         "apps.android3": "W pełni offline",
@@ -990,8 +990,7 @@ Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponown
     },
 };
 
-// Text that differs in the desktop app (native-host), which shows this page with the model
-// folders next to it instead of downloads. Keys missing here fall back to STRINGS.
+// Optional text overrides for an embedded native host. Keys missing here fall back to STRINGS.
 export const DESKTOP = {
     en: {
         "model.preset": "Model",
@@ -1046,7 +1045,7 @@ export function setVariant(value) {
 const STORAGE_KEY = "sd-web.lang";
 // On the web the address names the language: /pl/ is Polish, any other page English. The
 // desktop app has no addresses, so it keeps the saved choice, or else the system's language.
-export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && true
+export const PAGE_LANG = typeof window !== "undefined" && typeof location !== "undefined" && typeof window.sdInfo !== "function"
     ? (/\/pl\/(index\.html)?$/.test(location.pathname) ? "pl" : "en") : null;
 
 // The language the banner offers, or null: the saved choice when it isn't the page's language, or

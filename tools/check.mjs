@@ -2,7 +2,7 @@
 // Fails when a text exists in one language only, a plural form is missing, a key used by the page
 // or the scripts doesn't exist, index.html holds text that isn't translated, or a module a shipped
 // file imports is missing from ui-files.cmake.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -92,15 +92,13 @@ try {
     problems.push(`pl/index.html: ${e.message}`);
 }
 
-try {
-    const { expectedPages } = await import("./check-extra.mjs");
-    for (const [rel, expected] of Object.entries(await expectedPages())) {
-        if (read(rel).replace(/\r\n/g, "\n") !== expected) {
-            problems.push(`${rel} is out of date: run node tools/check-extra.mjs`);
-        }
+if (existsSync(join(root, "tools/check-extra.mjs"))) {
+    try {
+        const { checkExtra } = await import("./check-extra.mjs");
+        for (const msg of await checkExtra(root, read)) problems.push(msg);
+    } catch (e) {
+        problems.push(`check-extra: ${e.message}`);
     }
-} catch (e) {
-    problems.push(`static pages: ${e.message}`);
 }
 
 // ---------- keys used by index.html ----------

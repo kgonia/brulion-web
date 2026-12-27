@@ -45,9 +45,13 @@ def ui_files_list(name: str) -> list:
 STATIC_SLUGS = ("benchmarks", "models", "desktop")
 
 
+def available_static_slugs() -> tuple:
+    return tuple(s for s in STATIC_SLUGS if (PAGE / f"{s}.html").is_file())
+
+
 def page_files() -> dict:
     """Each URL path this folder serves, and its file here."""
-    static = [f"{p}{s}.html" for s in STATIC_SLUGS for p in ("", "pl/")]
+    static = [f"{p}{s}.html" for s in available_static_slugs() for p in ("", "pl/")]
     files = {name: name for name in [*ui_files_list("SD_WEB_UI_FILES"), "worker.js", "pl/index.html", *static]}
     files.update({f"model-licenses/{name}": f"licenses/models/{name}" for name in ui_files_list("SD_WEB_MODEL_LICENSES")})
     return files
@@ -114,7 +118,7 @@ def main() -> None:
                     return None, "/pl/"
                 if path == "/pl/":
                     return ("pl/index.html" if (PAGE / "pl" / "index.html").is_file() else "index.html"), None
-                for slug in STATIC_SLUGS:
+                for slug in available_static_slugs():
                     if path == f"/{slug}":
                         return f"{slug}.html", None
                     if path in (f"/{slug}/", f"/{slug}.html"):
