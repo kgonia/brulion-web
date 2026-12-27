@@ -26,3 +26,21 @@ export function backendFor(figures, shown) {
     const turn = shown % 2 === 0 ? "cuda" : "vulkan";
     return figures[turn] ? turn : turn === "cuda" ? "vulkan" : "cuda";
 }
+
+// True when the preset runs in the Brulion Android app (any Android backend present in BENCH_ROWS).
+export function hasAndroid(rows, preset) {
+    const row = benchRow(rows, preset);
+    if (!row || row.reference) return false;
+    return Boolean(row.androidGpu || row.androidHexagon || row.androidQnn || row.androidLitert);
+}
+
+// Next post-image funnel item on a desktop browser: alternates between the Android app (when the
+// preset runs on Android) and the desktop app waitlist (CUDA / Vulkan taking turns).
+export function desktopFunnel(rows, preset, shown) {
+    const figures = speedUp(rows, preset);
+    const android = hasAndroid(rows, preset);
+    if (!figures && !android) return null;
+    if (android && (!figures || shown % 2 === 0)) return { androidModel: true };
+    const desktopTurn = android ? Math.floor(shown / 2) : shown;
+    return { figures, backend: backendFor(figures, desktopTurn) };
+}

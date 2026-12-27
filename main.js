@@ -14,7 +14,7 @@ import { aiXmp, detectWatermark, readContentCredentials, signContentCredentials,
 import { imageAllowed, promptAllowed } from "./safety.js";
 import { initComposer, renderComposer, showNegative } from "./composer.js";
 import { BENCH_PRESET, BENCH_REFERENCE_SECONDS, BENCH_ROWS, BENCH_SOURCE, loadHistory, median, renderMobileTable, renderTable, saveResult as saveBenchResult } from "./benchmarks.js";
-import { backendFor, benchRow, speedUp } from "./funnel.js";
+import { benchRow, desktopFunnel } from "./funnel.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -213,8 +213,7 @@ function showFunnel(preset) {
     if (PHONE) {
         funnel = PHONE === "android" ? { android: true } : null;
     } else {
-        const figures = HOST ? null : speedUp(BENCH_ROWS, preset);
-        funnel = figures && { figures, backend: backendFor(figures, funnelShown++) };
+        funnel = HOST ? null : desktopFunnel(BENCH_ROWS, preset, funnelShown++);
     }
     renderFunnel();
 }
@@ -222,9 +221,8 @@ function showFunnel(preset) {
 function renderFunnel() {
     $("funnel").hidden = !funnel;
     if (!funnel) return;
-    if (funnel.android) {
-        // No speed figure until the web is measured on a phone.
-        $("funnelText").textContent = t("funnel.android");
+    if (funnel.android || funnel.androidModel) {
+        $("funnelText").textContent = t(funnel.androidModel ? "funnel.androidModel" : "funnel.android");
         $("funnelLink").textContent = t(SITE.playUrl ? "phone.androidPlay" : "phone.androidLink");
         $("funnelLink").href = SITE.playUrl || "#apps";
         $("funnelLink").target = SITE.playUrl ? "_blank" : "";
@@ -233,6 +231,8 @@ function renderFunnel() {
         return;
     }
     $("funnelLink").textContent = t("funnel.link");
+    $("funnelLink").target = "";
+    $("funnelLink").rel = "";
     const { figures, backend } = funnel;
     $("funnelText").textContent = t(backend === "cuda" ? "funnel.cuda" : "funnel.vulkan",
                                     { n: formatNumber(figures[backend], { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BENCH_ROWS } from "../benchmarks.js";
-import { backendFor, benchRow, speedUp } from "../funnel.js";
+import { backendFor, benchRow, desktopFunnel, hasAndroid, speedUp } from "../funnel.js";
 
 test("every web preset's figures, rounded down", () => {
     const figures = Object.fromEntries(["sd-turbo", "anything-v5", "qteamix", "flux2-klein-4b", "z-image-turbo", "sdxl-lightning", "animagine", "illustrious", "krea2-turbo", "moss-image-sft"]
@@ -43,4 +43,21 @@ test("CUDA and Vulkan take turns, CUDA first; a missing one gives way", () => {
     assert.deepEqual([0, 1, 2, 3].map((n) => backendFor(both, n)), ["cuda", "vulkan", "cuda", "vulkan"]);
     assert.deepEqual([0, 1].map((n) => backendFor({ cuda: null, vulkan: 2 }, n)), ["vulkan", "vulkan"]);
     assert.deepEqual([0, 1].map((n) => backendFor({ cuda: 3, vulkan: null }, n)), ["cuda", "cuda"]);
+});
+
+test("hasAndroid matches presets offered in the Android app", () => {
+    for (const preset of ["sd-turbo", "sd-turbo-mobile", "anything-v5", "qteamix", "flux2-klein-4b", "z-image-turbo", "sdxl-lightning", "animagine", "illustrious"]) {
+        assert.equal(hasAndroid(BENCH_ROWS, preset), true, preset);
+    }
+    for (const preset of ["krea2-turbo", "moss-image-sft", "anima-turbo", "custom"]) {
+        assert.equal(hasAndroid(BENCH_ROWS, preset), false, preset);
+    }
+});
+
+test("desktopFunnel alternates Android and desktop waitlist when preset runs on Android", () => {
+    const seq = [0, 1, 2, 3].map((n) => desktopFunnel(BENCH_ROWS, "sd-turbo", n));
+    assert.deepEqual(seq.map((x) => x.androidModel ? "android" : x.backend), ["android", "cuda", "android", "vulkan"]);
+    const desktopOnly = [0, 1, 2].map((n) => desktopFunnel(BENCH_ROWS, "krea2-turbo", n));
+    assert.deepEqual(desktopOnly.map((x) => x.androidModel ? "android" : x.backend), ["cuda", "vulkan", "cuda"]);
+    assert.equal(desktopFunnel(BENCH_ROWS, "custom", 0), null);
 });
