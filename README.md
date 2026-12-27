@@ -4,7 +4,7 @@ Brulion runs [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.c
 
 - Live web app: [brulion.si](https://brulion.si)
 - Android app: [Google Play](https://play.google.com/store/apps/details?id=si.brulion.app)
-- Community: [Discord](https://discord.gg/9YGf48twy)
+- Community: [Discord](https://discord.gg/7aWX3vGGUq)
 
 The code is MIT-licensed; the Brulion name and logo are not. See [License & forking](#license--forking).
 

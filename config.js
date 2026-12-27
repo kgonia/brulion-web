@@ -12,7 +12,7 @@ export const SITE = {
     // e.g. "https://buymeacoffee.com/<name>" or "https://ko-fi.com/<name>"; empty hides the link.
     coffeeUrl: "https://ko-fi.com/krzysztofgonia",
     // Community and source links in the left navigation rail; empty hides the link.
-    discordUrl: "https://discord.gg/9YGf48twy",
+    discordUrl: "https://discord.gg/7aWX3vGGUq",
     githubUrl: "https://github.com/kgonia/brulion-web",
     // Optional sponsor per slot ("rail", "gallery"): { title, text, url, image }. Text fields
     // may be { en, pl }. A slot without a sponsor shows a promo for the apps or the coffee link.
