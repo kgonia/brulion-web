@@ -84,9 +84,20 @@ for (const [slot, sponsor] of Object.entries(SITE.sponsors ?? {})) {
 // ---------- pl/index.html is index.html for /pl/ (tools/build-pl.mjs) ----------
 
 try {
-    const { expectedPl } = await import("./build-pl.mjs");
-    if (read("pl/index.html").replace(/\r\n/g, "\n") !== await expectedPl()) {
+    const { buildFaqMainEntity, expectedPl, visibleFaqKeys } = await import("./build-pl.mjs");
+    const plHtml = read("pl/index.html").replace(/\r\n/g, "\n");
+    if (plHtml !== await expectedPl()) {
         problems.push("pl/index.html is out of date: run node tools/build-pl.mjs");
+    }
+    const faqPairs = visibleFaqKeys(read("index.html").replace(/\r\n/g, "\n"));
+    for (const [file, lang] of [["index.html", "en"], ["pl/index.html", "pl"]]) {
+        const src = read(file).replace(/\r\n/g, "\n");
+        const m = src.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+        const faq = m ? JSON.parse(m[1])["@graph"]?.find((n) => n["@type"] === "FAQPage") : null;
+        const expected = buildFaqMainEntity(STRINGS, lang, faqPairs);
+        if (!faq || JSON.stringify(faq.mainEntity) !== JSON.stringify(expected)) {
+            problems.push(`${file}: JSON-LD FAQPage does not match visible FAQ (${lang}): run node tools/build-pl.mjs`);
+        }
     }
 } catch (e) {
     problems.push(`pl/index.html: ${e.message}`);

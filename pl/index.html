@@ -29,7 +29,11 @@
             "operatingSystem": "Any (Chrome or Edge with WebGPU)",
             "browserRequirements": "Requires Chrome or Edge 137+ with WebGPU and a GPU that supports shader-f16",
             "isAccessibleForFree": true,
-            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "offers": {
+                "@type": "Offer",
+                "price": "0",
+                "priceCurrency": "USD"
+            },
             "featureList": [
                 "Image generation on your GPU in the browser",
                 "Stable Diffusion, SDXL, FLUX.2 Klein, Z-Image Turbo, Krea 2 Turbo, MOSS-Image SFT, Anything V5.0 and QteaMix presets",
@@ -40,32 +44,71 @@
         },
         {
             "@type": "FAQPage",
-            "@id": "https://brulion.si/#faq",
+            "@id": "https://brulion.si/pl/#faq",
             "mainEntity": [
                 {
                     "@type": "Question",
-                    "name": "Does Brulion upload my prompts or images?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "No. The model runs on your graphics card inside the browser, and prompts and images are stored only in this browser. Model files are downloaded from Hugging Face. If you turn on diagnostics, the page sends browser and GPU details and timings, never prompts or images." }
+                    "name": "Czy Brulion wysyła moje prompty albo obrazy?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Nie. Model działa na Twojej karcie graficznej w przeglądarce, a prompty i obrazy są zapisane tylko w tej przeglądarce. Pliki modeli pobierają się z Hugging Face. Jeśli włączysz diagnostykę, strona wysyła dane o przeglądarce, karcie graficznej i czasach, nigdy prompty ani obrazy."
+                    }
                 },
                 {
                     "@type": "Question",
-                    "name": "Which browsers and graphics cards does it need?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "Chrome or Edge with WebGPU, on a GPU that supports shader-f16. On laptops with two GPUs, set Windows to use the dedicated one for the browser, or Chrome may run on the weaker integrated graphics." }
+                    "name": "Jakiej przeglądarki i karty graficznej potrzebuję?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Chrome albo Edge z WebGPU, na karcie, która obsługuje shader-f16. Na laptopach z dwiema kartami ustaw w Windows dedykowaną kartę dla przeglądarki, inaczej Chrome może działać na słabszej zintegrowanej grafice."
+                    }
                 },
                 {
                     "@type": "Question",
-                    "name": "How fast is it?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.6 s with SD-Turbo at 512×512, 2.7 s with FLUX.2 Klein 4B, 5.1 s with Z-Image Turbo and 7.7 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU." }
+                    "name": "Jak szybko działa?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Na laptopie testowym (RTX 5090 Laptop GPU, Chrome), z wczytanym modelem, jeden obraz zajmuje około 0,9 s z SD-Turbo w 512×512, 4,3 s z FLUX.2 Klein 4B, 7,9 s z Z-Image Turbo i 11 s z SDXL + Lightning w 1024×1024. Uruchom benchmark, żeby zmierzyć swoją kartę."
+                    }
                 },
                 {
                     "@type": "Question",
-                    "name": "Which models can I use?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser." }
+                    "name": "Jakich modeli mogę używać?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Gotowych ustawień dla SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo i MOSS-Image SFT albo własnych plików checkpointów i LoRA, z dysku lub z adresu URL, do około 10 GB w przeglądarce. Działają pliki .safetensors i .gguf, bez konwersji."
+                    }
                 },
                 {
                     "@type": "Question",
-                    "name": "Can it tell whether an image was made with AI?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "Its image check looks for Content Credentials (C2PA), a TrustMark watermark and IPTC \"AI-generated\" metadata, in your browser, without uploading the image. It finds these marks from any tool, but it can't tell an unmarked AI image from a photo." }
+                    "name": "Czy Brulion rozpozna, że obraz zrobiło AI?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Sprawdzanie obrazu szuka Content Credentials (C2PA), znaku wodnego TrustMark i metadanych IPTC „wygenerowane przez AI”, w Twojej przeglądarce, bez wysyłania obrazu. Znajduje te oznaczenia z dowolnego narzędzia, ale nie odróżni nieoznaczonego obrazu AI od zdjęcia."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Czy mogę zrobić wiele obrazów naraz?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Tak. Ustaw liczbę obrazów, do 16, a Brulion zrobi je jeden po drugim. W trakcie możesz dodawać kolejne do kolejki."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Czy Brulion ma otwarty kod?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Tak. Kod aplikacji webowej leży na GitHubie, na licencji MIT."
+                    }
+                },
+                {
+                    "@type": "Question",
+                    "name": "Czy jest aplikacja na Windows lub Androida?",
+                    "acceptedAnswer": {
+                        "@type": "Answer",
+                        "text": "Brulion na Androida znajdziesz w Google Play. Wersja na Windows jeszcze powstaje, kupisz ją jednorazowo."
+                    }
                 }
             ]
         }
@@ -585,11 +628,23 @@
             </details>
             <details>
                 <summary data-i18n="faq.q4">Which models can I use?</summary>
-                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser.</p>
+                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser. Both .safetensors and .gguf files work, with no conversion.</p>
             </details>
             <details>
                 <summary data-i18n="faq.q5">Can it tell whether an image was made with AI?</summary>
                 <p data-i18n="faq.a5">Its image check looks for Content Credentials (C2PA), a TrustMark watermark and IPTC "AI-generated" metadata, in your browser, without uploading the image. It finds these marks from any tool, but it can't tell an unmarked AI image from a photo.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q6">Can I make many images at once?</summary>
+                <p data-i18n="faq.a6">Yes. Set the number of images, up to 16, and Brulion makes them one after another. You can add more to the queue while it works.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q7">Is Brulion open source?</summary>
+                <p data-i18n="faq.a7">Yes. The web app's code is on GitHub under the MIT license.</p>
+            </details>
+            <details>
+                <summary data-i18n="faq.q8">Is there an app for Windows or Android?</summary>
+                <p data-i18n="faq.a8">Brulion for Android is on Google Play. The Windows app isn't out yet; it will be a one-time purchase.</p>
             </details>
         </section>
     </div>
@@ -726,7 +781,7 @@
         <p data-i18n="phone.weak">A phone's browser doesn't have enough GPU power for these models: images take very long or fail.</p>
         <div id="phoneAndroid" hidden>
             <p data-i18n="phone.android">The Brulion app for Android runs them on the phone's NPU instead.</p>
-            <p id="phoneAndroidSoon" class="help" data-i18n="phone.androidSoon">It's coming to Google Play.</p>
+            <p id="phoneAndroidSoon" class="help" data-i18n="phone.androidSoon">It's on Google Play.</p>
         </div>
         <div id="phoneIphone" hidden>
             <p data-i18n="phone.iphone">The Brulion app for iPhone is coming soon.</p>
