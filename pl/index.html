@@ -177,41 +177,47 @@
 </div>
 <!-- ================= Create ================= -->
 <section id="view-create" class="view" data-view="create">
-    <h1 class="web-only" data-i18n="page.heading">Generate images on your own GPU, in the browser</h1>
+    <h1 class="web-only" data-i18n="page.heading">Generuj obrazy na własnej karcie graficznej, w przeglądarce</h1>
     <details id="setupPanel" class="setup-panel card web-only">
         <summary>
-            <span class="setup-title" data-i18n="setup.title">Before you start: browser and graphics card setup</span>
+            <span class="setup-title" data-i18n="setup.title">Zanim zaczniesz: ustawienia przeglądarki i karty graficznej</span>
             <span id="setupGpu" class="chip" hidden></span>
-            <span class="setup-toggle" aria-hidden="true" data-i18n-attr="data-show:setup.show;data-hide:setup.hide" data-show="Show" data-hide="Hide"></span>
+            <span class="setup-toggle" aria-hidden="true" data-i18n-attr="data-show:setup.show;data-hide:setup.hide" data-show="Pokaż" data-hide="Ukryj"></span>
         </summary>
         <div class="setup-body">
             <div class="prose">
                 <p id="setupAdapter" class="setup-adapter"></p>
-                <ol data-i18n-html="help.setup"></ol>
+                <ol data-i18n-html="help.setup"><li><b>Przeglądarka:</b> Chrome lub Edge 137 albo nowszy. Aplikacja potrzebuje WebGPU i WebAssembly JSPI, a karta graficzna musi obsługiwać <code>shader-f16</code>.</li>
+<li><b>Laptopy z dwiema kartami (Windows):</b> Chrome uruchamia WebGPU na karcie, którą przydzieli mu Windows, i ignoruje prośbę strony o wydajną kartę, więc często wybiera zintegrowaną. Przypisz Chrome do karty dedykowanej w jednym z miejsc:
+<ul><li>Ustawienia Windows → System → Ekran → Grafika → Google Chrome → Opcje → <b>Wysoka wydajność</b></li>
+<li>Panel sterowania NVIDIA → Zarządzaj ustawieniami 3D → Ustawienia programu → <code>chrome.exe</code> → <b>Wysokowydajny procesor NVIDIA</b></li></ul>
+Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponownie. W <code>chrome://gpu</code> karta dedykowana powinna mieć oznaczenie <code>*ACTIVE*</code>. Sama flaga <code>chrome://flags/#force-high-performance-gpu</code> nie wystarczyła na testowym laptopie.</li>
+<li><b>Po zawieszeniu GPU</b> („Device lost”) Chrome wyłącza WebGPU dla wszystkich stron aż do pełnego restartu przeglądarki.</li>
+<li><b>Pamięć:</b> przeglądarki nie podają ilości VRAM, więc wagi zostają na GPU bez limitu. Ustaw „Maks. VRAM” w Zaawansowanych, aby ograniczyć użycie, albo włącz auto-dopasowanie, by czytać wagi z dysku.</li></ol>
             </div>
             <div class="note red tilt-r setup-note">
-                <span class="mark m-yellow" data-i18n="notes.setup">Important to set up!</span>
-                <span class="sub" data-i18n="notes.setupSub">Otherwise Chrome may use the weaker, integrated graphics.</span>
+                <span class="mark m-yellow" data-i18n="notes.setup">Ważne do ustawienia!</span>
+                <span class="sub" data-i18n="notes.setupSub">Bez tego Chrome może użyć słabszej, zintegrowanej karty.</span>
             </div>
         </div>
     </details>
     <div id="createGrid" class="create-grid">
         <div class="stage">
             <div class="status-bar">
-                <p id="status" role="status" data-i18n="status.pickModel">Pick a model to start.</p>
+                <p id="status" role="status" data-i18n="status.pickModel">Wybierz model, aby zacząć.</p>
                 <progress id="progress" value="0" max="1"></progress>
             </div>
             <div id="agentBar" class="agent-bar web-only" role="status" hidden>
                 <span id="agentBarText"></span>
-                <button id="agentCancel" type="button" class="secondary" data-i18n="agent.cancel" data-i18n-attr="aria-label:agent.cancelLabel" aria-label="Cancel the AI agent's images">Cancel</button>
+                <button id="agentCancel" type="button" class="secondary" data-i18n="agent.cancel" data-i18n-attr="aria-label:agent.cancelLabel" aria-label="Anuluj obrazy agenta AI">Anuluj</button>
             </div>
             <div id="queue" class="queue" hidden>
                 <div id="queuePaused" class="queue-paused" hidden>
                     <span id="queuePausedText"></span>
-                    <button id="queueContinue" type="button" class="primary" data-i18n="queue.continue">Continue</button>
-                    <button id="queueClear" type="button" class="ghost" data-i18n="queue.clear">Clear</button>
+                    <button id="queueContinue" type="button" class="primary" data-i18n="queue.continue">Kontynuuj</button>
+                    <button id="queueClear" type="button" class="ghost" data-i18n="queue.clear">Wyczyść</button>
                 </div>
-                <ol id="queueList" class="queue-list" data-i18n-attr="aria-label:queue.label" aria-label="Queue"></ol>
+                <ol id="queueList" class="queue-list" data-i18n-attr="aria-label:queue.label" aria-label="Kolejka"></ol>
             </div>
             <div id="frame" class="frame paper">
                 <img id="output" class="output" alt="" hidden>
@@ -219,23 +225,23 @@
                     <svg class="ink" width="96" height="76" viewBox="0 0 100 80" aria-hidden="true">
                         <rect x="6" y="6" width="88" height="68" rx="3"/><path d="M8 66 L36 38 L56 58 L68 46 L92 68"/><circle cx="72" cy="24" r="7"/>
                     </svg>
-                    <span data-i18n="stage.empty">Your image will appear here</span>
-                    <span class="sub" data-i18n="stage.emptySub">made on your own computer</span>
+                    <span data-i18n="stage.empty">Tutaj pojawi się obraz</span>
+                    <span class="sub" data-i18n="stage.emptySub">generuje się na Twoim komputerze</span>
                 </div>
             </div>
             <!-- The actions come first, so the desktop line can't push them under the pinned composer. -->
             <div class="buttons stage-actions">
-                <button id="download" type="button" class="secondary" disabled data-i18n="stage.download">Download</button>
-                <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Use as input image</button>
-                <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Open gallery</a>
+                <button id="download" type="button" class="secondary" disabled data-i18n="stage.download">Pobierz</button>
+                <button id="useOutput" type="button" class="secondary" disabled data-i18n="stage.useAsInput">Użyj jako obrazu wejściowego</button>
+                <a class="btn ghost" href="#gallery" data-i18n="stage.openGallery">Otwórz galerię</a>
             </div>
             <p id="funnel" class="funnel web-only" hidden>
-                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">Join the waitlist</a>
+                <span id="funnelText"></span> <a id="funnelLink" href="#apps" data-i18n="funnel.link">Zapisz się na listę oczekujących</a>
                 <span id="funnelNote" class="funnel-note"></span>
             </p>
-            <p class="help ai-note" data-i18n-html="stage.aiNote"></p>
+            <p class="help ai-note" data-i18n-html="stage.aiNote">Obrazy są generowane przez AI. Każdy zapisany plik ma metadane AI, niewidoczny znak wodny i podpisane Content Credentials. <a href="#verify">Sprawdź obraz</a></p>
             <div class="recent-head">
-                <h3 data-i18n="stage.recent">Recent</h3>
+                <h3 data-i18n="stage.recent">Ostatnie</h3>
                 <span id="folderState" class="help"></span>
             </div>
             <div id="recent" class="recent"></div>
@@ -246,49 +252,49 @@
         </div>
 
         <aside id="notes" class="notes">
-            <button id="notesHide" type="button" class="ghost icon notes-hide" data-i18n-attr="title:notes.hide;aria-label:notes.hide" translate="no">✕</button>
+            <button id="notesHide" type="button" class="ghost icon notes-hide" data-i18n-attr="title:notes.hide;aria-label:notes.hide" translate="no" title="Ukryj notatki" aria-label="Ukryj notatki">✕</button>
             <a id="coffeeNote" class="note red tilt-r coffee-note web-only" href="#apps">
                 <svg class="ink coffee-arrow" width="22" height="96" viewBox="0 0 22 96" aria-hidden="true">
                     <path d="M3 92 C 15 76, 16 44, 11 6"/><path d="M4 15 L11 6 L19 15"/>
                 </svg>
-                <span class="mark m-yellow" data-i18n="notes.noAds">No ads, no ad trackers</span>
-                <span class="sub" data-i18n="notes.noAdsSub">Please buy me a coffee ☕</span>
+                <span class="mark m-yellow" data-i18n="notes.noAds">Zero reklam i reklamowych trackerów</span>
+                <span class="sub" data-i18n="notes.noAdsSub">Proszę, postaw mi kawkę ☕</span>
             </a>
             <div class="note blue tilt-l">
-                <span class="mark m-blue" data-i18n="notes.local">Everything happens locally</span>
-                <span class="sub" data-i18n="notes.localSub">Your prompts and images never leave your computer.</span>
+                <span class="mark m-blue" data-i18n="notes.local">Wszystko dzieje się lokalnie</span>
+                <span class="sub" data-i18n="notes.localSub">Twoje prompty i obrazy nie opuszczają komputera.</span>
             </div>
             <div class="postit web-only">
-                <h2 data-i18n="notes.howTitle">How does it work?</h2>
+                <h2 data-i18n="notes.howTitle">Jak to działa?</h2>
                 <ol>
-                    <li data-i18n="notes.how1">Pick a model</li>
-                    <li data-i18n="notes.how2">The browser downloads it once</li>
-                    <li data-i18n="notes.how3">Your graphics card draws the image</li>
-                    <li data-i18n="notes.how4">It lands in your gallery</li>
+                    <li data-i18n="notes.how1">Wybierasz model</li>
+                    <li data-i18n="notes.how2">Przeglądarka pobiera go raz</li>
+                    <li data-i18n="notes.how3">Karta graficzna rysuje obraz</li>
+                    <li data-i18n="notes.how4">Obraz trafia do galerii</li>
                 </ol>
             </div>
             <div class="note red tilt-r web-only">
-                <span class="mark m-green" data-i18n="notes.firstRun">The first run takes a while</span>
-                <span class="sub" data-i18n="notes.firstRunSub">The model downloads and shaders compile. Later starts are much faster.</span>
+                <span class="mark m-green" data-i18n="notes.firstRun">Pierwsze uruchomienie chwilę trwa</span>
+                <span class="sub" data-i18n="notes.firstRunSub">Model się pobiera, a shadery kompilują. Potem start jest dużo szybszy.</span>
             </div>
-            <aside class="promo-slot web-only" data-slot="rail" data-i18n-attr="aria-label:promo.sponsored" aria-label="Sponsored"></aside>
+            <aside class="promo-slot web-only" data-slot="rail" data-i18n-attr="aria-label:promo.sponsored" aria-label="Sponsorowane"></aside>
         </aside>
-        <button id="notesShow" type="button" class="notes-tab" data-i18n-attr="title:notes.showHint" hidden><span data-i18n="notes.show">Notes</span></button>
+        <button id="notesShow" type="button" class="notes-tab" data-i18n-attr="title:notes.showHint" hidden title="Pokaż notatki z powrotem"><span data-i18n="notes.show">Notatki</span></button>
     </div>
 
     <div id="composerDock" class="composer-dock">
         <div class="composer-grid">
-            <div id="composer" class="composer" role="group" data-i18n-attr="aria-label:composer.label" aria-label="Prompt and settings">
+            <div id="composer" class="composer" role="group" data-i18n-attr="aria-label:composer.label" aria-label="Opis i ustawienia">
                 <div class="composer-main">
-                    <button id="imageSlot" type="button" class="image-slot" popovertarget="imagePop" data-i18n-attr="title:input.title">
+                    <button id="imageSlot" type="button" class="image-slot" popovertarget="imagePop" data-i18n-attr="title:input.title" title="Zacznij od obrazka">
                         <img id="slotThumb" alt="" hidden>
                         <svg class="ink slot-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M4 16 L8 12 L11 15 L13 13 L16 16"/><path d="M19.5 3 V9 M16.5 6 H22.5"/></svg>
                     </button>
                     <div class="prompt-box">
-                        <textarea id="prompt" rows="2" data-i18n-attr="aria-label:prompt.title;placeholder:prompt.title" translate="no">a lovely cat, highly detailed</textarea>
+                        <textarea id="prompt" rows="2" data-i18n-attr="aria-label:prompt.title;placeholder:prompt.title" translate="no" aria-label="Opisz obraz" placeholder="Opisz obraz">a lovely cat, highly detailed</textarea>
                         <div id="negativeBox" class="negative-box" hidden>
-                            <textarea id="negativePrompt" rows="1" data-i18n-attr="placeholder:prompt.negativeHint;aria-label:prompt.negative"></textarea>
-                            <button id="negativeHide" type="button" class="ghost icon" data-i18n-attr="title:prompt.negativeHide;aria-label:prompt.negativeHide" translate="no">✕</button>
+                            <textarea id="negativePrompt" rows="1" data-i18n-attr="placeholder:prompt.negativeHint;aria-label:prompt.negative" placeholder="czego unikać, np. rozmazane, znak wodny" aria-label="Prompt negatywny"></textarea>
+                            <button id="negativeHide" type="button" class="ghost icon" data-i18n-attr="title:prompt.negativeHide;aria-label:prompt.negativeHide" translate="no" title="Ukryj prompt negatywny" aria-label="Ukryj prompt negatywny">✕</button>
                         </div>
                     </div>
                 </div>
@@ -300,22 +306,22 @@
                         <button id="chipCfg" type="button" class="chip-btn" popovertarget="sizePop" data-focus="cfg"></button>
                         <button id="chipSeed" type="button" class="chip-btn" popovertarget="sizePop" data-focus="seed"></button>
                         <button id="chipLora" type="button" class="chip-btn" popovertarget="loraPop"><span data-i18n="lora.title">LoRA</span><span id="loraCount" class="count"></span></button>
-                        <button id="chipNegative" type="button" class="chip-btn" aria-controls="negativeBox" aria-expanded="false"><span class="dot" aria-hidden="true"></span><span data-i18n="prompt.negative">Negative prompt</span></button>
-                        <button id="chipAdvanced" type="button" class="chip-btn" popovertarget="advancedPop" data-i18n="adv.title">Advanced</button>
+                        <button id="chipNegative" type="button" class="chip-btn" aria-controls="negativeBox" aria-expanded="false"><span class="dot" aria-hidden="true"></span><span data-i18n="prompt.negative">Prompt negatywny</span></button>
+                        <button id="chipAdvanced" type="button" class="chip-btn" popovertarget="advancedPop" data-i18n="adv.title">Zaawansowane</button>
                     </div>
                     <div class="actions">
-                        <label class="count-field" data-i18n-attr="title:gen.countHint">
-                            <span aria-hidden="true">×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count">
+                        <label class="count-field" data-i18n-attr="title:gen.countHint" title="Ile obrazów zrobić, jeden po drugim">
+                            <span aria-hidden="true">×</span><input id="count" type="number" value="1" min="1" max="16" data-i18n-attr="aria-label:gen.count" aria-label="Liczba obrazów">
                         </label>
-                        <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Cancel</button>
+                        <button id="cancel" type="button" class="secondary" disabled data-i18n="gen.cancel">Anuluj</button>
                         <button id="generate" type="button" class="primary" disabled>
-                            <span data-i18n="gen.generate">Generate</span> <kbd translate="no">Ctrl ↵</kbd>
+                            <span data-i18n="gen.generate">Generuj</span> <kbd translate="no">Ctrl ↵</kbd>
                         </button>
                     </div>
                 </div>
                 <div class="diag-row web-only">
-                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Send diagnostics (never prompts or images)</span></label>
-                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Why it helps</button>
+                    <label class="check-field"><input id="telemetry" type="checkbox"> <span data-i18n="diag.short">Wysyłaj diagnostykę (nigdy promptów ani obrazów)</span></label>
+                    <button id="diagWhy" type="button" class="link" data-i18n="diag.why">Dlaczego to pomaga</button>
                 </div>
             </div>
         </div>
@@ -324,24 +330,24 @@
     <div id="modelPop" class="pop" popover role="dialog" aria-labelledby="modelPopTitle">
         <h2 id="modelPopTitle" class="pop-title" data-i18n="model.title">Model</h2>
         <select id="preset" hidden tabindex="-1" aria-hidden="true"></select>
-        <div id="presetList" class="preset-list" role="group" data-i18n-attr="aria-label:model.preset" aria-label="Preset"></div>
+        <div id="presetList" class="preset-list" role="group" data-i18n-attr="aria-label:model.preset" aria-label="Gotowy zestaw"></div>
         <div class="preset-meta" hidden>
             <span id="presetSize" class="badge"></span>
             <span id="presetSpeed" class="badge"></span>
-            <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">downloaded</span>
+            <span id="presetCached" class="badge ok" hidden data-i18n="model.cached">pobrany</span>
         </div>
         <div class="buttons">
-            <button id="load" type="button" class="secondary" data-i18n="model.load">Load model</button>
-            <button id="modelLicense" type="button" class="ghost desktop-only" data-i18n="desktop.license">Model license</button>
+            <button id="load" type="button" class="secondary" data-i18n="model.load">Wczytaj model</button>
+            <button id="modelLicense" type="button" class="ghost desktop-only" data-i18n="desktop.license">Licencja modelu</button>
         </div>
         <p id="modelState" class="help"></p>
         <p id="presetVram" class="help vram" hidden></p>
         <p id="presetNote" class="help"></p>
-        <p class="pop-foot"><a id="manageModels" class="link" href="#models" data-i18n="model.manage">Manage models</a></p>
+        <p class="pop-foot"><a id="manageModels" class="link" href="#models" data-i18n="model.manage">Zarządzaj modelami</a></p>
     </div>
     <div id="sizePop" class="pop" popover role="dialog" aria-labelledby="sizePopTitle">
-        <h2 id="sizePopTitle" class="pop-title" data-i18n="settings.title">Size and steps</h2>
-        <div class="aspect" role="group" data-i18n-attr="aria-label:settings.aspect">
+        <h2 id="sizePopTitle" class="pop-title" data-i18n="settings.title">Rozmiar i kroki</h2>
+        <div class="aspect" role="group" data-i18n-attr="aria-label:settings.aspect" aria-label="Proporcje">
             <button type="button" data-aspect="1:1">1:1</button>
             <button type="button" data-aspect="4:3">4:3</button>
             <button type="button" data-aspect="3:4">3:4</button>
@@ -349,77 +355,77 @@
             <button type="button" data-aspect="9:16">9:16</button>
         </div>
         <div class="grid2">
-            <label><span data-i18n="settings.width">Width</span><input id="width" type="number" value="512" step="64" min="64"></label>
-            <label><span data-i18n="settings.height">Height</span><input id="height" type="number" value="512" step="64" min="64"></label>
-            <label><span data-i18n="settings.steps">Steps</span><input id="steps" type="number" value="20" min="1"></label>
+            <label><span data-i18n="settings.width">Szerokość</span><input id="width" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.height">Wysokość</span><input id="height" type="number" value="512" step="64" min="64"></label>
+            <label><span data-i18n="settings.steps">Kroki</span><input id="steps" type="number" value="20" min="1"></label>
             <label><span data-i18n="settings.cfg">CFG</span><input id="cfg" type="number" value="7" step="0.5"></label>
-            <label class="seed-field"><span data-i18n="settings.seed">Seed</span>
+            <label class="seed-field"><span data-i18n="settings.seed">Ziarno</span>
                 <span class="inline">
                     <input id="seed" type="number" value="42">
-                    <button id="randomSeedBtn" type="button" class="ghost icon" data-i18n-attr="title:settings.newSeed" title="New seed">🎲</button>
+                    <button id="randomSeedBtn" type="button" class="ghost icon" data-i18n-attr="title:settings.newSeed" title="Nowe losowe ziarno">🎲</button>
                 </span>
             </label>
-            <label class="check-field"><input id="randomSeed" type="checkbox"> <span data-i18n="settings.randomSeed">New seed each time</span></label>
+            <label class="check-field"><input id="randomSeed" type="checkbox"> <span data-i18n="settings.randomSeed">Nowe ziarno za każdym razem</span></label>
         </div>
     </div>
     <div id="imagePop" class="pop" popover role="dialog" aria-labelledby="imagePopTitle">
-        <h2 id="imagePopTitle" class="pop-title" data-i18n="input.title">Start from a picture</h2>
-        <p class="help" data-i18n="input.help">Drop an image here or anywhere on the page. img2img keeps its layout; edit models (FLUX.2 Klein) follow an instruction such as "make it night".</p>
+        <h2 id="imagePopTitle" class="pop-title" data-i18n="input.title">Zacznij od obrazka</h2>
+        <p class="help" data-i18n="input.help">Upuść obraz tutaj albo w dowolnym miejscu strony. img2img zachowuje jego układ; modele do edycji (FLUX.2 Klein) wykonują polecenie, np. „zrób noc”.</p>
         <label id="dropZone" class="drop-zone">
             <input id="inputImage" type="file" accept="image/*">
-            <span data-i18n="input.pick">Choose or drop an image</span>
+            <span data-i18n="input.pick">Wybierz lub upuść obraz</span>
         </label>
         <div id="inputPreview" class="input-preview" hidden>
             <img id="inputThumb" alt="">
             <div>
-                <button id="applyInputSettings" type="button" class="secondary" hidden data-i18n="input.applySettings">Use its settings</button>
-                <button id="clearInput" type="button" class="ghost" data-i18n="input.remove">Remove</button>
+                <button id="applyInputSettings" type="button" class="secondary" hidden data-i18n="input.applySettings">Użyj jego ustawień</button>
+                <button id="clearInput" type="button" class="ghost" data-i18n="input.remove">Usuń</button>
             </div>
         </div>
         <div class="grid2">
-            <label data-i18n-attr="title:input.modeHint"><span data-i18n="input.mode">Use the image as</span>
+            <label data-i18n-attr="title:input.modeHint" title="img2img zaczyna od obrazka i zachowuje układ. Modele do edycji (FLUX.2 Klein) biorą go jako wzór i wykonują polecenie, np. „zrób noc”."><span data-i18n="input.mode">Użyj obrazu jako</span>
                 <select id="inputMode">
-                    <option value="init" data-i18n="input.init">img2img start</option>
-                    <option value="ref" data-i18n="input.ref">edit reference</option>
+                    <option value="init" data-i18n="input.init">start img2img</option>
+                    <option value="ref" data-i18n="input.ref">wzór do edycji</option>
                 </select></label>
-            <label data-i18n-attr="title:input.strengthHint"><span data-i18n="input.strength">Strength</span>
+            <label data-i18n-attr="title:input.strengthHint" title="Tylko img2img: jak bardzo zmienić obraz, od 0 (bez zmian) do 1 (zignoruj go)."><span data-i18n="input.strength">Siła zmian</span>
                 <input id="strength" type="number" value="0.75" step="0.05" min="0" max="1"></label>
         </div>
     </div>
     <div id="loraPop" class="pop" popover role="dialog" aria-labelledby="loraPopTitle">
         <h2 id="loraPopTitle" class="pop-title" data-i18n="lora.title">LoRA</h2>
-        <p class="help web-only" data-i18n="lora.help">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). Files are cached like model files.</p>
-        <p class="help desktop-only" data-i18n="lora.helpDesktop">A LoRA must match the model family (for example an SDXL LoRA for an SDXL model). The file is used where it is on disk.</p>
+        <p class="help web-only" data-i18n="lora.help">LoRA musi pasować do rodziny modelu (np. LoRA dla SDXL do modelu SDXL). Pliki zapisują się jak pliki modeli.</p>
+        <p class="help desktop-only" data-i18n="lora.helpDesktop">LoRA musi pasować do rodziny modelu (np. LoRA dla SDXL do modelu SDXL). Plik jest używany tam, gdzie leży na dysku.</p>
         <div id="loras"></div>
-        <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Add LoRA</button></div>
+        <div class="buttons"><button id="addLora" type="button" class="secondary" data-i18n="lora.add">Dodaj LoRA</button></div>
     </div>
     <div id="advancedPop" class="pop" popover role="dialog" aria-labelledby="advancedPopTitle">
-        <h2 id="advancedPopTitle" class="pop-title" data-i18n="adv.title">Advanced</h2>
+        <h2 id="advancedPopTitle" class="pop-title" data-i18n="adv.title">Zaawansowane</h2>
         <span id="samplerLabel" class="lbl" data-i18n="adv.sampler">Sampler</span>
         <div class="pills" role="group" aria-labelledby="samplerLabel" data-select="sampleMethod" translate="no"></div>
         <select id="sampleMethod" hidden translate="no">
-            <option value="" data-i18n="adv.default">default</option>
+            <option value="" data-i18n="adv.default">domyślny</option>
             <option>euler_a</option><option>euler</option><option>dpm++2m</option>
             <option>dpm++2s_a</option><option>lcm</option><option>ddim_trailing</option>
         </select>
-        <span id="schedulerLabel" class="lbl" data-i18n="adv.scheduler" data-i18n-attr="title:adv.schedulerHint">Scheduler</span>
+        <span id="schedulerLabel" class="lbl" data-i18n="adv.scheduler" data-i18n-attr="title:adv.schedulerHint" title="Harmonogram kroków; modele destylowane, takie jak SDXL-Lightning, potrzebują tego, z którym je trenowano.">Harmonogram</span>
         <div class="pills" role="group" aria-labelledby="schedulerLabel" data-select="scheduler" translate="no"></div>
         <select id="scheduler" hidden translate="no">
-            <option value="" data-i18n="adv.default">default</option>
+            <option value="" data-i18n="adv.default">domyślny</option>
             <option>discrete</option><option>karras</option><option>exponential</option>
             <option>sgm_uniform</option><option>simple</option><option>logit_normal</option>
         </select>
         <div class="grid2">
-            <label data-i18n-attr="title:adv.sigmasHint"><span data-i18n="adv.sigmas">Sigmas</span><input id="sigmas" type="text" data-i18n-attr="placeholder:adv.sigmasPlaceholder"></label>
-            <label data-i18n-attr="title:adv.vaeTileHint"><span data-i18n="adv.vaeTile">VAE tile size</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
-            <label class="web-only"><span data-i18n="adv.prediction">Prediction</span><select id="prediction" translate="no">
-                <option value="" data-i18n="adv.auto">auto-detect</option>
+            <label data-i18n-attr="title:adv.sigmasHint" title="Własny harmonogram sigm (liczby po przecinku kończące się 0 lub preset, np. qwen-image-2.1-turbo). Zostaw puste dla domyślnego."><span data-i18n="adv.sigmas">Sigmy</span><input id="sigmas" type="text" data-i18n-attr="placeholder:adv.sigmasPlaceholder" placeholder="domyślne (lub preset / CSV)"></label>
+            <label data-i18n-attr="title:adv.vaeTileHint" title="Dekoduj VAE kafelkami (w pikselach, 0 = wyłączone). Duże VAE mogą w przeglądarce wymagać kafelków."><span data-i18n="adv.vaeTile">Rozmiar kafelka VAE</span><input id="vaeTileSize" type="number" value="0" min="0"></label>
+            <label class="web-only"><span data-i18n="adv.prediction">Predykcja</span><select id="prediction" translate="no">
+                <option value="" data-i18n="adv.auto">wykryj</option>
                 <option>eps</option><option>v</option>
             </select></label>
-            <label class="web-only"><span data-i18n="adv.maxVram">Max VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit"></label>
+            <label class="web-only"><span data-i18n="adv.maxVram">Maks. VRAM (GiB)</span><input id="maxVram" type="text" data-i18n-attr="placeholder:adv.noLimit" placeholder="bez limitu"></label>
         </div>
         <label class="check-field web-only"><input id="flashAttn" type="checkbox"> <span data-i18n="adv.flashAttn">Flash attention</span></label>
-        <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint"><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-fit (stream weights from disk when VRAM looks tight)</span></label>
+        <label class="check-field web-only" data-i18n-attr="title:adv.autoFitHint" title="Przeglądarki podają maxBufferSize zamiast VRAM, więc auto-dopasowanie zwykle czyta wszystkie wagi z dysku przy każdym obrazie."><input id="autoFit" type="checkbox"> <span data-i18n="adv.autoFit">Auto-dopasowanie (czytaj wagi z dysku, gdy brakuje VRAM)</span></label>
     </div>
 </section>
 
@@ -598,53 +604,59 @@
             <p id="adapter" class="lead"></p>
         </div>
         <div class="note red tilt-l hide-sm">
-            <span class="mark m-yellow" data-i18n="notes.setup">Important to set up!</span>
-            <span class="sub" data-i18n="notes.setupSub">Otherwise Chrome may use the weaker, integrated graphics.</span>
+            <span class="mark m-yellow" data-i18n="notes.setup">Ważne do ustawienia!</span>
+            <span class="sub" data-i18n="notes.setupSub">Bez tego Chrome może użyć słabszej, zintegrowanej karty.</span>
         </div>
     </div>
     <div class="help-grid">
         <section class="card prose">
-            <h3 class="card-title" data-i18n="help.setupTitle">Browser and Windows setup</h3>
-            <ol data-i18n-html="help.setup"></ol>
+            <h3 class="card-title" data-i18n="help.setupTitle">Ustawienia przeglądarki i Windows</h3>
+            <ol data-i18n-html="help.setup"><li><b>Przeglądarka:</b> Chrome lub Edge 137 albo nowszy. Aplikacja potrzebuje WebGPU i WebAssembly JSPI, a karta graficzna musi obsługiwać <code>shader-f16</code>.</li>
+<li><b>Laptopy z dwiema kartami (Windows):</b> Chrome uruchamia WebGPU na karcie, którą przydzieli mu Windows, i ignoruje prośbę strony o wydajną kartę, więc często wybiera zintegrowaną. Przypisz Chrome do karty dedykowanej w jednym z miejsc:
+<ul><li>Ustawienia Windows → System → Ekran → Grafika → Google Chrome → Opcje → <b>Wysoka wydajność</b></li>
+<li>Panel sterowania NVIDIA → Zarządzaj ustawieniami 3D → Ustawienia programu → <code>chrome.exe</code> → <b>Wysokowydajny procesor NVIDIA</b></li></ul>
+Potem całkowicie zamknij Chrome (także ikonę w zasobniku) i uruchom go ponownie. W <code>chrome://gpu</code> karta dedykowana powinna mieć oznaczenie <code>*ACTIVE*</code>. Sama flaga <code>chrome://flags/#force-high-performance-gpu</code> nie wystarczyła na testowym laptopie.</li>
+<li><b>Po zawieszeniu GPU</b> („Device lost”) Chrome wyłącza WebGPU dla wszystkich stron aż do pełnego restartu przeglądarki.</li>
+<li><b>Pamięć:</b> przeglądarki nie podają ilości VRAM, więc wagi zostają na GPU bez limitu. Ustaw „Maks. VRAM” w Zaawansowanych, aby ograniczyć użycie, albo włącz auto-dopasowanie, by czytać wagi z dysku.</li></ol>
         </section>
         <section class="card">
-            <p class="help" data-i18n-html="help.modelsLink"></p>
-            <h3 class="card-title" data-i18n="help.privacyTitle">Privacy</h3>
-            <p class="help" data-i18n="help.privacy">Prompts and images are processed and stored only in this browser. Model files are downloaded from Hugging Face. If "Send diagnostics" is on (under the Generate button), the page sends browser and GPU details and timings, and the engine's log only when something fails (with prompts removed).</p>
+            <p class="help" data-i18n-html="help.modelsLink">Pobrane modele i zajęta przez nie pamięć: <a href="#models">Modele</a>.</p>
+            <h3 class="card-title" data-i18n="help.privacyTitle">Prywatność</h3>
+            <p class="help" data-i18n="help.privacy">Prompty i obrazy są przetwarzane i zapisywane tylko w tej przeglądarce. Pliki modeli pobierają się z Hugging Face. Gdy „Wysyłaj diagnostykę” jest włączone (pod przyciskiem „Generuj”), strona wysyła dane przeglądarki i GPU oraz czasy, a log silnika tylko wtedy, gdy coś się nie uda (bez promptów).</p>
         </section>
         <section class="card faq">
-            <h3 class="card-title" data-i18n="faq.title">Frequently asked questions</h3>
+            <h3 class="card-title" data-i18n="faq.title">Częste pytania</h3>
             <details>
-                <summary data-i18n="faq.q1">Does Brulion upload my prompts or images?</summary>
-                <p data-i18n="faq.a1">No. The model runs on your graphics card inside the browser, and prompts and images are stored only in this browser. Model files are downloaded from Hugging Face. If you turn on diagnostics, the page sends browser and GPU details and timings, never prompts or images.</p>
+                <summary data-i18n="faq.q1">Czy Brulion wysyła moje prompty albo obrazy?</summary>
+                <p data-i18n="faq.a1">Nie. Model działa na Twojej karcie graficznej w przeglądarce, a prompty i obrazy są zapisane tylko w tej przeglądarce. Pliki modeli pobierają się z Hugging Face. Jeśli włączysz diagnostykę, strona wysyła dane o przeglądarce, karcie graficznej i czasach, nigdy prompty ani obrazy.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q2">Which browsers and graphics cards does it need?</summary>
-                <p data-i18n="faq.a2">Chrome or Edge with WebGPU, on a GPU that supports shader-f16. On laptops with two GPUs, set Windows to use the dedicated one for the browser, or Chrome may run on the weaker integrated graphics.</p>
+                <summary data-i18n="faq.q2">Jakiej przeglądarki i karty graficznej potrzebuję?</summary>
+                <p data-i18n="faq.a2">Chrome albo Edge z WebGPU, na karcie, która obsługuje shader-f16. Na laptopach z dwiema kartami ustaw w Windows dedykowaną kartę dla przeglądarki, inaczej Chrome może działać na słabszej zintegrowanej grafice.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q3">How fast is it?</summary>
-                <p data-i18n="faq.a3">On the test laptop (RTX 5090 Laptop GPU, Chrome), once the model is loaded, one image takes about 0.9 s with SD-Turbo at 512×512, 4.3 s with FLUX.2 Klein 4B, 7.9 s with Z-Image Turbo and 11 s with SDXL + Lightning at 1024×1024. Run the benchmark to measure your own GPU.</p>
+                <summary data-i18n="faq.q3">Jak szybko działa?</summary>
+                <p data-i18n="faq.a3">Na laptopie testowym (RTX 5090 Laptop GPU, Chrome), z wczytanym modelem, jeden obraz zajmuje około 0,9 s z SD-Turbo w 512×512, 4,3 s z FLUX.2 Klein 4B, 7,9 s z Z-Image Turbo i 11 s z SDXL + Lightning w 1024×1024. Uruchom benchmark, żeby zmierzyć swoją kartę.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q4">Which models can I use?</summary>
-                <p data-i18n="faq.a4">Presets for SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo and MOSS-Image SFT, or your own checkpoint and LoRA files by file or URL, up to about 10 GB in the browser. Both .safetensors and .gguf files work, with no conversion.</p>
+                <summary data-i18n="faq.q4">Jakich modeli mogę używać?</summary>
+                <p data-i18n="faq.a4">Gotowych ustawień dla SD-Turbo, SDXL + Lightning, Animagine XL 4.0, Illustrious XL, Anything V5.0, QteaMix, Z-Image Turbo, FLUX.2 Klein 4B, Krea 2 Turbo i MOSS-Image SFT albo własnych plików checkpointów i LoRA, z dysku lub z adresu URL, do około 10 GB w przeglądarce. Działają pliki .safetensors i .gguf, bez konwersji.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q5">Can it tell whether an image was made with AI?</summary>
-                <p data-i18n="faq.a5">Its image check looks for Content Credentials (C2PA), a TrustMark watermark and IPTC "AI-generated" metadata, in your browser, without uploading the image. It finds these marks from any tool, but it can't tell an unmarked AI image from a photo.</p>
+                <summary data-i18n="faq.q5">Czy Brulion rozpozna, że obraz zrobiło AI?</summary>
+                <p data-i18n="faq.a5">Sprawdzanie obrazu szuka Content Credentials (C2PA), znaku wodnego TrustMark i metadanych IPTC „wygenerowane przez AI”, w Twojej przeglądarce, bez wysyłania obrazu. Znajduje te oznaczenia z dowolnego narzędzia, ale nie odróżni nieoznaczonego obrazu AI od zdjęcia.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q6">Can I make many images at once?</summary>
-                <p data-i18n="faq.a6">Yes. Set the number of images, up to 16, and Brulion makes them one after another. You can add more to the queue while it works.</p>
+                <summary data-i18n="faq.q6">Czy mogę zrobić wiele obrazów naraz?</summary>
+                <p data-i18n="faq.a6">Tak. Ustaw liczbę obrazów, do 16, a Brulion zrobi je jeden po drugim. W trakcie możesz dodawać kolejne do kolejki.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q7">Is Brulion open source?</summary>
-                <p data-i18n="faq.a7">Yes. The web app's code is on GitHub under the MIT license.</p>
+                <summary data-i18n="faq.q7">Czy Brulion ma otwarty kod?</summary>
+                <p data-i18n="faq.a7">Tak. Kod aplikacji webowej leży na GitHubie, na licencji MIT.</p>
             </details>
             <details>
-                <summary data-i18n="faq.q8">Is there an app for Windows or Android?</summary>
-                <p data-i18n="faq.a8">Brulion for Android is on Google Play. The Windows app isn't out yet; it will be a one-time purchase.</p>
+                <summary data-i18n="faq.q8">Czy jest aplikacja na Windows lub Androida?</summary>
+                <p data-i18n="faq.a8">Brulion na Androida znajdziesz w Google Play. Wersja na Windows jeszcze powstaje, kupisz ją jednorazowo.</p>
             </details>
         </section>
     </div>
@@ -725,6 +737,7 @@
     <a class="web-only" href="#verify" data-i18n="footer.verify">Check an image</a>
     <span id="footerPrivacySep" class="web-only" aria-hidden="true" hidden>·</span>
     <a id="footerPrivacy" class="web-only" data-i18n="footer.privacy" hidden>Privacy</a>
+    <span id="footerLinks" class="footer-links web-only" hidden></span>
 </footer>
 <!-- One waiting-list form (waitlist.js), cloned into the phone notice and the app cards. -->
 <template id="waitlistTemplate">

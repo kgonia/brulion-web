@@ -80,6 +80,9 @@ CHANGELOG.forEach(({ date, items }) => items.forEach((item, i) => checkInline(`c
 for (const [slot, sponsor] of Object.entries(SITE.sponsors ?? {})) {
     for (const field of ["title", "text", "label"]) checkInline(`config sponsor ${slot} ${field}`, sponsor[field]);
 }
+(SITE.footerLinks ?? []).forEach((item, i) => {
+    for (const field of ["url", "label"]) checkInline(`config footerLinks[${i}] ${field}`, item?.[field]);
+});
 
 // ---------- pl/index.html is index.html for /pl/ (tools/build-pl.mjs) ----------
 
@@ -89,7 +92,15 @@ try {
     if (plHtml !== await expectedPl()) {
         problems.push("pl/index.html is out of date: run node tools/build-pl.mjs");
     }
+    if (!plHtml.includes(`<h1 class="web-only" data-i18n="page.heading">${STRINGS.pl["page.heading"]}</h1>`)) {
+        problems.push("pl/index.html: #view-create H1 does not carry Polish text");
+    }
     const faqPairs = visibleFaqKeys(read("index.html").replace(/\r\n/g, "\n"));
+    for (const [qKey, aKey] of faqPairs) {
+        if (!plHtml.includes(`data-i18n="${qKey}">${STRINGS.pl[qKey]}<`) || !plHtml.includes(`data-i18n="${aKey}">${STRINGS.pl[aKey]}<`)) {
+            problems.push(`pl/index.html: FAQ ${qKey}/${aKey} does not carry Polish text`);
+        }
+    }
     for (const [file, lang] of [["index.html", "en"], ["pl/index.html", "pl"]]) {
         const src = read(file).replace(/\r\n/g, "\n");
         const m = src.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);

@@ -2804,6 +2804,7 @@ function translateAll() {
     if (currentView === "models") renderModelsView();
     if (currentView === "changelog") renderChangelog();
     renderBranding();
+    renderFooterSiteLinks();
     if (HOST) {
         renderFolders();
         $("termsAcceptedAt").textContent = hostInfo.termsAcceptedAt ? t("desktop.termsAccepted", { at: hostInfo.termsAcceptedAt }) : "";
@@ -2884,6 +2885,28 @@ async function switchLanguage(e, language) {
     }
 }
 
+function renderFooterSiteLinks() {
+    if (HOST) return;
+    const privacyUrl = pick(SITE.privacyUrl);
+    $("footerPrivacy").hidden = $("footerPrivacySep").hidden = !privacyUrl;
+    if (privacyUrl) $("footerPrivacy").href = privacyUrl;
+    const container = $("footerLinks");
+    container.replaceChildren();
+    const items = (SITE.footerLinks ?? []).filter((item) => pick(item?.url) && pick(item?.label));
+    container.hidden = !items.length;
+    for (const item of items) {
+        const sep = document.createElement("span");
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = "·";
+        const link = document.createElement("a");
+        link.href = pick(item.url);
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = pick(item.label);
+        container.append(sep, link);
+    }
+}
+
 $("langToggle").onclick = (e) => {
     if (HOST) {
         e.preventDefault();
@@ -2907,10 +2930,6 @@ if (WAITLIST_ON) {
         notify.hidden = false;
         setupWaitlist(notify.querySelector(".waitlist-slot"), notify.dataset.source);
     }
-}
-if (!HOST && pick(SITE.privacyUrl)) {
-    $("footerPrivacy").href = pick(SITE.privacyUrl);
-    $("footerPrivacy").hidden = $("footerPrivacySep").hidden = false;
 }
 showView(location.hash.slice(1));
 if (HOST) {

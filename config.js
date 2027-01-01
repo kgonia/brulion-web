@@ -30,6 +30,9 @@ export const SITE = {
     // until a deployment sets them.
     waitlistUrl: "",
     privacyUrl: { en: "", pl: "" },
+    // Optional extra footer links for a deployment: [{ url: { en, pl }, label: { en, pl } }].
+    // Empty hides the group and its separators.
+    footerLinks: [],
     // Experimental WebMCP agent tools (webmcp.js). Off by default.
     webmcp: false,
     webmcpTrialToken: "",

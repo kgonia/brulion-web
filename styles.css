@@ -418,6 +418,7 @@ details.setup-panel[open] > summary { margin-bottom: 0; }
                 padding: 10px; max-height: 320px; overflow: auto; margin: 8px 0 4px; }
 .copyright { font-weight: 600; }
 .footer { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 16px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }
+.footer-links { display: contents; }
 
 /* ---------- dialogs ---------- */
 dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 0; }
